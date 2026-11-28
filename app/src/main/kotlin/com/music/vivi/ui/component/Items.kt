@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -137,8 +138,10 @@ import com.music.vivi.utils.rememberPreference
 import com.music.vivi.utils.reportException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -399,6 +402,21 @@ fun GridItem(
     fillMaxWidth = fillMaxWidth
 )
 
+/**
+ * Ajustes que antes se leían en CADA fila de las listas (un lector de DataStore por fila).
+ * MainActivity los lee una sola vez y los reparte; si no hay valor repartido, se lee como antes.
+ */
+val LocalCropAlbumArt = compositionLocalOf<Boolean?> { null }
+val LocalSwipeToSong = compositionLocalOf<Boolean?> { null }
+
+@Composable
+fun rememberCropAlbumArt(): Boolean =
+    LocalCropAlbumArt.current ?: rememberPreference(CropAlbumArtKey, false).value
+
+@Composable
+fun rememberSwipeToSong(): Boolean =
+    LocalSwipeToSong.current ?: rememberPreference(SwipeToSongKey, defaultValue = false).value
+
 @Composable
 fun SongListItem(
     song: Song,
@@ -433,7 +451,7 @@ fun SongListItem(
     shape: Shape = RectangleShape,
     backgroundColor: Color = Color.Unspecified,
 ) {
-    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
+    val swipeEnabled = rememberSwipeToSong()
 
     val content: @Composable () -> Unit = {
         ListItem(
@@ -936,38 +954,47 @@ fun AlbumGridItem(
     modifier = modifier
 )
 
+/**
+ * Estado de descarga de una playlist para el icono de la lista.
+ * Solo carga los ids de sus canciones (ligero) y solo vuelve a pintar si el estado cambia.
+ */
+@Composable
+internal fun rememberPlaylistDownloadState(playlistId: String): Int {
+    val downloadUtil = LocalDownloadUtil.current
+    val database = LocalDatabase.current
+
+    val songIds by produceState<List<String>>(initialValue = emptyList(), playlistId) {
+        value = withContext(Dispatchers.IO) { database.playlistSongIds(playlistId) }
+    }
+
+    val state by remember(songIds) {
+        downloadUtil.downloads
+            .map { allDownloads ->
+                if (songIds.isEmpty()) {
+                    Download.STATE_STOPPED
+                } else {
+                    when {
+                        songIds.all { allDownloads[it]?.state == STATE_COMPLETED } -> STATE_COMPLETED
+                        songIds.any {
+                            val st = allDownloads[it]?.state
+                            st == STATE_QUEUED || st == STATE_DOWNLOADING
+                        } -> STATE_DOWNLOADING
+                        else -> Download.STATE_STOPPED
+                    }
+                }
+            }
+            .distinctUntilChanged()
+    }.collectAsState(initial = Download.STATE_STOPPED)
+    return state
+}
+
 @Composable
 fun PlaylistListItem(
     playlist: Playlist,
     modifier: Modifier = Modifier,
     autoPlaylist: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {
-        val downloadUtil = LocalDownloadUtil.current
-        val database = LocalDatabase.current
-
-        val songs by produceState<List<Song>>(initialValue = emptyList(), playlist.id) {
-            withContext(Dispatchers.IO) {
-                value = database.playlistSongs(playlist.id).first().map { it.song }
-            }
-        }
-
-        val allDownloads by downloadUtil.downloads.collectAsState()
-
-        val downloadState by remember(songs, allDownloads) {
-            androidx.compose.runtime.mutableIntStateOf(
-                if (songs.isEmpty()) {
-                    Download.STATE_STOPPED
-                } else {
-                    when {
-                        songs.all { allDownloads[it.id]?.state == STATE_COMPLETED } -> STATE_COMPLETED
-                        songs.any { allDownloads[it.id]?.state in listOf(STATE_QUEUED, STATE_DOWNLOADING) } -> STATE_DOWNLOADING
-                        else -> Download.STATE_STOPPED
-                    }
-                }
-            )
-        }
-
-        Icon.Download(downloadState)
+        Icon.Download(rememberPlaylistDownloadState(playlist.id))
     },
     trailingContent: @Composable RowScope.() -> Unit = {},
     shape: Shape = RectangleShape,
@@ -1027,32 +1054,7 @@ fun PlaylistGridItem(
     modifier: Modifier = Modifier,
     autoPlaylist: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {
-        val downloadUtil = LocalDownloadUtil.current
-        val database = LocalDatabase.current
-
-        val songs by produceState<List<Song>>(initialValue = emptyList(), playlist.id) {
-            withContext(Dispatchers.IO) {
-                value = database.playlistSongs(playlist.id).first().map { it.song }
-            }
-        }
-
-        val allDownloads by downloadUtil.downloads.collectAsState()
-
-        val downloadState by remember(songs, allDownloads) {
-            mutableIntStateOf(
-                if (songs.isEmpty()) {
-                    Download.STATE_STOPPED
-                } else {
-                    when {
-                        songs.all { allDownloads[it.id]?.state == STATE_COMPLETED } -> STATE_COMPLETED
-                        songs.any { allDownloads[it.id]?.state in listOf(STATE_QUEUED, STATE_DOWNLOADING) } -> STATE_DOWNLOADING
-                        else -> Download.STATE_STOPPED
-                    }
-                }
-            )
-        }
-
-        Icon.Download(downloadState)
+        Icon.Download(rememberPlaylistDownloadState(playlist.id))
     },
     fillMaxWidth: Boolean = false,
 ) = GridItem(
@@ -1215,7 +1217,7 @@ fun YouTubeListItem(
     drawHighlight: Boolean = true,
     backgroundColor: Color = Color.Unspecified,
 ) {
-    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
+    val swipeEnabled = rememberSwipeToSong()
 
     val content: @Composable () -> Unit = {
         ListItem(
@@ -1442,7 +1444,7 @@ fun ItemThumbnail(
     isSelected: Boolean = false,
     thumbnailRatio: Float = 1f
 ) {
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+    val cropAlbumArt = rememberCropAlbumArt()
     
     Box(
         contentAlignment = Alignment.Center,
@@ -1458,13 +1460,17 @@ fun ItemThumbnail(
             val targetWidth = remember(thumbnailRatio) {
                 if (thumbnailRatio > 1f) (544 * thumbnailRatio).toInt() else 544
             }
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+            val context = LocalContext.current
+            val request = remember(thumbnailUrl, targetWidth) {
+                ImageRequest.Builder(context)
                     .data(thumbnailUrl?.resize(targetWidth, 544))
                     .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
                     .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
                     .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
-                    .build(),
+                    .build()
+            }
+            AsyncImage(
+                model = request,
                 contentDescription = null,
                 contentScale = if (thumbnailRatio > 1f || cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier
@@ -1536,7 +1542,7 @@ fun LocalThumbnail(
     playButtonVisible: Boolean = false,
     thumbnailRatio: Float = 1f
 ) {
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+    val cropAlbumArt = rememberCropAlbumArt()
     
     Box(
         contentAlignment = Alignment.Center,
@@ -1652,7 +1658,7 @@ fun PlaylistThumbnail(
     shape: Shape,
     cacheKey: String? = null
 ) {
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+    val cropAlbumArt = rememberCropAlbumArt()
     
     when (thumbnails.size) {
         0 -> Box(

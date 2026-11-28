@@ -19,7 +19,6 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
-import coil3.request.CachePolicy
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.music.innertube.YouTube
@@ -74,6 +73,12 @@ class App : Application(), SingletonImageLoader.Factory {
         if (isCrashProcess()) {
             Timber.plant(Timber.DebugTree())
             return
+        }
+
+        // Calienta los ajustes (DataStore) en segundo plano: así las lecturas que esperan
+        // (DataStore.get) no pasan del límite de 1,5 s ni devuelven valores por defecto por error.
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { dataStore.data.first() }
         }
 
         // Install crash handler first
@@ -300,9 +305,6 @@ class App : Application(), SingletonImageLoader.Factory {
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val cacheSize = runBlocking {
-            dataStore.data.map { it[MaxImageCacheSizeKey] ?: 512 }.first()
-        }
         return ImageLoader.Builder(this).apply {
             crossfade(true)
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
@@ -312,15 +314,20 @@ class App : Application(), SingletonImageLoader.Factory {
                     .maxSizePercent(context, 0.25)
                     .build()
             }
-            if (cacheSize == 0) {
-                diskCachePolicy(CachePolicy.DISABLED)
-            } else {
-                diskCache(
+            // La caché de disco se crea de forma diferida (fuera del hilo principal):
+            // así no se bloquea la primera imagen leyendo los ajustes.
+            diskCache {
+                val cacheSize = runBlocking {
+                    dataStore.data.map { it[MaxImageCacheSizeKey] ?: 512 }.first()
+                }
+                if (cacheSize == 0) {
+                    null
+                } else {
                     DiskCache.Builder()
                         .directory(cacheDir.resolve("coil"))
                         .maxSizeBytes(cacheSize * 1024 * 1024L)
                         .build()
-                )
+                }
             }
         }.build()
     }

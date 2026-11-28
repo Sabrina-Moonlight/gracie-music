@@ -1560,6 +1560,9 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(8.dp))
 
+            // La posición se lee dentro de su propio ámbito: cada 100 ms se repinta solo la barra,
+            // no todos los controles del reproductor.
+            PositionReadScope {
             when (sliderStyle) {
                 SliderStyle.DEFAULT -> {
                     Slider(
@@ -1742,6 +1745,7 @@ fun BottomSheetPlayer(
                     )
                 }
             }
+            }
 
             Spacer(Modifier.height(4.dp))
 
@@ -1753,13 +1757,15 @@ fun BottomSheetPlayer(
                     .fillMaxWidth()
                     .padding(horizontal = PlayerHorizontalPadding + 4.dp),
             ) {
-                Text(
-                    text = makeTimeString(sliderPosition ?: effectivePosition),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextBackgroundColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                PositionReadScope {
+                    Text(
+                        text = makeTimeString(sliderPosition ?: effectivePosition),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextBackgroundColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 if (showAudioQualityBadge || sleepTimerEnabled) {
                     Box(
@@ -2306,6 +2312,15 @@ fun BottomSheetPlayer(
         }
     }
     }
+}
+
+/**
+ * Ámbito propio para leer la posición de reproducción (cambia cada 100 ms). Así solo se repinta
+ * lo que va dentro y no todo el bloque de controles.
+ */
+@Composable
+private fun PositionReadScope(content: @Composable () -> Unit) {
+    content()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

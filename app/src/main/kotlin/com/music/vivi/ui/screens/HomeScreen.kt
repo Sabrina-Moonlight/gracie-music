@@ -331,6 +331,8 @@ fun HomeScreen(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
     val quickPicks by viewModel.quickPicks.collectAsState()
+    // Lista sin repetidos calculada una sola vez (antes se rehacía en cada repintado)
+    val quickPicksDistinct = remember(quickPicks) { quickPicks?.distinctBy { it.id }.orEmpty() }
     val forgottenFavorites by viewModel.forgottenFavorites.collectAsState()
     val keepListening by viewModel.keepListening.collectAsState()
     val similarRecommendations by viewModel.similarRecommendations.collectAsState()
@@ -840,7 +842,7 @@ fun HomeScreen(
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = quickPicksTitle,
-                                                    items = quickPicks.distinctBy { it.id }.map { it.toMediaItem() }
+                                                    items = quickPicksDistinct.map { it.toMediaItem() }
                                                 )
                                             )
                                         }
@@ -860,12 +862,13 @@ fun HomeScreen(
                                             .animateItem()
                                     ) {
                                         itemsIndexed(
-                                            items = quickPicks.distinctBy { it.id },
+                                            items = quickPicksDistinct,
                                             key = { _, it -> it.id }
                                         ) { index, originalSong ->
                                             // fetch song from database to keep updated
-                                            val song by database.song(originalSong.id)
-                                                .collectAsState(initial = originalSong)
+                                            // El flujo se crea una sola vez por canción (antes se recreaba en cada repintado)
+                                            val songFlow = remember(originalSong.id) { database.song(originalSong.id) }
+                                            val song by songFlow.collectAsState(initial = originalSong)
 
                                             SongListItem(
                                                 song = song!!,
@@ -1110,8 +1113,9 @@ fun HomeScreen(
                                             items = forgottenFavorites.distinctBy { it.id },
                                             key = { _, it -> it.id }
                                         ) { index, originalSong ->
-                                            val song by database.song(originalSong.id)
-                                                .collectAsState(initial = originalSong)
+                                            // El flujo se crea una sola vez por canción (antes se recreaba en cada repintado)
+                                            val songFlow = remember(originalSong.id) { database.song(originalSong.id) }
+                                            val song by songFlow.collectAsState(initial = originalSong)
 
                                             SongListItem(
                                                 song = song!!,

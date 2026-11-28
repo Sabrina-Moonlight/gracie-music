@@ -1171,16 +1171,14 @@ class MusicService :
 
         val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
-        // Set initial state
-        runBlocking {
-            val skipSilence = dataStore.get(SkipSilenceKey, false)
-            val instantSkip = dataStore.get(SkipSilenceInstantKey, false)
-            silenceProcessor.instantModeEnabled = skipSilence && instantSkip
-        }
+        // Una sola lectura de ajustes (antes eran ~8 lecturas bloqueantes seguidas)
+        val prefs = runBlocking(Dispatchers.IO) { dataStore.data.first() }
 
-        val useAudioTrackParams = runBlocking {
-            dataStore.get(AudioTrackPlaybackParamsKey, true)
-        }
+        // Set initial state
+        val skipSilence = prefs[SkipSilenceKey] ?: false
+        silenceProcessor.instantModeEnabled = skipSilence && (prefs[SkipSilenceInstantKey] ?: false)
+
+        val useAudioTrackParams = prefs[AudioTrackPlaybackParamsKey] ?: true
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
@@ -1218,15 +1216,13 @@ class MusicService :
         playerEqualizerProcessors[player] = eqProcessor
 
         player.apply {
-                runBlocking {
-                    val offload = dataStore.get(AudioOffload, false)
-                    val crossfade = dataStore.get(CrossfadeEnabledKey, false)
-                    setOffloadEnabled(if (crossfade) false else offload)
-                    skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
-                    val tempo = dataStore.get(PlaybackTempoKey, 1.0f)
-                    val pitchSemitones = dataStore.get(PlaybackPitchKey, 0)
-                    playbackParameters = PlaybackParameters(tempo, 2f.pow(pitchSemitones.toFloat() / 12))
-                }
+                val offload = prefs[AudioOffload] ?: false
+                val crossfade = prefs[CrossfadeEnabledKey] ?: false
+                setOffloadEnabled(if (crossfade) false else offload)
+                skipSilenceEnabled = skipSilence
+                val tempo = prefs[PlaybackTempoKey] ?: 1.0f
+                val pitchSemitones = prefs[PlaybackPitchKey] ?: 0
+                playbackParameters = PlaybackParameters(tempo, 2f.pow(pitchSemitones.toFloat() / 12))
                 addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
 
                 // Cleanup handled manually in onDestroy/release
@@ -1471,6 +1467,10 @@ class MusicService :
         )
     }
 
+    // Canciones ya completadas por recoverSong en esta sesión: al adelantar/atrasar el resolutor
+    // abre la fuente de nuevo y ya no repite las consultas a la base de datos ni a internet.
+    private val recoveredSongIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     private suspend fun recoverSong(
         mediaId: String,
         playbackData: InnerTubeXPlayer.PlaybackData? = null
@@ -1528,6 +1528,7 @@ class MusicService :
                 }
             }
         }
+        recoveredSongIds.add(mediaId)
     }
 
     fun playQueue(
@@ -3402,6 +3403,22 @@ class MusicService :
             ).setCacheWriteDataSinkFactory(null)
             .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
 
+    // La fuente con cachés (y su cliente de red) se crea UNA vez y se reutiliza. Antes se
+    // reconstruía entera en cada apertura, es decir, en cada adelanto/atraso de la barra.
+    // Solo se rehace si cambia el proxy (lo único que se fija al crear el cliente).
+    private var sharedCacheFactory: CacheDataSource.Factory? = null
+    private var sharedCacheFactoryProxy: java.net.Proxy? = null
+
+    @Synchronized
+    private fun sharedCacheDataSourceFactory(): CacheDataSource.Factory {
+        val proxy = YouTube.proxy
+        sharedCacheFactory?.let { if (sharedCacheFactoryProxy == proxy) return it }
+        return createCacheDataSource().also {
+            sharedCacheFactory = it
+            sharedCacheFactoryProxy = proxy
+        }
+    }
+
     // Flag to prevent queue saving during silence skip operations
     private var isSilenceSkipping = false
 
@@ -3456,7 +3473,7 @@ class MusicService :
         val switching = DataSource.Factory {
             LocalSwitchingDataSource(
                 DefaultDataSource.Factory(this).createDataSource(),
-                createCacheDataSource().createDataSource(),
+                sharedCacheDataSourceFactory().createDataSource(),
             )
         }
         return ResolvingDataSource.Factory(switching) { dataSpec ->
@@ -3501,12 +3518,12 @@ class MusicService :
                 if (downloadCache.isCached(mediaId, dataSpec.position, requiredLength) ||
                     playerCache.isCached(mediaId, dataSpec.position, CHUNK_LENGTH)
                 ) {
-                    scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                    if (mediaId !in recoveredSongIds) scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec
                 }
 
                 songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let { cached ->
-                    scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                    if (mediaId !in recoveredSongIds) scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec.withResolvedStream(cached)
                 }
             } else {

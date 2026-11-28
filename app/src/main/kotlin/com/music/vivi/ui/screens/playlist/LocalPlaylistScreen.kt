@@ -165,6 +165,8 @@ import com.music.vivi.viewmodels.LocalPlaylistViewModel
 import com.yalantis.ucrop.UCrop
 import io.ktor.client.plugins.ClientRequestException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
@@ -203,6 +205,8 @@ fun LocalPlaylistScreen(
         true
     )
     var locked by rememberPreference(PlaylistEditLockKey, defaultValue = true)
+    // Se lee una sola vez para toda la lista (antes había un lector por cada fila)
+    val swipeRemoveEnabled by rememberPreference(SwipeToRemoveSongKey, defaultValue = false)
 
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -263,8 +267,10 @@ fun LocalPlaylistScreen(
     val editable: Boolean = playlist?.playlist?.isEditable == true
 
     LaunchedEffect(songs) {
+        if (selection.isEmpty()) return@LaunchedEffect
+        val currentIds = songs.mapTo(HashSet()) { it.map.id }
         selection.fastForEachReversed { mapId ->
-            if (songs.find { it.map.id == mapId } == null) {
+            if (mapId !in currentIds) {
                 selection.remove(Integer.valueOf(mapId))
             }
         }
@@ -276,21 +282,10 @@ fun LocalPlaylistScreen(
             addAll(songs)
         }
         if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.song.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.song.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.song.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.song.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
+        downloadUtil.downloads
+            .map { downloads -> playlistDownloadState(songs, downloads) }
+            .distinctUntilChanged()
+            .collect { downloadState = it }
     }
 
     var showEditDialog by remember {
@@ -588,7 +583,6 @@ fun LocalPlaylistScreen(
                         }
                     }
 
-                    val swipeRemoveEnabled by rememberPreference(SwipeToRemoveSongKey, defaultValue = false)
                     val dismissBoxState =
                         rememberSwipeToDismissBoxState(
                             positionalThreshold = { totalDistance -> totalDistance }
@@ -996,21 +990,10 @@ fun LocalPlaylistHeader(
 
     LaunchedEffect(songs) {
         if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.song.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.song.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.song.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.song.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
+        downloadUtil.downloads
+            .map { downloads -> playlistDownloadState(songs, downloads) }
+            .distinctUntilChanged()
+            .collect { downloadState = it }
     }
 
     Column(
@@ -1396,5 +1379,30 @@ fun uriToByteArray(context: Context, uri: Uri): ByteArray? {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     } catch (_: SecurityException) {
         null
+    }
+}
+
+/** Estado de descarga de toda la playlist, recorriendo las canciones una sola vez. */
+private fun playlistDownloadState(
+    songs: List<PlaylistSong>,
+    downloads: Map<String, Download>,
+): Int {
+    var allCompleted = true
+    var allActiveOrCompleted = true
+    for (song in songs) {
+        val state = downloads[song.song.id]?.state
+        if (state != Download.STATE_COMPLETED) allCompleted = false
+        if (state != Download.STATE_COMPLETED &&
+            state != Download.STATE_QUEUED &&
+            state != Download.STATE_DOWNLOADING
+        ) {
+            allActiveOrCompleted = false
+            break
+        }
+    }
+    return when {
+        allCompleted -> Download.STATE_COMPLETED
+        allActiveOrCompleted -> Download.STATE_DOWNLOADING
+        else -> Download.STATE_STOPPED
     }
 }

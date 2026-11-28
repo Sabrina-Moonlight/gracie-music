@@ -78,6 +78,8 @@ import com.music.vivi.ui.component.PlaylistListItem
 import com.music.vivi.ui.component.TextFieldDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.music.vivi.db.entities.PlaylistSongMap
@@ -138,21 +140,31 @@ fun PlaylistMenu(
 
     LaunchedEffect(songs) {
         if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
+        val ids = songs.map { it.id }
+        // Una sola pasada por cambio y solo se actualiza si el estado de verdad cambia
+        downloadUtil.downloads
+            .map { downloads ->
+                var allCompleted = true
+                var allActiveOrCompleted = true
+                for (id in ids) {
+                    val st = downloads[id]?.state
+                    if (st != Download.STATE_COMPLETED) allCompleted = false
+                    if (st != Download.STATE_COMPLETED &&
+                        st != Download.STATE_QUEUED &&
+                        st != Download.STATE_DOWNLOADING
+                    ) {
+                        allActiveOrCompleted = false
+                        break
                     }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
                 }
-        }
+                when {
+                    allCompleted -> Download.STATE_COMPLETED
+                    allActiveOrCompleted -> Download.STATE_DOWNLOADING
+                    else -> Download.STATE_STOPPED
+                }
+            }
+            .distinctUntilChanged()
+            .collect { downloadState = it }
     }
 
     var showEditDialog by remember {

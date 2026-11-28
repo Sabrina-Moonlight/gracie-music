@@ -60,6 +60,8 @@ import com.music.vivi.constants.LastPlayerExpandedKey
 import com.music.vivi.constants.LastSeenStarPromptVersionKey
 import com.music.vivi.constants.HasStarredRepoKey
 import com.music.vivi.ui.component.ActionPromptDialog
+import com.music.vivi.ui.component.LocalCropAlbumArt
+import com.music.vivi.ui.component.LocalSwipeToSong
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
@@ -147,6 +149,8 @@ import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import com.music.vivi.constants.AppBarHeight
 import com.music.vivi.constants.AppLanguageKey
+import com.music.vivi.constants.CropAlbumArtKey
+import com.music.vivi.constants.SwipeToSongKey
 import com.music.vivi.constants.DarkModeKey
 import com.music.vivi.constants.DefaultOpenTabKey
 import com.music.vivi.constants.DisableScreenshotKey
@@ -204,6 +208,7 @@ import com.music.vivi.utils.SyncUtils
 import androidx.datastore.preferences.core.edit
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
+import com.music.vivi.utils.getAsync
 import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.utils.reportException
@@ -493,6 +498,7 @@ class MainActivity : ComponentActivity() {
                             val result = imageLoader.execute(
                                 ImageRequest.Builder(this@MainActivity)
                                     .data(song.thumbnailUrl)
+                                    .size(256, 256) // Palette ya reduce la imagen; no hace falta el tamaño original
                                     .allowHardware(false)
                                     .memoryCachePolicy(CachePolicy.ENABLED)
                                     .diskCachePolicy(CachePolicy.ENABLED)
@@ -573,8 +579,9 @@ class MainActivity : ComponentActivity() {
                         if (searchQuery.isNotEmpty()) {
                             navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}")
 
-                            if (dataStore[PauseSearchHistoryKey] != true) {
-                                lifecycleScope.launch(Dispatchers.IO) {
+                            // El ajuste se lee en el hilo de fondo (antes bloqueaba el hilo principal al buscar)
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                if (dataStore.getAsync(PauseSearchHistoryKey) != true) {
                                     database.query {
                                         insert(SearchHistory(query = searchQuery))
                                     }
@@ -819,7 +826,12 @@ class MainActivity : ComponentActivity() {
 
                 val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
 
+                // Se leen una sola vez aquí y se reparten a todas las filas de las listas
+                val cropAlbumArtShared by rememberPreference(CropAlbumArtKey, false)
+                val swipeToSongShared by rememberPreference(SwipeToSongKey, false)
                 CompositionLocalProvider(
+                    LocalCropAlbumArt provides cropAlbumArtShared,
+                    LocalSwipeToSong provides swipeToSongShared,
                     LocalDatabase provides database,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
