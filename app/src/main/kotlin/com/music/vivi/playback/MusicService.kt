@@ -3925,6 +3925,17 @@ class MusicService :
         super.onTaskRemoved(rootIntent)
     }
 
+    // Android 12+ puede rechazar arrancar el servicio en primer plano desde segundo plano
+    // (ForegroundServiceStartNotAllowedException es un IllegalStateException).
+    // media3 lo llama al empezar a sonar; si lo rechazan, no cerramos la app.
+    override fun startForegroundService(service: Intent?): ComponentName? =
+        try {
+            super.startForegroundService(service)
+        } catch (e: IllegalStateException) {
+            Timber.tag(TAG).w(e, "startForegroundService rechazado por Android (segundo plano)")
+            null
+        }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
