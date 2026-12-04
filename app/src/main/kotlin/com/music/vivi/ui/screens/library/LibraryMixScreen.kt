@@ -268,6 +268,7 @@ fun LibraryMixScreen(
                                                 MixSortType.CREATE_DATE -> R.string.sort_by_create_date
                                                 MixSortType.LAST_UPDATED -> R.string.sort_by_last_updated
                                                 MixSortType.NAME -> R.string.sort_by_name
+                                                MixSortType.SONG_COUNT -> R.string.sort_by_song_count
                                             }
                                         }
                                     )

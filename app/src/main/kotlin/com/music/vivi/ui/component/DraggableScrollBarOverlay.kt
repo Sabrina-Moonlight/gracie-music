@@ -6,7 +6,6 @@
 package com.music.vivi.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -114,11 +113,7 @@ fun DraggableScrollbar(
                     val layoutInfo = scrollState.layoutInfo
                     val totalContentItems = layoutInfo.totalItemsCount - headerItems
                     
-                    val thumbSmoothingFactor = when {
-                        totalContentItems < 20 -> 0.1f
-                        totalContentItems < 50 -> 0.3f
-                        else -> 0.7f
-                    }
+                    val thumbSmoothingFactor = 0.7f
                     
                     smoothedThumbY = smoothedThumbY * (1f - thumbSmoothingFactor) + targetThumbY * thumbSmoothingFactor
                     
@@ -133,11 +128,7 @@ fun DraggableScrollbar(
                     if (maxScrollIndex > minScrollRangeForDrag) {
                         val touchProgress = (change.position.y / size.height).coerceIn(0f, 1f)
                         
-                        val listSmoothingFactor = when {
-                            totalContentItems < 20 -> 0.15f
-                            totalContentItems < 50 -> 0.4f
-                            else -> 0.8f
-                        }
+                        val listSmoothingFactor = 0.8f
                         
                         smoothedY = smoothedY * (1f - listSmoothingFactor) + touchProgress * listSmoothingFactor
                         
@@ -176,15 +167,7 @@ fun DraggableScrollbar(
 
                 val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
 
-                val scrollProgress = if (totalContentItems < 30) {
-
-                    val currentProgress = rawIndex.toFloat() / maxScrollIndex
-                    val smoothingFactor = 0.2f
-                    val previousProgress = lastThumbPosition / (viewportHeight - constThumbHeight)
-                    previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
-                } else {
-                    rawIndex.toFloat() / maxScrollIndex
-                }
+                val scrollProgress = (rawIndex.toFloat() / maxScrollIndex).coerceIn(0f, 1f)
 
                 val maxThumbY = viewportHeight - constThumbHeight
                 val newPosition = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
@@ -195,34 +178,12 @@ fun DraggableScrollbar(
         }
 
         LaunchedEffect(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) {
-            val layoutInfo = scrollState.layoutInfo
-            val totalContentItems = layoutInfo.totalItemsCount - headerItems
-            
             when {
                 isDragging -> {
                     animatedThumbY.snapTo(smoothedThumbY)
                 }
-                isUserScrolling -> {
-                    if (totalContentItems < 30) {
-                        animatedThumbY.animateTo(
-                            targetValue = targetThumbY,
-                            animationSpec = spring(
-                                stiffness = 100f,
-                                dampingRatio = 1.2f
-                            )
-                        )
-                    } else {
-                        animatedThumbY.snapTo(targetThumbY)
-                    }
-                }
                 else -> {
-                    animatedThumbY.animateTo(
-                        targetValue = targetThumbY,
-                        animationSpec = spring(
-                            stiffness = if (totalContentItems < 30) 80f else 150f,
-                            dampingRatio = if (totalContentItems < 30) 1.5f else 0.9f
-                        )
-                    )
+                    animatedThumbY.snapTo(targetThumbY)
                 }
             }
         }

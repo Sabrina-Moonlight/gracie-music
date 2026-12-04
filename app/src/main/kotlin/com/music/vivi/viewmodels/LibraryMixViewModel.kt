@@ -180,6 +180,16 @@ constructor(
                         else -> LocalDateTime.now()
                     }
                 }
+
+            MixSortType.SONG_COUNT ->
+                mergedList.sortedBy { item ->
+                    when (item) {
+                        is Album -> item.album.songCount
+                        is Artist -> item.songCount
+                        is Playlist -> item.songCount
+                        else -> 0
+                    }
+                }
         }
         
         val sortedList = if (descending) sortedListResult.reversed() else sortedListResult

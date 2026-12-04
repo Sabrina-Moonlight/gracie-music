@@ -321,6 +321,7 @@ enum class MixSortType {
     CREATE_DATE,
     NAME,
     LAST_UPDATED,
+    SONG_COUNT,
 }
 
 enum class GridItemSize {
