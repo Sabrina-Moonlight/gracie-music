@@ -9,7 +9,7 @@ package com.music.vivi.lyrics
  * Parte en sílabas las palabras de las letras que traen tiempo por palabra pero no por sílaba,
  * para que la pantalla de letras las ilumine sílaba por sílaba (como "se-ver", "walk-ing").
  *
- * - Solo inglés y español (se detecta por canción). Otros idiomas no se tocan.
+ * - Solo inglés y español (se detecta por canción, y después por línea y por palabra). Otros idiomas no se tocan.
  * - Solo palabras "enteras": si el proveedor ya partió la palabra en sílabas, no se toca.
  * - El tiempo de la palabra se reparte entre sus sílabas según el tamaño de cada una.
  */
@@ -30,7 +30,7 @@ object LyricsSyllables {
                 if (words.isNullOrEmpty()) {
                     entry
                 } else {
-                    val split = splitWords(words, songLang)
+                    val split = splitWords(words, lineLanguage(entry.text, songLang))
                     if (split === words) entry else entry.copy(words = split)
                 }
             }
@@ -52,6 +52,8 @@ object LyricsSyllables {
         "que", "el", "los", "las", "del", "una", "por", "para", "con", "pero", "como", "muy", "más",
         "qué", "está", "eres", "soy", "yo", "tú", "mi", "tu", "te", "lo", "se", "es", "en", "un",
         "y", "de", "cuando", "porque", "todo", "nada", "tengo", "quiero",
+        // Español cantado (letras comidas)
+        "pa'", "pa'l", "to'", "na'", "ta'", "e'",
     )
     // Palabras de otros idiomas parecidos (francés, portugués, italiano, alemán): si ganan, no se toca nada
     private val OTHER_WORDS = setOf(
@@ -66,7 +68,8 @@ object LyricsSyllables {
         var es = 0
         var other = 0
         for (entry in entries) {
-            for (token in entry.text.lowercase().split(NON_WORD)) {
+            // El apóstrofe curvo (’) cuenta igual que el recto: pa’, i’m
+            for (token in entry.text.lowercase().replace('’', '\'').split(NON_WORD)) {
                 if (token.isEmpty()) continue
                 if (token in EN_WORDS) en++
                 if (token in ES_WORDS) es++
@@ -81,6 +84,43 @@ object LyricsSyllables {
     }
 
     private val NON_WORD = Regex("[^\\p{L}'’]+")
+
+    /**
+     * Idioma de una línea: si trae al menos 2 palabras marcadoras de un idioma y más que del otro,
+     * manda ese (una línea en inglés dentro de una canción en español, y al revés). Si no, el de la canción.
+     */
+    private fun lineLanguage(text: String, songLang: Lang): Lang {
+        var en = 0
+        var es = 0
+        for (token in text.lowercase().replace('’', '\'').split(NON_WORD)) {
+            if (token.isEmpty()) continue
+            if (token in EN_WORDS) en++
+            if (token in ES_WORDS) es++
+        }
+        return when {
+            en >= 2 && en > es -> Lang.EN
+            es >= 2 && es > en -> Lang.ES
+            else -> songLang
+        }
+    }
+
+    /** Señales de que una palabra es inglesa y no española: th, sh, ck, w, ss, tt, -ing, baby/lady... */
+    private val EN_EVIDENCE = Regex("th|sh|ck|wh|ght|ph|kn|wr|w|ss|tt|ff|dd|pp|bb|gg|zz|mm|ing$|in'$|[^aeiou]y$")
+
+    /**
+     * Idioma de una palabra: la tilde o la ñ mandan (español). Si no, en una línea española una palabra
+     * con señales de inglés (o de la lista inglesa) se corta como inglés; en una línea inglesa, una
+     * palabra de la lista española se corta como español. En lo demás manda la línea.
+     */
+    private fun wordLang(core: String, lineLang: Lang): Lang {
+        if (core.any { it in "áéíóúüñÁÉÍÓÚÜÑ" }) return Lang.ES
+        val w = core.lowercase().replace('’', '\'')
+        return if (lineLang == Lang.ES) {
+            if (EN_EVIDENCE.containsMatchIn(w) || (w in EN_WORDS && w !in ES_WORDS)) Lang.EN else Lang.ES
+        } else {
+            if (w in ES_WORDS && w !in EN_WORDS) Lang.ES else Lang.EN
+        }
+    }
 
     // ---------------------------------------------------------------------------------------
     // Partir las palabras de una línea
@@ -135,14 +175,16 @@ object LyricsSyllables {
         while (start < text.length && !text[start].isLetter()) start++
         var end = text.length
         while (end > start && !text[end - 1].isLetter()) end--
-        if (end - start < 4) return null
+        if (end - start < 3) return null
         // Vocales con raya (Satānās, Ghost, latín): para calcular los cortes valen como la letra normal
         val core = foldMacrons(text.substring(start, end))
         if (!core.all { isAllowedChar(it) }) return null
         // Letra alargada (loooove): el proveedor sabe mejor dónde cae cada trozo
         if (MELISMA_REGEX.containsMatchIn(core)) return null
 
-        val lang = if (core.any { it in "áéíóúüñÁÉÍÓÚÜÑ" }) Lang.ES else songLang
+        val lang = wordLang(core, songLang)
+        // Tres letras con dos sílabas solo se parten si están en la lista (una, eso, día / any, ago)
+        if (core.length < 4 && !isShortSplittable(core, lang)) return null
         val cuts = syllableCuts(core, lang == Lang.ES)
         if (cuts.isEmpty()) {
             // Una sola sílaba para la app (ton|gue -> tongue): se juntan los trozos del proveedor
@@ -174,6 +216,25 @@ object LyricsSyllables {
     }
 
     private const val MIN_SYLLABLE_SECONDS = 0.04
+
+    /** Palabras españolas de 3 letras y 2 sílabas sin tilde (en inglés "one", "are", "ice" no entran). */
+    private val ES_THREE_LETTER = setOf(
+        "una", "uno", "eso", "ese", "esa", "era", "ojo", "ola", "oro", "ira", "ala", "ama", "amo", "ave",
+        "uva", "ida", "ido", "eje", "eco", "oso", "uso", "ata", "oda", "sea", "vea", "tea", "leo", "veo", "feo",
+    )
+
+    /** Palabras inglesas de 3 letras y 2 sílabas (any = a-ny, ago = a-go). Solo estas se parten; las demás de 3 letras no. */
+    private val EN_THREE_LETTER = setOf(
+        "any", "ago", "ado", "ego", "emo", "emu", "ova", "aha", "oho",
+    )
+
+    /**
+     * ¿Palabra de 3 letras que sí se parte? Con tilde o ñ (día, mía, así, uña) o de la lista del
+     * idioma de la palabra: español (una, eso) o inglés (any, ago).
+     */
+    private fun isShortSplittable(core: String, lang: Lang): Boolean =
+        core.any { it in "áéíóúüñÁÉÍÓÚÜÑ" } ||
+            core.lowercase().let { if (lang == Lang.ES) it in ES_THREE_LETTER else it in EN_THREE_LETTER }
 
     /**
      * Los trozos del proveedor son puntos de tiempo: cada uno cubre un rango de letras entre su
@@ -230,7 +291,7 @@ object LyricsSyllables {
     private fun splitOne(word: WordTimestamp, songLang: Lang): List<WordTimestamp>? {
         val text = word.text
         val duration = word.endTime - word.startTime
-        if (text.length < 4 || duration <= 0.0) return null
+        if (text.length < 3 || duration <= 0.0) return null
 
         // Quitar signos de puntuación del principio y del final ("(love," -> "love")
         var start = 0
@@ -243,13 +304,20 @@ object LyricsSyllables {
         ) {
             end++
         }
-        if (end - start < 4) return null
+        if (end - start < 3) return null
         // Vocales con raya (Satānās, Ghost, latín): para calcular los cortes valen como la letra normal
         val core = foldMacrons(text.substring(start, end))
-        if (!core.all { isAllowedChar(it) }) return null
-
-        val lang = if (core.any { it in "áéíóúüñÁÉÍÓÚÜÑ" }) Lang.ES else songLang
-        val cuts = syllableCuts(core, lang == Lang.ES)
+        val cuts: List<Int>
+        if (core.contains('-')) {
+            // Palabra con guion (heart-break, so-called): cada parte se corta sola y el guion se queda con la de antes
+            cuts = hyphenCuts(core, songLang) ?: return null
+        } else {
+            if (!core.all { isAllowedChar(it) }) return null
+            val lang = wordLang(core, songLang)
+            // Tres letras con dos sílabas solo se parten si están en la lista (una, eso, día / any, ago)
+            if (core.length < 4 && !isShortSplittable(core, lang)) return null
+            cuts = syllableCuts(core, lang == Lang.ES)
+        }
         if (cuts.isEmpty()) return null
 
         // Trozos: el primero lleva la puntuación de delante, el último la de detrás
@@ -267,21 +335,33 @@ object LyricsSyllables {
         // Reparto del tiempo: manda la vocal (lo que se canta), las consonantes pesan poco y la
         // última sílaba dura un poco más. `weights` (letras) solo sirve para el tope de abajo.
         val n = weights.size
+        // Tan corta que las sílabas no caben (menos de MIN_SYLLABLE_SECONDS cada una): se deja entera
+        if (duration < n * MIN_SYLLABLE_SECONDS) return null
         val timing = DoubleArray(n) { k ->
             timingWeight(text.substring(maxOf(bounds[k], start), minOf(bounds[k + 1], end)), k == n - 1)
         }
         val totalTiming = timing.sum()
 
-        // Palabra alargada ("rumbleeee"): cada sílaba de antes dura como mucho MAX_SECONDS_PER_LETTER
-        // por letra y la última se lleva el resto, porque el cantante sostiene el final.
-        // Es un tope suave: en palabras normales no cambia nada.
+        // Sílaba que se sostiene: normalmente la última (rumbleeee: el cantante sostiene el final).
+        // Si la palabra dura mucho más de lo normal (nota larga) y no trae letras alargadas, se sostiene
+        // la sílaba acentuada: la "mo" de mo-ther, la "ra" de co-ra-zón. Las demás duran como mucho
+        // MAX_SECONDS_PER_LETTER por letra y la sostenida se lleva el resto. En palabras normales
+        // no cambia nada.
+        val sustained = duration > n * SUSTAIN_SECONDS_PER_SYLLABLE &&
+            !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')
+        val held = if (sustained) stressedSyllable(core, cuts, wordLang(core, songLang) == Lang.ES) else n - 1
+        val len = DoubleArray(n)
+        var used = 0.0
+        for (k in 0 until n) {
+            if (k == held) continue
+            len[k] = minOf(duration * timing[k] / totalTiming, weights[k] * MAX_SECONDS_PER_LETTER)
+            used += len[k]
+        }
+        len[held] = duration - used
         val b = DoubleArray(n + 1)
         b[0] = word.startTime
+        for (k in 0 until n) b[k + 1] = b[k] + len[k]
         b[n] = word.endTime
-        for (k in 0 until n - 1) {
-            val share = minOf(duration * timing[k] / totalTiming, weights[k] * MAX_SECONDS_PER_LETTER)
-            b[k + 1] = b[k] + share
-        }
         // Piso de duración (solo si la palabra es lo bastante larga): ninguna sílaba tan corta que
         // la pasada se vea como un parpadeo. Primero hacia delante, luego hacia atrás.
         if (duration >= n * MIN_SYLLABLE_SECONDS) {
@@ -299,6 +379,31 @@ object LyricsSyllables {
         }
     }
 
+    /**
+     * Cortes de una palabra con guion: uno después de cada guion y, dentro de cada parte, los suyos.
+     * Null si alguna parte trae caracteres raros (no se toca la palabra).
+     */
+    private fun hyphenCuts(core: String, songLang: Lang): List<Int>? {
+        val parts = core.split('-')
+        val cuts = ArrayList<Int>()
+        var pos = 0
+        for ((idx, part) in parts.withIndex()) {
+            if (part.isNotEmpty()) {
+                if (!part.all { isAllowedChar(it) }) return null
+                val lang = wordLang(part, songLang)
+                if (part.length >= 4 || isShortSplittable(part, lang)) {
+                    for (c in syllableCuts(part, lang == Lang.ES)) cuts.add(pos + c)
+                }
+            }
+            pos += part.length
+            if (idx < parts.size - 1) {
+                pos += 1
+                if (part.isNotEmpty()) cuts.add(pos)
+            }
+        }
+        return cuts.filter { it in 1 until core.length }.distinct().sorted()
+    }
+
     /** Peso de tiempo de una sílaba: 1 por la vocal + un poco por consonantes y vocales extra. */
     private fun timingWeight(piece: String, isLast: Boolean): Double {
         val letters = piece.filter { it.isLetter() }
@@ -311,6 +416,38 @@ object LyricsSyllables {
     }
 
     private const val MAX_SECONDS_PER_LETTER = 0.12
+
+    /** Una palabra que dura más de esto por sílaba se considera nota sostenida (2 sílabas: más de 0,9 s). */
+    private const val SUSTAIN_SECONDS_PER_SYLLABLE = 0.45
+
+    /** Inicios que casi nunca llevan el acento en inglés (a-way, be-cause, de-cide, re-turn). */
+    private val EN_UNSTRESSED_FIRST = setOf("a", "be", "de", "re")
+
+    /** Finales que casi nunca llevan el acento en inglés (walk-ing, mo-ther, a-ny). */
+    private val EN_WEAK_ENDINGS = setOf("ing", "in'", "er", "ers", "est", "ed", "es", "ly", "y", "le", "les", "en", "ness", "less", "ful", "ment", "s", "ny")
+
+    /**
+     * Posición (0, 1, ...) de la sílaba que más se sostiene al cantar. Español: la que lleva tilde; si no,
+     * la penúltima en palabras que acaban en vocal, n o s, y la última en las demás. Inglés: estimación
+     * (la primera, salvo a-, be-, de-, re- que pasan a la segunda; nunca una terminación débil).
+     */
+    private fun stressedSyllable(core: String, cuts: List<Int>, es: Boolean): Int {
+        val cb = ArrayList<Int>()
+        cb.add(0)
+        cb.addAll(cuts)
+        cb.add(core.length)
+        val n = cb.size - 1
+        if (n < 2) return 0
+        val syl = List(n) { core.substring(cb[it], cb[it + 1]).lowercase().replace('’', '\'') }
+        if (es) {
+            val accented = syl.indexOfFirst { sy -> sy.any { it in "áéíóú" } }
+            if (accented >= 0) return accented
+            val last = core.lowercase().last { it.isLetter() }
+            return if (last in "aeiouns") n - 2 else n - 1
+        }
+        val candidate = if (syl[0] in EN_UNSTRESSED_FIRST) 1 else 0
+        return if (syl[candidate] in EN_WEAK_ENDINGS) 0 else candidate
+    }
 
     /** ā ē ī ō ū -> a e i o u (misma longitud, así los cortes valen para el texto original). */
     private fun foldMacrons(s: String): String {
@@ -347,6 +484,9 @@ object LyricsSyllables {
     private const val ES_STRONG = "aeoáéíóú"
     private const val ES_WEAK = "iuü"
 
+    /** Vocalizaciones en español: una vocal repetida, con "h" opcional (ooh, aaah, eeh, uuuh). */
+    private val ES_VOCALISE = Regex("^h?([aeiou])\\1*h*$")
+
     private val EN_DIGRAPHS = listOf("tch", "sh", "ch", "th", "ph", "wh", "ck", "ng", "gh", "qu")
     private val ES_DIGRAPHS = listOf("ch", "ll", "rr", "qu", "gu")
     private val CODA_UNITS = setOf("ck", "ng", "tch", "x")
@@ -361,7 +501,7 @@ object LyricsSyllables {
     )
 
     /** Posiciones (dentro de la palabra) donde se corta. Vacío si es de una sola sílaba. */
-    private fun syllableCuts(core: String, es: Boolean): List<Int> {
+    internal fun syllableCuts(core: String, es: Boolean): List<Int> {
         val n = core.length
         val w = String(CharArray(n) { core[it].lowercaseChar() }).replace('’', '\'')
 
@@ -373,6 +513,30 @@ object LyricsSyllables {
                 if (ch == '-') cutsEx.add(pos) else pos++
             }
             if (pos == n) return cutsEx.filter { it in 1 until n }
+        }
+
+        // Diccionario de inglés (palabras ya partidas como se cantan)
+        if (!es) LyricsEnglishDict.cuts(w)?.let { return it }
+
+        // "'s" tras una palabra (life's, love's, there's, mother's): se corta como la palabra sola y
+        // el "'s" se queda en su última sílaba. No si la palabra acaba en sibilante (church's, boss's).
+        if (!es && n >= 5 && w.endsWith("'s")) {
+            val base = w.substring(0, n - 2)
+            if (base.length >= 3 && base.any { it in EN_VOWELS } && base.last() != '\'' &&
+                SIBILANT_ENDINGS.none { base.endsWith(it) }
+            ) {
+                return syllableCuts(core.substring(0, n - 2), false)
+            }
+        }
+
+        if (es) {
+            // Vocalizaciones (ooh, aah, eeh): una sola sílaba larga, no se parten
+            if (ES_VOCALISE.matches(w)) return emptyList()
+            // sub + r (sub-ra-yar, sub-ru-ti-na): la "r" es fuerte y empieza sílaba, no forma "br"
+            if (n > 4 && w.startsWith("subr")) {
+                val rest = syllableCuts(core.substring(3), true).map { it + 3 }
+                return (listOf(3) + rest).filter { it in 1 until n }.distinct().sorted()
+            }
         }
 
         // Palabras compuestas: any-one, when-ev-er, fire-fly, some-what
@@ -459,6 +623,8 @@ object LyricsSyllables {
                 CRE_PREFIX_REGEX.containsMatchIn(w) -> 3
                 REACT_REGEX.containsMatchIn(w) -> 2
                 RE_A_PREFIX_REGEX.containsMatchIn(w) -> 2
+                DIS_MIS_PREFIX_REGEX.containsMatchIn(w) -> 3
+                UN_RE_PREFIX_REGEX.containsMatchIn(w) -> 2
                 else -> 0
             }
             if (pre > 0 && n > pre + 1) {
@@ -484,7 +650,7 @@ object LyricsSyllables {
                 isVowel[i] = c in EN_VOWELS
                 // "ow"/"aw"/"ew" tras consonante suena como una sola vocal: pow-er, flow-er
                 if (c == 'w' && i >= 2 && w[i - 1] in "aeo" && w[i - 2] !in EN_VOWELS) isVowel[i] = true
-                if (c == 'y' && i == 0 && n > 1 && w[1] in "aeiou") isVowel[i] = false
+                if (c == 'y' && i == 0 && n > 1 && (w[1] in "aeiou" || w[1] == '\'')) isVowel[i] = false
                 if (c == 'u' && i > 0 && w[i - 1] == 'q') isVowel[i] = false
             }
         }
@@ -496,8 +662,17 @@ object LyricsSyllables {
             if (isVowel[i]) {
                 var j = i + 1
                 while (j < n && isVowel[j]) {
-                    // En español, dos vocales fuertes seguidas van en sílabas distintas
-                    if (es && w[j - 1] in ES_STRONG && w[j] in ES_STRONG) break
+                    // Vocal alargada al cantar (amooor, holaaa, siiii): tres o más iguales seguidas son
+                    // una sola vocal, no se parten (dos iguales sí: le-er, chi-i-ta)
+                    val stretched = es && w[j - 1] == w[j] &&
+                        ((j >= 2 && w[j - 2] == w[j]) || (j + 1 < n && w[j + 1] == w[j]))
+                    if (!stretched) {
+                        // En español, dos vocales fuertes seguidas van en sílabas distintas
+                        // (salvo el "-ao" cantado de cansao, pasao: una sola sílaba)
+                        if (es && w[j - 1] in ES_STRONG && w[j] in ES_STRONG && !isSungAo(w, j, n)) break
+                        // Dos "i" o dos "u" seguidas también son sílabas distintas: chi-i-ta, du-un-vi-ro
+                        if (es && w[j - 1] == w[j] && w[j] in "iu") break
+                    }
                     // Tras esa "w" empieza otra sílaba: pow-er
                     if (!es && w[j - 1] == 'w' && w[j] != 'w') break
                     j++
@@ -567,14 +742,17 @@ object LyricsSyllables {
             val a = groups[gi][1]
             val b = groups[gi + 1][0]
             val cluster = w.substring(a, b)
+            // Letra comida con apóstrofe (to'a, pa'lante, p'allá, pa'trás): en español el apóstrofe se
+            // queda con la sílaba de antes y solo lo que va detrás reparte consonantes (to'-a, pa'-lan-te)
+            val body = if (es) cluster.substring(cluster.lastIndexOf('\'') + 1) else cluster
 
             // Consonantes del medio, juntando las que suenan como una sola (sh, ch, th...)
             val units = ArrayList<String>()
             var k = 0
-            while (k < cluster.length) {
+            while (k < body.length) {
                 var took = false
                 for (d in digraphs) {
-                    if (cluster.startsWith(d, k)) {
+                    if (body.startsWith(d, k)) {
                         units.add(d)
                         k += d.length
                         took = true
@@ -582,7 +760,7 @@ object LyricsSyllables {
                     }
                 }
                 if (!took) {
-                    units.add(cluster.substring(k, k + 1))
+                    units.add(body.substring(k, k + 1))
                     k++
                 }
             }
@@ -636,6 +814,17 @@ object LyricsSyllables {
         return cuts.filter { it in 1 until n }.distinct().sorted()
     }
 
+    /**
+     * "-ao" / "-aos" al final de palabra, donde "a" y "o" (posiciones j-1 y j) se cantan juntas en una
+     * sola sílaba: cansao, pasao, enamorao, bacalao, chao. En "-aos" hace falta una sílaba antes
+     * (cansaos sí; caos y chaos no: ca-os). Solo español.
+     */
+    private fun isSungAo(w: String, j: Int, n: Int): Boolean {
+        if (w[j - 1] != 'a' || w[j] != 'o') return false
+        if (j + 1 == n) return true
+        return j + 2 == n && w[j + 1] == 's' && w.substring(0, j - 1).any { it in ES_STRONG || it in ES_WEAK }
+    }
+
     /** ¿Las dos vocales de la posición k suenan en sílabas distintas? (solo inglés) */
     private fun isHiatus(w: String, k: Int, n: Int): Boolean {
         val pair = w.substring(k, k + 2)
@@ -648,11 +837,36 @@ object LyricsSyllables {
             "ao" -> true
             "ea" -> k + 2 == n && w.substring(0, k).any { it in EN_VOWELS }
             "oe" -> next == 't' || next == 'm'
-            "ue", "ua" -> next == 'l'
-            "ie" -> next == 't' && k > 0
+            // cru-el, du-et, flu-ent, in-flu-ence, tru-er (no gue-: guerrilla)
+            "ue" -> next == 'l' || next == 't' || next == 'n' || (next == 'r' && prev != 'g')
+            // ac-tu-al, vis-u-al, sit-u-a-tion
+            "ua" -> next == 'l' || w.startsWith("uation", k)
+            "ie" -> (next == 't' && k > 0) || isIerEnding(w, k, n)
+            // ru-in, flu-id, gen-u-ine, tu-i-tion (no fruit, juice, build, guilt)
+            "ui" -> (prev == 'r' && (next == 'n' || next == 'd')) || (prev == 'l' && next == 'd') ||
+                (prev == 'n' && next == 'n') || (prev == 't' && next == 't')
+            // roy-al, loy-al, voy-age (la "y" cierra la sílaba de antes)
+            "ya" -> prev == 'o'
+            // cray-on, may-or, be-yond
+            "yo" -> prev == 'a' || prev == 'e'
             else -> false
         }
     }
+
+    /** "-ier" / "-iers" tras consonante en palabras largas: hap-pi-er, eas-i-er, car-ri-er (no sol-dier). */
+    private fun isIerEnding(w: String, k: Int, n: Int): Boolean {
+        if (n < 6 || k < 2 || k + 2 >= n || w[k + 2] != 'r') return false
+        if (!(k + 3 == n || (k + 4 == n && w[n - 1] == 's'))) return false
+        if (w[k - 1] in EN_VOWELS || w in NOT_IER) return false
+        return true
+    }
+
+    /** Palabras en "-ier" donde "ie" suena como una sola vocal o "ier" como "yer". */
+    private val NOT_IER = setOf(
+        "soldier", "soldiers", "glacier", "glaciers", "frontier", "frontiers", "premier", "premiers",
+        "cashier", "cashiers", "courtier", "courtiers", "brigadier", "cavalier", "financier", "gondolier",
+        "bombardier", "collier", "pierrot",
+    )
 
     /** Palabra que acaba en "-gue(s)" con "ue" muda (no argue, segue). */
     private fun isSilentGue(w: String): Boolean =
@@ -678,6 +892,21 @@ object LyricsSyllables {
     private val EXCEPTIONS = mapOf(
         "ever" to "ev-er", "every" to "ev-ery", "crooked" to "crook-ed", "beware" to "be-ware",
         "lightning" to "light-ning", "body" to "bod-y", "body's" to "bod-y's", "coyote" to "coy-o-te",
+        // n't que se canta aparte (did-n't) y los que se cantan en una sola sílaba
+        "isn't" to "is-n't", "wasn't" to "was-n't", "didn't" to "did-n't", "doesn't" to "does-n't",
+        "hasn't" to "has-n't", "hadn't" to "had-n't", "couldn't" to "could-n't", "wouldn't" to "would-n't",
+        "shouldn't" to "should-n't", "mustn't" to "must-n't", "needn't" to "need-n't", "mightn't" to "might-n't",
+        "aren't" to "aren't", "weren't" to "weren't", "y'all" to "y'all",
+        // 've y 'll que se cantan aparte
+        "would've" to "would-'ve", "could've" to "could-'ve", "should've" to "should-'ve",
+        "must've" to "must-'ve", "might've" to "might-'ve",
+        "it'll" to "it-'ll", "that'll" to "that-'ll", "this'll" to "this-'ll", "what'll" to "what-'ll",
+        "there'll" to "there-'ll",
+        // Jerga cantada
+        "c'mon" to "c'-mon", "y'know" to "y'-know", "rock'n'roll" to "rock-'n'-roll",
+        "lemme" to "lem-me", "gimme" to "gim-me", "gotcha" to "got-cha", "whatcha" to "what-cha",
+        "betcha" to "bet-cha", "getcha" to "get-cha", "watcha" to "wat-cha",
+        "coulda" to "could-a", "woulda" to "would-a", "shoulda" to "should-a",
     )
 
     private val COMPOUND_HEADS = listOf(
@@ -688,6 +917,8 @@ object LyricsSyllables {
         "fly", "what", "work", "works", "long", "line", "lines", "end", "ends", "days", "night", "nights", "ly",
     )
 
+    private val SIBILANT_ENDINGS = listOf("s", "x", "z", "ch", "sh", "ce", "ge", "se", "ze")
+
     private val SUFFIXES = listOf("less", "ness", "ment", "ful", "ache", "some", "room")
 
     private val ING_REGEX = Regex("^(.*[aeiouy].*?)(ing|in')$")
@@ -695,6 +926,12 @@ object LyricsSyllables {
     private val DE_PREFIX_REGEX = Regex("^de(str|scr|spr)")
     private val CRE_PREFIX_REGEX = Regex("^(cre(ate|ation|ative|ating|ated|ator)|scien)")
     private val REACT_REGEX = Regex("^reac(t|tion|tions|ted)$")
+
+    /** dis-ap-point, dis-o-bey (menos disaster, disastrous) y mis-un-der-stand, mis-use: el prefijo se lee aparte. */
+    private val DIS_MIS_PREFIX_REGEX = Regex("^(dis(?!ast)[aeiou]|mis(un|us|in|ad|ap|ab|al|an|ar))")
+
+    /** un-a-ble, un-u-su-al, re-o-pen, re-u-nite (no unique, unit, union, universe, uniform, unicorn, unanimous). */
+    private val UN_RE_PREFIX_REGEX = Regex("^(un(?!anim|idir)(a|e|o|us|im|in|id|ig|ir)|re[ou])")
 
     /** "re-" + palabra que empieza por "a" (re-ap-ply, re-as-sure): "ea" aquí NO es una sola vocal. */
     private val RE_A_PREFIX_REGEX = Regex(
