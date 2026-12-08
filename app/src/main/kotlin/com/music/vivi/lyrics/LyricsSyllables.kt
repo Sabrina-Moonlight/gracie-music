@@ -25,12 +25,21 @@ object LyricsSyllables {
         return try {
             if (entries.none { !it.words.isNullOrEmpty() }) return entries
             val songLang = detectLanguage(entries) ?: return entries
-            entries.map { entry ->
+            // 1) Ritmo de toda la canción: muestras de cada línea (palabras enteras y sílabas reales del proveedor)
+            val langs = entries.map { lineLanguage(it.text, songLang) }
+            val samples = entries.mapIndexed { idx, e ->
+                val w = e.words
+                if (w.isNullOrEmpty()) emptyList<Double>() else paceSamples(w, langs[idx])
+            }
+            val allSamples = samples.flatten()
+            val songPace = if (allSamples.size >= 5) median(allSamples).coerceIn(MIN_PACE, MAX_PACE) else DEFAULT_PACE
+            // 2) Cada línea reparte con su propio ritmo mezclado con el de la canción
+            entries.mapIndexed { idx, entry ->
                 val words = entry.words
                 if (words.isNullOrEmpty()) {
                     entry
                 } else {
-                    val split = splitWords(words, lineLanguage(entry.text, songLang))
+                    val split = splitWords(words, langs[idx], blendPace(samples[idx], songPace))
                     if (split === words) entry else entry.copy(words = split)
                 }
             }
@@ -126,7 +135,7 @@ object LyricsSyllables {
     // Partir las palabras de una línea
     // ---------------------------------------------------------------------------------------
 
-    private fun splitWords(words: List<WordTimestamp>, songLang: Lang): List<WordTimestamp> {
+    private fun splitWords(words: List<WordTimestamp>, songLang: Lang, pace: Double): List<WordTimestamp> {
         var changed = false
         val out = ArrayList<WordTimestamp>(words.size + 4)
         var i = 0
@@ -150,7 +159,11 @@ object LyricsSyllables {
             }
             val isLast = i == words.lastIndex
             val whole = startsWord && (isLast || word.hasTrailingSpace)
-            val pieces = if (whole && !word.isLineTimed) splitOne(word, songLang) else null
+            // El fin de la palabra no es fiable si es la última de la línea o si termina justo donde
+            // empieza la siguiente: en esos casos el fin puede incluir una pausa (LRC enriquecido).
+            val next = words.getOrNull(i + 1)
+            val tailSuspect = isLast || (next != null && next.startTime - word.endTime < TOUCH_SECONDS)
+            val pieces = if (whole && !word.isLineTimed) splitOne(word, songLang, tailSuspect, pace) else null
             if (pieces == null) {
                 out.add(word)
             } else {
@@ -288,7 +301,7 @@ object LyricsSyllables {
     private val MELISMA_REGEX = Regex("(.)\\1\\1", RegexOption.IGNORE_CASE)
 
     /** Devuelve las sílabas de la palabra con su tiempo, o null si no hay que partirla. */
-    private fun splitOne(word: WordTimestamp, songLang: Lang): List<WordTimestamp>? {
+    private fun splitOne(word: WordTimestamp, songLang: Lang, tailSuspect: Boolean, pace: Double): List<WordTimestamp>? {
         val text = word.text
         val duration = word.endTime - word.startTime
         if (text.length < 3 || duration <= 0.0) return null
@@ -326,48 +339,14 @@ object LyricsSyllables {
         for (c in cuts) bounds.add(start + c)
         bounds.add(text.length)
 
-        val weights = ArrayList<Int>()
-        for (k in 0 until bounds.size - 1) {
-            val from = maxOf(bounds[k], start)
-            val to = minOf(bounds[k + 1], end)
-            weights.add(maxOf(1, to - from))
-        }
-        // Reparto del tiempo: manda la vocal (lo que se canta), las consonantes pesan poco y la
-        // última sílaba dura un poco más. `weights` (letras) solo sirve para el tope de abajo.
-        val n = weights.size
+        val n = bounds.size - 1
         // Tan corta que las sílabas no caben (menos de MIN_SYLLABLE_SECONDS cada una): se deja entera
         if (duration < n * MIN_SYLLABLE_SECONDS) return null
-        val timing = DoubleArray(n) { k ->
-            timingWeight(text.substring(maxOf(bounds[k], start), minOf(bounds[k + 1], end)), k == n - 1)
-        }
-        val totalTiming = timing.sum()
-
-        // Sílaba que se sostiene: normalmente la última (rumbleeee: el cantante sostiene el final).
-        // Si la palabra dura mucho más de lo normal (nota larga) y no trae letras alargadas, se sostiene
-        // la sílaba acentuada: la "mo" de mo-ther, la "ra" de co-ra-zón. Las demás duran como mucho
-        // MAX_SECONDS_PER_LETTER por letra y la sostenida se lleva el resto. En palabras normales
-        // no cambia nada.
-        val sustained = duration > n * SUSTAIN_SECONDS_PER_SYLLABLE &&
-            !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')
-        val held = if (sustained) stressedSyllable(core, cuts, wordLang(core, songLang) == Lang.ES) else n - 1
-        val len = DoubleArray(n)
-        var used = 0.0
-        for (k in 0 until n) {
-            if (k == held) continue
-            len[k] = minOf(duration * timing[k] / totalTiming, weights[k] * MAX_SECONDS_PER_LETTER)
-            used += len[k]
-        }
-        len[held] = duration - used
-        val b = DoubleArray(n + 1)
-        b[0] = word.startTime
-        for (k in 0 until n) b[k + 1] = b[k] + len[k]
-        b[n] = word.endTime
-        // Piso de duración (solo si la palabra es lo bastante larga): ninguna sílaba tan corta que
-        // la pasada se vea como un parpadeo. Primero hacia delante, luego hacia atrás.
-        if (duration >= n * MIN_SYLLABLE_SECONDS) {
-            for (j in 1 until n) b[j] = maxOf(b[j], b[j - 1] + MIN_SYLLABLE_SECONDS)
-            for (j in n - 1 downTo 1) b[j] = minOf(b[j], b[j + 1] - MIN_SYLLABLE_SECONDS)
-        }
+        val sylTexts = List(n) { k -> text.substring(maxOf(bounds[k], start), minOf(bounds[k + 1], end)) }
+        // Letra alargada (loooove) o palabra con guion: la sílaba que se sostiene es la última
+        val plain = !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')
+        val stressed = if (plain) stressedSyllable(core, cuts, wordLang(core, songLang) == Lang.ES) else n - 1
+        val b = spreadSyllableTime(sylTexts, word.startTime, word.endTime, stressed, plain && !tailSuspect, pace)
 
         return List(n) { k ->
             word.copy(
@@ -415,10 +394,137 @@ object LyricsSyllables {
         return w
     }
 
-    private const val MAX_SECONDS_PER_LETTER = 0.12
+    /** La sílaba acentuada pesa un poco más (se canta más larga). */
+    private const val STRESS_BOOST = 1.35
 
-    /** Una palabra que dura más de esto por sílaba se considera nota sostenida (2 sílabas: más de 0,9 s). */
-    private const val SUSTAIN_SECONDS_PER_SYLLABLE = 0.45
+    /** Una sílaba puede cantarse hasta esta cantidad de veces más lenta que el ritmo de la línea. */
+    private const val LONG_WORD_FACTOR = 1.5
+
+    /** Ritmo por defecto (segundos por unidad de peso) y sus límites cuando se mide en la línea. */
+    private const val DEFAULT_PACE = 0.20
+    private const val MIN_PACE = 0.10
+    private const val MAX_PACE = 0.45
+
+    /** Si una palabra termina a menos de esto de donde empieza la siguiente, su fin puede incluir una pausa. */
+    private const val TOUCH_SECONDS = 0.03
+
+    /**
+     * Reparte el tiempo de una palabra entre sus sílabas y devuelve los n+1 límites (el inicio de la
+     * primera y el fin de la última no cambian).
+     * - Cada sílaba pesa según lo que se canta: vocal, consonantes, acento y final de palabra.
+     * - Palabra normal o rápida: TODO el tiempo se reparte en proporción a esos pesos, así cada
+     *   sílaba cae dentro del tiempo de la palabra.
+     * - Palabra larga (más de LONG_WORD_FACTOR veces el ritmo de la línea): las sílabas que no se
+     *   sostienen duran lo normal para esa línea, y la sostenida se lleva el resto. Si el fin de la
+     *   palabra no es fiable (puede incluir una pausa), la sostenida es la última: así las primeras
+     *   sílabas se encienden a tiempo y no al final.
+     */
+    private fun spreadSyllableTime(
+        sylls: List<String>,
+        start: Double,
+        end: Double,
+        stressed: Int,
+        endIsReliable: Boolean,
+        pace: Double,
+    ): DoubleArray {
+        val n = sylls.size
+        val duration = end - start
+        val w = DoubleArray(n) { k ->
+            timingWeight(sylls[k], k == n - 1) * (if (n >= 2 && k == stressed) STRESS_BOOST else 1.0)
+        }
+        val totalW = w.sum()
+        val len = DoubleArray(n)
+        if (duration <= totalW * pace * LONG_WORD_FACTOR) {
+            for (k in 0 until n) len[k] = duration * w[k] / totalW
+        } else {
+            val held = if (endIsReliable) stressed else n - 1
+            var used = 0.0
+            for (k in 0 until n) {
+                if (k == held) continue
+                len[k] = w[k] * pace * LONG_WORD_FACTOR
+                used += len[k]
+            }
+            len[held] = duration - used
+        }
+        val b = DoubleArray(n + 1)
+        b[0] = start
+        for (k in 0 until n) b[k + 1] = b[k] + len[k]
+        b[n] = end
+        // Piso de duración: ninguna sílaba tan corta que la pasada se vea como un parpadeo.
+        // Primero hacia delante, luego hacia atrás (los extremos no se mueven).
+        for (j in 1 until n) b[j] = maxOf(b[j], b[j - 1] + MIN_SYLLABLE_SECONDS)
+        for (j in n - 1 downTo 1) b[j] = minOf(b[j], b[j + 1] - MIN_SYLLABLE_SECONDS)
+        return b
+    }
+
+    /**
+     * Muestras del ritmo de quien canta en una línea: segundos que tarda cada unidad de peso de
+     * sílaba. Salen de las palabras enteras (tiempo de la palabra / peso de sus sílabas) y de las
+     * palabras que el proveedor ya trae partidas en sílabas (sus tiempos son reales). La última
+     * palabra de la línea no cuenta (su fin suele estirarse hasta la línea siguiente), ni las
+     * demasiado cortas o largas.
+     */
+    private fun paceSamples(words: List<WordTimestamp>, songLang: Lang): List<Double> {
+        val out = ArrayList<Double>()
+        var i = 0
+        while (i < words.lastIndex) {
+            var j = i
+            while (j < words.lastIndex && !words[j].hasTrailingSpace) j++
+            if (j >= words.lastIndex) break
+            val group = words.subList(i, j + 1)
+            if (group.none { it.isLineTimed }) {
+                val d = group.last().endTime - group.first().startTime
+                if (d >= 0.08 && d <= 1.6) {
+                    val weight = if (group.size == 1) {
+                        wordWeight(group[0].text, songLang)
+                    } else {
+                        group.indices.sumOf { timingWeight(group[it].text, it == group.lastIndex) }
+                    }
+                    if (weight != null && weight > 0.0) out.add(d / weight)
+                }
+            }
+            i = j + 1
+        }
+        return out
+    }
+
+    /** Ritmo de la línea: su propio ritmo pesa más cuanto más muestras tiene; si no, manda el de la canción. */
+    private fun blendPace(line: List<Double>, songPace: Double): Double {
+        if (line.isEmpty()) return songPace
+        val lineWeight = if (line.size >= 4) 0.6 else if (line.size >= 2) 0.4 else 0.15
+        return (lineWeight * median(line) + (1.0 - lineWeight) * songPace).coerceIn(MIN_PACE, MAX_PACE)
+    }
+
+    private fun median(values: List<Double>): Double {
+        val sorted = values.sorted()
+        return sorted[sorted.size / 2]
+    }
+
+    /** Suma de los pesos de tiempo de las sílabas de una palabra entera; null si no se puede calcular. */
+    private fun wordWeight(text: String, songLang: Lang): Double? {
+        var start = 0
+        while (start < text.length && !text[start].isLetter()) start++
+        var end = text.length
+        while (end > start && !text[end - 1].isLetter()) end--
+        if (end - start < 1) return null
+        val core = foldMacrons(text.substring(start, end))
+        if (core.contains('-') || !core.all { isAllowedChar(it) }) return null
+        val lang = wordLang(core, songLang)
+        val cuts: List<Int> = if (core.length < 4 && !isShortSplittable(core, lang)) {
+            emptyList()
+        } else {
+            syllableCuts(core, lang == Lang.ES)
+        }
+        val bounds = ArrayList<Int>()
+        bounds.add(0)
+        bounds.addAll(cuts)
+        bounds.add(core.length)
+        var sum = 0.0
+        for (k in 0 until bounds.size - 1) {
+            sum += timingWeight(core.substring(bounds[k], bounds[k + 1]), k == bounds.size - 2)
+        }
+        return sum
+    }
 
     /** Inicios que casi nunca llevan el acento en inglés (a-way, be-cause, de-cide, re-turn). */
     private val EN_UNSTRESSED_FIRST = setOf("a", "be", "de", "re")

@@ -19,7 +19,8 @@ object LyricsUtils {
     
     // Regex for rich sync format: [MM:SS.mm]<MM:SS.mm> word <MM:SS.mm> word ...
     private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.+)".toRegex()
-    private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>\\s*([^<]*)".toRegex()
+    // El texto de cada trozo conserva sus espacios (los de delante y los de detrás): dicen dónde acaba la palabra
+    private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>([^<]*)".toRegex()
     
     // Regex for agent and background markers
     private val AGENT_REGEX = "\\{agent:([^}]+)\\}".toRegex()
@@ -467,7 +468,7 @@ object LyricsUtils {
                 val wordTimings = parseRichSyncWords(content, index, lines)
                 
                 // Extract plain text (remove all <MM:SS.mm> tags)
-                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>\\s*"), "").trim()
+                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>"), "").replace(Regex("\\s{2,}"), " ").trim()
                 
                 if (plainText.isNotBlank()) {
                     result.add(LyricsEntry(lineTimeMs, plainText, wordTimings, agent = agent, isBackground = isBackground))
@@ -498,7 +499,8 @@ object LyricsUtils {
             val fractionPart = if (match.groupValues[3].length == 3) fraction / 1000.0 else fraction / 100.0
             val startTimeSeconds = minutes * 60.0 + seconds + fractionPart
             
-            val wordText = match.groupValues[4].trim()
+            val rawText = match.groupValues[4]
+            val wordText = rawText.trim()
             
             // Calculate end time: use next word's start time, or estimate from next line
             val endTimeSeconds = if (index < wordMatches.size - 1) {
@@ -521,7 +523,16 @@ object LyricsUtils {
             }
             
             if (wordText.isNotBlank()) {
-                wordTimings.add(WordTimestamp(wordText, startTimeSeconds, endTimeSeconds))
+                // La palabra sigue (hay espacio) si el trozo termina en espacio o el siguiente empieza con espacio.
+                // Un trozo pegado al siguiente (ne|ver) es una sílaba de la misma palabra. El último trozo cierra la palabra.
+                val nextRaw = if (index < wordMatches.size - 1) wordMatches[index + 1].groupValues[4] else ""
+                val closesWord = (index + 1 until wordMatches.size).none { wordMatches[it].groupValues[4].isNotBlank() } ||
+                    rawText.last().isWhitespace() ||
+                    nextRaw.firstOrNull()?.isWhitespace() == true
+                wordTimings.add(WordTimestamp(wordText, startTimeSeconds, endTimeSeconds, hasTrailingSpace = closesWord))
+            } else if (rawText.isNotEmpty() && wordTimings.isNotEmpty()) {
+                // Un trozo que es solo un espacio cierra la palabra anterior
+                wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(hasTrailingSpace = true)
             }
         }
         
