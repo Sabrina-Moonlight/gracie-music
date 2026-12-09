@@ -529,6 +529,9 @@ object LyricsSyllables {
     /** Inicios que casi nunca llevan el acento en inglés (a-way, be-cause, de-cide, re-turn). */
     private val EN_UNSTRESSED_FIRST = setOf("a", "be", "de", "re")
 
+    /** Palabras donde la primera sílaba no se acentúa aunque no sea a-, be-, de-, re-. */
+    private val EN_STRESS_SECOND = setOf("effect", "effects")
+
     /** Finales que casi nunca llevan el acento en inglés (walk-ing, mo-ther, a-ny). */
     private val EN_WEAK_ENDINGS = setOf("ing", "in'", "er", "ers", "est", "ed", "es", "ly", "y", "le", "les", "en", "ness", "less", "ful", "ment", "s", "ny")
 
@@ -551,6 +554,8 @@ object LyricsSyllables {
             val last = core.lowercase().last { it.isLetter() }
             return if (last in "aeiouns") n - 2 else n - 1
         }
+        // effect: e-ffect (se canta i-FECT, el acento va en la segunda)
+        if (core.lowercase() in EN_STRESS_SECOND) return 1
         val candidate = if (syl[0] in EN_UNSTRESSED_FIRST) 1 else 0
         return if (syl[candidate] in EN_WEAK_ENDINGS) 0 else candidate
     }
@@ -997,7 +1002,7 @@ object LyricsSyllables {
     /** Cortes a mano: solo lo que no tiene regla. Palabra en minúscula -> sílabas separadas por guiones. */
     private val EXCEPTIONS = mapOf(
         "ever" to "ev-er", "every" to "ev-ery", "crooked" to "crook-ed", "beware" to "be-ware",
-        "lightning" to "light-ning", "body" to "bod-y", "body's" to "bod-y's", "coyote" to "coy-o-te",
+        "lightning" to "light-ning", "body" to "bo-dy", "body's" to "bo-dy's", "coyote" to "coy-o-te",
         // n't que se canta aparte (did-n't) y los que se cantan en una sola sílaba
         "isn't" to "is-n't", "wasn't" to "was-n't", "didn't" to "did-n't", "doesn't" to "does-n't",
         "hasn't" to "has-n't", "hadn't" to "had-n't", "couldn't" to "could-n't", "wouldn't" to "would-n't",

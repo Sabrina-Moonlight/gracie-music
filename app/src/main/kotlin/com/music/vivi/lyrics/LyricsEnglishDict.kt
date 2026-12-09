@@ -90,7 +90,7 @@ di-a-monds di-a-ry dif-fer-ent dif-fi-cult din-ner di-rect di-rec-tion dirt-y di
 dis-co dis-cov-er dis-ease dis-guise dis-tance dis-tant dis-turb di-vine doc-tor dol-lar dol-phin
 dom-i-no don-key dou-ble drag-on dra-ma dream-er drea-my dress-es dress-er drif-ter drum-mer drunk-en
 dy-na-mite
-ea-ger ear-ly earth-quake ea-sy ea-si-er east-side ech-o e-clipse ed-u-ca-tion ef-fect ef-fort eigh-teen
+ea-ger ear-ly earth-quake ea-sy ea-si-er east-side ech-o e-clipse ed-u-ca-tion e-ffect ef-fort eigh-teen
 ei-ther el-bow e-lec-tric el-e-phant el-e-va-tor em-brace em-per-or em-pire emp-ty en-chant-ed en-e-my
 en-er-gy en-gine en-joy e-nor-mous e-nough en-ter en-ter-tain en-tire en-trance en-vy e-pic ep-i-sode
 e-qual er-ror e-scape es-pe-cial-ly es-sence e-ter-nal e-ter-ni-ty e-ven e-ven-ing e-vent ev-i-dence e-vil
@@ -206,7 +206,7 @@ sig-nal sig-na-ture si-lence si-lent sil-ly sil-ver sim-ple sim-ply sin-cere sin
 sin-is-ter si-ren sis-ter sis-ters sit-u-a-tion six-teen six-ty skel-e-ton skin-ny sky-line sky-scrap-er
 slav-er-y sleep-er sleep-less sleep-y slen-der slip-per slip-per-y slum-ber small-er smug-gle snow-ball
 snow-flake snow-man snow-storm so-ber so-ci-e-ty so-fa soft-ly so-lar sol-dier sol-id sol-i-tude so-lo
-so-lu-tion some-bod-y some-how some-one some-thing some-times some-what soon-er sor-cer-er sor-row sor-ry
+so-lu-tion some-bo-dy some-how some-one some-thing some-times some-what soon-er sor-cer-er sor-row sor-ry
 sound-track south-ern sou-ve-nir spar-kle spar-row speak-er spe-cial spe-cial-ly spec-ta-cle spec-trum
 speech-less speed-way spi-der spi-ral spir-it spir-its splen-did splen-dor spot-light spring-time squad-ron
 squir-rel sta-ble sta-di-um stage-coach stair-case stair-way stal-lion stan-dard star-burst star-dust
