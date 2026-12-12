@@ -48,6 +48,7 @@ jobs:
           movidos=0
           borrados=0
           pendientes=0
+          listas=0
           hubo_zip=0
           : > /tmp/informe.md
 
@@ -152,6 +153,12 @@ jobs:
             [ -f "$f" ] || continue
             name=$(basename "$f")
             case "$name" in PLACEHOLDER.md|ROUTES.txt|DELETE.txt|*.zip) continue;; esac
+            # Las listas de trabajo (gracie-APP-vNN-lista-xxx.md) no son parte del proyecto: se borran
+            case "$name" in gracie-*-lista-*.md)
+              git rm -q -f -- "$f" 2>/dev/null || rm -f -- "$f"
+              echo "- \`$name\`: lista borrada (no se coloca en el proyecto)." >> /tmp/informe.md
+              listas=$((listas+1)); continue;;
+            esac
 
             dest=""
             # 1) Ruta indicada a mano en ROUTES.txt (formato: Nombre.kt = ruta/completa/Nombre.kt)
@@ -190,10 +197,12 @@ jobs:
           if [ "$pendientes" -eq 0 ] && [ -f "$ROUTES" ]; then rm "$ROUTES"; fi
 
           # También se guarda cuando solo se quitó el ZIP ya procesado, para que no se quede en 0-sort-uploads
-          if [ $((movidos+borrados)) -gt 0 ] || [ "$hubo_zip" -eq 1 ]; then
+          if [ $((movidos+borrados+listas)) -gt 0 ] || [ "$hubo_zip" -eq 1 ]; then
             # chore = no crea versión (carga de plantilla). fix = crea una pre-versión al compilar.
             if [ "$hubo_zip" -eq 1 ]; then
               MSG="chore: cargar archivos del ZIP subido"
+            elif [ $((movidos+borrados)) -eq 0 ]; then
+              MSG="chore: borrar lista subida"
             else
               MSG="fix: colocar archivos subidos y borrar los indicados"
             fi
