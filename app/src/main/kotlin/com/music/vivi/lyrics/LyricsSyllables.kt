@@ -5,11 +5,13 @@
 
 package com.music.vivi.lyrics
 
+import java.text.Normalizer
+
 /**
  * Parte en sílabas las palabras de las letras que traen tiempo por palabra pero no por sílaba,
  * para que la pantalla de letras las ilumine sílaba por sílaba (como "se-ver", "walk-ing").
  *
- * - Solo inglés y español (se detecta por canción, y después por línea y por palabra). Otros idiomas no se tocan.
+ * - Solo inglés: toda palabra se corta con reglas de inglés. Si la canción no es inglesa, no se toca.
  * - Solo palabras "enteras": si el proveedor ya partió la palabra en sílabas, no se toca.
  * - El tiempo de la palabra se reparte entre sus sílabas según el tamaño de cada una.
  */
@@ -85,51 +87,16 @@ object LyricsSyllables {
                 if (token in OTHER_WORDS) other++
             }
         }
-        return when {
-            en >= 3 && en >= es && en > other -> Lang.EN
-            es >= 3 && es > en && es > other -> Lang.ES
-            else -> null
-        }
+        return if (en >= 2 && en >= es && en > other) Lang.EN else null
     }
 
     private val NON_WORD = Regex("[^\\p{L}'’]+")
 
-    /**
-     * Idioma de una línea: si trae al menos 2 palabras marcadoras de un idioma y más que del otro,
-     * manda ese (una línea en inglés dentro de una canción en español, y al revés). Si no, el de la canción.
-     */
-    private fun lineLanguage(text: String, songLang: Lang): Lang {
-        var en = 0
-        var es = 0
-        for (token in text.lowercase().replace('’', '\'').split(NON_WORD)) {
-            if (token.isEmpty()) continue
-            if (token in EN_WORDS) en++
-            if (token in ES_WORDS) es++
-        }
-        return when {
-            en >= 2 && en > es -> Lang.EN
-            es >= 2 && es > en -> Lang.ES
-            else -> songLang
-        }
-    }
+    /** Solo inglés: toda línea se corta con reglas de inglés. */
+    private fun lineLanguage(@Suppress("UNUSED_PARAMETER") text: String, @Suppress("UNUSED_PARAMETER") songLang: Lang): Lang = Lang.EN
 
-    /** Señales de que una palabra es inglesa y no española: th, sh, ck, w, ss, tt, -ing, baby/lady... */
-    private val EN_EVIDENCE = Regex("th|sh|ck|wh|ght|ph|kn|wr|w|ss|tt|ff|dd|pp|bb|gg|zz|mm|ing$|in'$|[^aeiou]y$")
-
-    /**
-     * Idioma de una palabra: la tilde o la ñ mandan (español). Si no, en una línea española una palabra
-     * con señales de inglés (o de la lista inglesa) se corta como inglés; en una línea inglesa, una
-     * palabra de la lista española se corta como español. En lo demás manda la línea.
-     */
-    private fun wordLang(core: String, lineLang: Lang): Lang {
-        if (core.any { it in "áéíóúüñÁÉÍÓÚÜÑ" }) return Lang.ES
-        val w = core.lowercase().replace('’', '\'')
-        return if (lineLang == Lang.ES) {
-            if (EN_EVIDENCE.containsMatchIn(w) || (w in EN_WORDS && w !in ES_WORDS)) Lang.EN else Lang.ES
-        } else {
-            if (w in ES_WORDS && w !in EN_WORDS) Lang.ES else Lang.EN
-        }
-    }
+    /** Solo inglés: toda palabra se corta con reglas de inglés (las tildes se quitan antes, en [foldMacrons]). */
+    private fun wordLang(@Suppress("UNUSED_PARAMETER") core: String, @Suppress("UNUSED_PARAMETER") lineLang: Lang): Lang = Lang.EN
 
     // ---------------------------------------------------------------------------------------
     // Partir las palabras de una línea
@@ -228,7 +195,7 @@ object LyricsSyllables {
         return pieces.mapIndexed { k, p -> p.copy(text = text.substring(bounds[k], bounds[k + 1])) }
     }
 
-    private const val MIN_SYLLABLE_SECONDS = 0.04
+    private const val MIN_SYLLABLE_SECONDS = 0.06
 
     /** Palabras españolas de 3 letras y 2 sílabas sin tilde (en inglés "one", "are", "ice" no entran). */
     private val ES_THREE_LETTER = setOf(
@@ -383,14 +350,21 @@ object LyricsSyllables {
         return cuts.filter { it in 1 until core.length }.distinct().sorted()
     }
 
-    /** Peso de tiempo de una sílaba: 1 por la vocal + un poco por consonantes y vocales extra. */
-    private fun timingWeight(piece: String, isLast: Boolean): Double {
+    /** Final de palabra que en inglés se canta corto y flojo (wa-ter, ba-by, mo-ther, o-pen, lit-tle, walk-ing). */
+    private val WEAK_TAIL_REGEX = Regex("^[^aeiouy]{0,3}(er|ers|or|ors|ar|le|les|el|en|ed|es|y|ey|ing|in|ness|less|ful|ment|ly)$")
+
+    /**
+     * Peso de tiempo de una sílaba: 1 por la vocal + un poco por consonantes y vocales extra.
+     * La última sílaba pesa x1.2 (se alarga al final de la palabra), salvo que sea un final flojo
+     * ([WEAK_TAIL_REGEX]) de una palabra de varias sílabas, que se canta corto: [weakTailCheck] = true.
+     */
+    private fun timingWeight(piece: String, isLast: Boolean, weakTailCheck: Boolean = false): Double {
         val letters = piece.filter { it.isLetter() }
         if (letters.isEmpty()) return 1.0
         val vowels = letters.count { it.lowercaseChar() in "aeiouyáéíóúüāēīōū" }
         val consonants = letters.length - vowels
         var w = 1.0 + 0.2 * minOf(consonants, 3) + 0.3 * minOf(maxOf(vowels - 1, 0), 2)
-        if (isLast) w *= 1.2
+        if (isLast && !(weakTailCheck && WEAK_TAIL_REGEX.matches(letters.lowercase()))) w *= 1.2
         return w
     }
 
@@ -430,7 +404,7 @@ object LyricsSyllables {
         val n = sylls.size
         val duration = end - start
         val w = DoubleArray(n) { k ->
-            timingWeight(sylls[k], k == n - 1) * (if (n >= 2 && k == stressed) STRESS_BOOST else 1.0)
+            timingWeight(sylls[k], k == n - 1, n >= 2 && k != stressed) * (if (n >= 2 && k == stressed) STRESS_BOOST else 1.0)
         }
         val totalW = w.sum()
         val len = DoubleArray(n)
@@ -478,7 +452,7 @@ object LyricsSyllables {
                     val weight = if (group.size == 1) {
                         wordWeight(group[0].text, songLang)
                     } else {
-                        group.indices.sumOf { timingWeight(group[it].text, it == group.lastIndex) }
+                        group.indices.sumOf { timingWeight(group[it].text, it == group.lastIndex, true) }
                     }
                     if (weight != null && weight > 0.0) out.add(d / weight)
                 }
@@ -521,7 +495,7 @@ object LyricsSyllables {
         bounds.add(core.length)
         var sum = 0.0
         for (k in 0 until bounds.size - 1) {
-            sum += timingWeight(core.substring(bounds[k], bounds[k + 1]), k == bounds.size - 2)
+            sum += timingWeight(core.substring(bounds[k], bounds[k + 1]), k == bounds.size - 2, bounds.size > 2)
         }
         return sum
     }
@@ -529,8 +503,33 @@ object LyricsSyllables {
     /** Inicios que casi nunca llevan el acento en inglés (a-way, be-cause, de-cide, re-turn). */
     private val EN_UNSTRESSED_FIRST = setOf("a", "be", "de", "re")
 
-    /** Palabras donde la primera sílaba no se acentúa aunque no sea a-, be-, de-, re-. */
-    private val EN_STRESS_SECOND = setOf("effect", "effects")
+    /**
+     * Palabras inglesas donde el acento NO cae en la primera sílaba (for-GET, to-NIGHT, un-der-STAND).
+     * Palabra en minúscula -> posición (0, 1, 2...) de la sílaba que se sostiene al cantar.
+     */
+    private val EN_STRESS_AT: Map<String, Int> = HashMap<String, Int>().apply {
+        val second = """
+            effect forget forgot forgive forgave forbid forsake forlorn forgotten forbidden
+            tonight today tomorrow together toward tomato tobacco
+            inside outside enough until unless undone unknown unreal unlike upon uphold
+            without within withdraw withhold instead include invite insane inspire intend intense inform indeed
+            explain expect excite exact exist express expose explore
+            complete compare control confess confused contain consume connect collide collapse command commit compete
+            conceal concern pretend prepare prevent protect provide proclaim perhaps perform persuade permit
+            surprise surrender survive surround disguise disgrace dismiss display disturb disease distract
+            appear apply approach appeal admit adore advance adopt allow alright already although arrive
+            accept account accuse assume assure assist attack attempt attend attract occur oppose offend announce
+            mistake mislead obey observe obtain enjoy engage ensure embrace suppose support impress important
+            imagine impossible whatever whenever wherever whoever however
+            beyonce eleven hello goodbye okay police guitar balloon canoe career cigar machine
+        """
+        for (w in second.trim().split(Regex("\\s+"))) put(w, 1)
+        val third = """
+            understand overcome underneath afternoon introduce entertain recommend guarantee volunteer engineer
+            disagree disappear disappoint cigarette
+        """
+        for (w in third.trim().split(Regex("\\s+"))) put(w, 2)
+    }
 
     /** Finales que casi nunca llevan el acento en inglés (walk-ing, mo-ther, a-ny). */
     private val EN_WEAK_ENDINGS = setOf("ing", "in'", "er", "ers", "est", "ed", "es", "ly", "y", "le", "les", "en", "ness", "less", "ful", "ment", "s", "ny")
@@ -554,32 +553,31 @@ object LyricsSyllables {
             val last = core.lowercase().last { it.isLetter() }
             return if (last in "aeiouns") n - 2 else n - 1
         }
-        // effect: e-ffect (se canta i-FECT, el acento va en la segunda)
-        if (core.lowercase() in EN_STRESS_SECOND) return 1
+        // Tabla de palabras con el acento fuera de la primera sílaba (también su plural: forgets, hellos)
+        val lw = core.lowercase().replace('’', '\'')
+        val base = lw.removeSuffix("'s").let { if (it.length > 3 && it.endsWith("s")) it.dropLast(1) else it }
+        EN_STRESS_AT[lw]?.let { if (it < n) return it }
+        EN_STRESS_AT[base]?.let { if (it < n) return it }
+        // -tion / -sion: el acento va en la sílaba de antes (ac-TION, de-ci-SION)
+        if (base.endsWith("tion") || base.endsWith("sion")) return n - 2
         val candidate = if (syl[0] in EN_UNSTRESSED_FIRST) 1 else 0
         return if (syl[candidate] in EN_WEAK_ENDINGS) 0 else candidate
     }
 
-    /** ā ē ī ō ū -> a e i o u (misma longitud, así los cortes valen para el texto original). */
+    /**
+     * Quita tildes, diéresis, rayas y ñ (é -> e, ü -> u, ā -> a, ñ -> n) sin cambiar la longitud,
+     * así los cortes valen para el texto original (café, Beyoncé, Satānās, naïve).
+     */
     private fun foldMacrons(s: String): String {
-        if (s.none { it in "āēīōūĀĒĪŌŪ" }) return s
+        if (s.all { it.code < 0xC0 || it.code > 0x17F }) return s
         return buildString(s.length) {
             for (c in s) {
-                append(
-                    when (c) {
-                        'ā' -> 'a'
-                        'ē' -> 'e'
-                        'ī' -> 'i'
-                        'ō' -> 'o'
-                        'ū' -> 'u'
-                        'Ā' -> 'A'
-                        'Ē' -> 'E'
-                        'Ī' -> 'I'
-                        'Ō' -> 'O'
-                        'Ū' -> 'U'
-                        else -> c
-                    },
-                )
+                if (c.code < 0xC0 || c.code > 0x17F) {
+                    append(c)
+                } else {
+                    val d = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)[0]
+                    append(if (d.code < 0x80) d else c)
+                }
             }
         }
     }
@@ -654,7 +652,8 @@ object LyricsSyllables {
         if (!es) {
             for (h in COMPOUND_HEADS) {
                 if (w.startsWith(h) && w.substring(h.length) in COMPOUND_TAILS) {
-                    val head = if (h.length >= 4) syllableCuts(core.substring(0, h.length), false) else emptyList()
+                    // "any" se canta en dos (en-ee): an-y-one, an-y-thing, an-y-more
+                    val head = if (h == "any") listOf(2) else if (h.length >= 4) syllableCuts(core.substring(0, h.length), false) else emptyList()
                     val tail = syllableCuts(core.substring(h.length), false).map { it + h.length }
                     return (head + h.length + tail).filter { it in 1 until n }.distinct().sorted()
                 }
@@ -676,7 +675,22 @@ object LyricsSyllables {
             return (inner + (n - 2)).filter { it in 1 until n }.distinct().sorted()
         }
 
-        // Terminación "ing" / "in'" como sílaba aparte (walk-ing, run-ning, no-thing, be-co-ming)
+        // "-away": get-a-way, hide-a-way, run-a-way, far-a-way (la "w" no forma vocal con la "a")
+        if (!es && n >= 7 && w.endsWith("away")) {
+            val inner = syllableCuts(core.substring(0, n - 4), false)
+            return (inner + (n - 4) + (n - 3)).filter { it in 1 until n }.distinct().sorted()
+        }
+
+        // "-shes", "-ches", "-sher", "-cher": la sh/ch se queda con la sílaba de antes (wash-es, teach-er, push-er)
+        if (!es && n >= 5 &&
+            (w.endsWith("shes") || w.endsWith("ches") || w.endsWith("sher") || w.endsWith("cher")) &&
+            w.substring(0, n - 2).any { it in EN_VOWELS }
+        ) {
+            val inner = syllableCuts(core.substring(0, n - 2), false)
+            return (inner + (n - 2)).filter { it in 1 until n }.distinct().sorted()
+        }
+
+        // Terminación "ing" / "in'" como sílaba aparte (walk-ing, run-ning, wish-ing, lov-ing, be-com-ing)
         if (!es) {
             val m = ING_REGEX.matchEntire(w)
             if (m != null) {
@@ -694,20 +708,8 @@ object LyricsSyllables {
                 } else if (stem.length >= 2 && stem.endsWith("w") && stem[stem.length - 2] in "aeiou") {
                     // draw-ing, show-ing, know-ing: la "w" se queda con la sílaba de antes
                     cut = stem.length
-                } else {
-                    // Una sola consonante (o th/sh/ch...) tras la última vocal: se pasa a "ing"
-                    var t = stem.length
-                    while (t > 0 && stem[t - 1] !in EN_VOWELS) t--
-                    val tail = stem.substring(t)
-                    // Dos vocales seguidas antes de la consonante (dream-ing, feel-ing, wait-ing):
-                    // la consonante se queda con su sílaba.
-                    val vowelRun = t >= 2 && stem[t - 2] in EN_VOWELS
-                    if (t > 0 && tail.isNotEmpty() && !vowelRun && tail !in CODA_UNITS &&
-                        (tail.length == 1 || tail in EN_DIGRAPHS)
-                    ) {
-                        cut = t
-                    }
                 }
+                // Lo demás (wish-ing, lov-ing, com-ing, walk-ing, dream-ing): el corte va justo antes de "ing"
                 val inner = syllableCuts(core.substring(0, cut), false)
                 return (inner + cut).filter { it in 1 until n }.distinct().sorted()
             }
@@ -1015,6 +1017,7 @@ object LyricsSyllables {
         "there'll" to "there-'ll",
         // Jerga cantada
         "c'mon" to "c'-mon", "y'know" to "y'-know", "rock'n'roll" to "rock-'n'-roll",
+        "yea" to "yea", "rhythm" to "rhy-thm", "rhythms" to "rhy-thms", "beyonce" to "be-yon-ce",
         "lemme" to "lem-me", "gimme" to "gim-me", "gotcha" to "got-cha", "whatcha" to "what-cha",
         "betcha" to "bet-cha", "getcha" to "get-cha", "watcha" to "wat-cha",
         "coulda" to "could-a", "woulda" to "would-a", "shoulda" to "should-a",
@@ -1032,7 +1035,7 @@ object LyricsSyllables {
 
     private val SUFFIXES = listOf("less", "ness", "ment", "ful", "ache", "some", "room")
 
-    private val ING_REGEX = Regex("^(.*[aeiouy].*?)(ing|in')$")
+    private val ING_REGEX = Regex("^(.*[aeiouy].*?)(ings?|in')$")
     private val WITH_PREFIX_REGEX = Regex("^with(out|in|draw|hold|stand)")
     private val DE_PREFIX_REGEX = Regex("^de(str|scr|spr)")
     private val CRE_PREFIX_REGEX = Regex("^(cre(ate|ation|ative|ating|ated|ator)|scien)")

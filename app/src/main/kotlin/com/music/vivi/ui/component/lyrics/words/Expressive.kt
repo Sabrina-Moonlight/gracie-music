@@ -261,13 +261,17 @@ internal fun ExpressiveWordAnimation(
                         }
 
                         if (segments.size > 1) {
+                            // El tiempo se reparte según las letras de cada trozo (lo-lo-love: "love" dura más que "lo-")
                             val totalDuration = word.endTime - word.startTime
-                            val segmentDuration = totalDuration / segments.size
+                            val segWeights = segments.map { seg -> maxOf(1, seg.count { it.isLetter() }).toDouble() }
+                            val segWeightSum = segWeights.sum()
+                            val segStarts = DoubleArray(segments.size + 1)
+                            for (k in segments.indices) segStarts[k + 1] = segStarts[k] + segWeights[k] / segWeightSum
                             segments.mapIndexed { index, segmentText ->
                                 WordTimestamp(
                                     text = segmentText,
-                                    startTime = word.startTime + index * segmentDuration,
-                                    endTime = word.startTime + (index + 1) * segmentDuration,
+                                    startTime = word.startTime + segStarts[index] * totalDuration,
+                                    endTime = if (index == segments.size - 1) word.endTime else word.startTime + segStarts[index + 1] * totalDuration,
                                     hasTrailingSpace = if (index == segments.size - 1) word.hasTrailingSpace else false,
                                 ) to originalIdx
                             }

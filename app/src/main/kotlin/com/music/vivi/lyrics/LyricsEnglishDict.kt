@@ -52,7 +52,14 @@ internal object LyricsEnglishDict {
         m
     }
 
-    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z)
+    /** Palabras donde las reglas se equivocan (se encontraron probando las reglas con cientos de palabras de letras). */
+    private const val TANDA_EXTRA = """
+nev-er e-lev-en el-e-ment el-e-ments cre-at-ing re-al-ized re-al-iz-ing lone-li-er lone-li-est busi-ness
+ug-ly deep-ly cheap-ly steep-ly ma-chine ma-chines mi-chael ra-chel mi-chelle
+no-thin' some-thin' an-y-thin' ev-ery-thin'
+"""
+
+    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z, TANDA_EXTRA)
 
     private const val TANDA_A_F = """
 a-bove a-broad ab-sence ab-so-lute-ly ac-cept ac-ci-dent a-cross ac-tion ac-tor ad-dict ad-dic-tion

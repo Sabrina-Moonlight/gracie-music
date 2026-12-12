@@ -24,9 +24,9 @@ android {
         applicationId = "com.gracie.graciemusic"
         minSdk = 26
         targetSdk = 37
-        versionCode = 81
+        versionCode = 82
         val betaVersionName = project.findProperty("betaVersionName") as String?
-        versionName = betaVersionName ?: "8.0.0"
+        versionName = betaVersionName ?: "9.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
