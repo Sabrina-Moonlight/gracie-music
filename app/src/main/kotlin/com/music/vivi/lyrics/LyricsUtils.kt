@@ -509,7 +509,18 @@ object LyricsUtils {
                 val nextSeconds = nextMatch.groupValues[2].toLongOrNull() ?: 0L
                 val nextFraction = nextMatch.groupValues[3].toLongOrNull() ?: 0L
                 val nextFractionPart = if (nextMatch.groupValues[3].length == 3) nextFraction / 1000.0 else nextFraction / 100.0
-                nextMinutes * 60.0 + nextSeconds + nextFractionPart
+                val nextStartSeconds = nextMinutes * 60.0 + nextSeconds + nextFractionPart
+                // Este formato no trae el fin de la palabra: si la siguiente empieza mucho después,
+                // la pausa quedaría dentro de esta palabra y se vería como si siguiera cantándose.
+                // Solo se recorta cuando esta palabra termina aquí (no a mitad de una palabra partida)
+                // y la que sigue es una palabra; si hay un trozo en blanco con tiempo, ese ya es el fin real.
+                val endsHere = wordText.isNotBlank() &&
+                    (rawText.last().isWhitespace() || nextMatch.groupValues[4].firstOrNull()?.isWhitespace() == true)
+                if (endsHere && nextMatch.groupValues[4].isNotBlank()) {
+                    trimPausedWordEnd(startTimeSeconds, nextStartSeconds, wordText)
+                } else {
+                    nextStartSeconds
+                }
             } else {
                 // Última palabra SIN marca de cierre de línea (con marca, el cierre ya se toma arriba).
                 // Si la línea siguiente empieza pronto, la palabra dura hasta ella; si hay un hueco
@@ -518,7 +529,7 @@ object LyricsUtils {
                 if (nextLineTime != null && (nextLineTime - startTimeSeconds) < 4.0) {
                     nextLineTime
                 } else {
-                    startTimeSeconds + (wordText.length * 0.15).coerceIn(0.6, 2.5)
+                    startTimeSeconds + lastWordHoldSeconds(wordText)
                 }
             }
             
@@ -539,6 +550,30 @@ object LyricsUtils {
         return if (wordTimings.isNotEmpty()) wordTimings else null
     }
     
+    // Pausa dentro de una palabra: si dura más de PAUSE_TRIM_MIN_SECONDS, se recorta a lo que pide
+    // su largo (entre FLOOR y CEIL). Una nota sostenida y una pausa se ven igual en este formato;
+    // estos números son un compromiso y se pueden ajustar aquí.
+    private const val PAUSE_TRIM_MIN_SECONDS = 1.8
+    private const val PAUSE_TRIM_FLOOR_SECONDS = 0.9
+    private const val PAUSE_TRIM_CEIL_SECONDS = 1.5
+    private const val PAUSE_TRIM_PER_LETTER = 0.25
+
+    /** Fin de una palabra cuyo fin sería el inicio de la siguiente: recorta la pausa si es larga. */
+    internal fun trimPausedWordEnd(start: Double, end: Double, text: String): Double {
+        if (end - start <= PAUSE_TRIM_MIN_SECONDS) return end
+        val letters = text.count { it.isLetter() }
+        val hold = (letters * PAUSE_TRIM_PER_LETTER).coerceIn(PAUSE_TRIM_FLOOR_SECONDS, PAUSE_TRIM_CEIL_SECONDS)
+        return minOf(end, start + hold)
+    }
+
+    /**
+     * Cuánto dura la última palabra de una línea cuando no se sabe su fin y la línea siguiente está
+     * lejos. Las últimas palabras suelen sostenerse, por eso es más generoso que en medio de la línea
+     * (antes 0,6 a 2,5 s: la línea se apagaba antes de terminar de cantarse).
+     */
+    internal fun lastWordHoldSeconds(text: String): Double =
+        (text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
+
     /**
      * Get the start time of the next line for calculating the last word's end time
      */

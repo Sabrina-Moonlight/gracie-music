@@ -54,4 +54,57 @@ class LyricsSyllablesTest {
     fun yeaStaysOneSyllable() {
         assertEquals(emptyList<Int>(), LyricsSyllables.syllableCuts("yea", false))
     }
+
+    /** Palabras del diccionario corregidas por sonido (mo-ther suena "mo-then") y las que ya estaban bien. */
+    @Test
+    fun dictionaryFixes() = check(
+        "mo-ther", "mo-thers", "ga-ther", "to-ge-ther", "ra-ther", "lea-ther", "wi-ther",
+        "le-mon", "le-mon-ade", "he-ro", "he-roes", "ze-ro", "read-y", "teach-er", "teach-ers",
+        "bro-ther", "e-ffect", "de-vil",
+    )
+
+    /** "-ed" que suena: la raíz queda entera (want-ed); con una sola vocal antes va abierto (a-ba-ted); doblada se parte (pad-ded). */
+    @Test
+    fun soundedEd() = check(
+        "want-ed", "need-ed", "wait-ed", "hunt-ed", "start-ed", "test-ed", "paint-ed", "lift-ed", "load-ed",
+        "end-ed", "greet-ed", "a-ba-ted", "in-vi-ted", "u-ni-ted", "de-ci-ded", "ex-ci-ted", "fa-ded",
+        "pad-ded", "plot-ted", "walked", "loved",
+    )
+
+    /** Vocal corta + una consonante sola: la consonante empieza la sílaba siguiente (le-mon). Con r o en palabras protegidas no cambia. */
+    @Test
+    fun openedDictionaryWords() = check(
+        "co-lor", "ca-me-ra", "ci-ti-zen", "mo-del", "fa-mi-ly", "ba-lance", "pa-lace", "vi-si-ble",
+        "nev-er", "e-lev-en", "el-e-ment", "sec-ond", "par-ent", "char-ac-ter", "an-y-thin'",
+    )
+
+    /** Vocales que se separan (ra-di-us, a-li-en, au-di-ence, gi-ant, i-de-al), "-ingly", "-iest" y str/spr. */
+    @Test
+    fun hiatusAndEndings() = check(
+        "ra-di-us", "me-di-um", "mu-se-um", "a-li-en", "au-di-ence", "gi-ant", "i-de-al", "the-a-ter",
+        "ac-cord-ing-ly", "a-maz-ing-ly", "hap-pi-est", "con-struct", "in-spire", "ab-stract",
+        "mis-tress", "mon-ster", "priest", "friend", "client", "sci-ence", "pa-tient",
+    )
+
+    /** "e" muda dentro de una compuesta: la "e" se queda con su palabra (nine-ty, home-sick, note-book). */
+    @Test
+    fun silentEInCompounds() = check(
+        "nine-ty", "safe-ty", "nine-teen", "home-sick", "note-book", "there-fore", "ware-house", "side-walk",
+        "be-fore", "twen-ty",
+    )
+
+    /** Tanda de canciones del diccionario (superlativos, "-ered") y "-zzling" por regla. */
+    @Test
+    fun songWordsBatch() = check(
+        "cov-ered", "dis-cov-ered", "shiv-ered", "near-est", "dear-est", "dark-est", "hard-est", "sweet-est",
+        "clos-est", "near-er", "nev-er-land", "for-ev-er-more", "daz-zling", "puz-zling", "twin-kling",
+    )
+
+    /** Jerga cantada sin apóstrofe (lovin, cryin, runnin) y nombres propios de la tanda 2. */
+    @Test
+    fun slangInAndNames() = check(
+        "lov-in", "cry-in", "feel-in", "dream-in", "run-nin", "some-thin", "no-thin", "dar-lin", "dar-lin'",
+        "be-gin", "ro-bin", "ca-bin", "nash-ville", "brook-lyn", "se-at-tle", "shake-speare", "ein-stein",
+        "gon-na", "wan-na", "got-ta",
+    )
 }

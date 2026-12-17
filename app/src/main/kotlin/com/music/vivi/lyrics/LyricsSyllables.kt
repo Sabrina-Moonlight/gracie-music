@@ -660,6 +660,33 @@ object LyricsSyllables {
             }
         }
 
+        // "-ingly": ac-cord-ing-ly, a-maz-ing-ly, seem-ing-ly (la raíz + ing + ly)
+        if (!es && n >= 8 && w.endsWith("ingly") && w.substring(0, n - 5).any { it in EN_VOWELS }) {
+            val inner = syllableCuts(core.substring(0, n - 2), false)
+            return (inner + (n - 2)).filter { it in 1 until n }.distinct().sorted()
+        }
+
+        // "-iest" tras consonante: hap-pi-est, ear-li-est, ti-ni-est (no priest)
+        if (!es && n >= 7 && w.endsWith("iest") && w[n - 5] !in EN_VOWELS && !w.endsWith("priest")) {
+            val inner = syllableCuts(core.substring(0, n - 3), false)
+            return (inner + (n - 3)).filter { it in 1 until n }.distinct().sorted()
+        }
+
+        // Compuestas con "e" muda en medio: nine-ty, home-sick, note-book, there-fore, ware-house.
+        // La "e" muda tiene que ir tras consonante y esta tras vocal (nine, safe, note; no velvet-y).
+        if (!es) {
+            for (tail in SILENT_E_TAILS) {
+                val st = n - tail.length
+                if (st >= 4 && w.endsWith(tail) && w[st - 1] == 'e' && w[st - 2] !in EN_VOWELS &&
+                    w[st - 3] in EN_VOWELS && w.substring(0, st - 1).any { it in EN_VOWELS }
+                ) {
+                    val head = syllableCuts(core.substring(0, st), false)
+                    val rest = syllableCuts(core.substring(st), false).map { it + st }
+                    return (head + st + rest).filter { it in 1 until n }.distinct().sorted()
+                }
+            }
+        }
+
         // "-ly" tras "e" muda: love-ly, lone-ly, like-ly, en-tire-ly
         if (!es && w.endsWith("ly") && n >= 6) {
             val st = n - 2
@@ -690,16 +717,21 @@ object LyricsSyllables {
             return (inner + (n - 2)).filter { it in 1 until n }.distinct().sorted()
         }
 
+        // Jerga cantada sin apóstrofe (lovin, feelin, cryin): se corta como la forma con "g" (lov-in, feel-in, cry-in)
+        if (!es && w in SLANG_IN) {
+            return syllableCuts(core + "g", false).filter { it in 1 until n }
+        }
+
         // Terminación "ing" / "in'" como sílaba aparte (walk-ing, run-ning, wish-ing, lov-ing, be-com-ing)
         if (!es) {
             val m = ING_REGEX.matchEntire(w)
             if (m != null) {
                 val stem = m.groupValues[1]
                 var cut = stem.length
-                if (stem.length >= 3 && stem.endsWith("l") && stem[stem.length - 2] in "bcdfgkpt" &&
+                if (stem.length >= 3 && stem.endsWith("l") && stem[stem.length - 2] in "bcdfgkptz" &&
                     stem.substring(0, stem.length - 2).any { it in EN_VOWELS }
                 ) {
-                    // crum-bling, strug-gling, whis-tling: consonante + "l" se van con "ing"
+                    // crum-bling, strug-gling, whis-tling, daz-zling: consonante + "l" se van con "ing"
                     cut = stem.length - 2
                 } else if (stem.length >= 2 && stem[stem.length - 1] == stem[stem.length - 2] &&
                     stem[stem.length - 1].isLetter() && stem[stem.length - 1] !in "aeiouylsz"
@@ -882,6 +914,19 @@ object LyricsSyllables {
                 cuts.add(b)
                 continue
             }
+            // "-ted" / "-ded" que suena como sílaba: la raíz se queda entera (want-ed, need-ed, test-ed, paint-ed).
+            // No si la t/d va sola tras UNA vocal (a-ba-ted, u-ni-ted, de-ci-ded: corte abierto) ni si va doblada
+            // (pad-ded, plot-ted: ya se parten entre las dos).
+            val lastGroup = groups[groups.size - 1]
+            val soundedEd = !es && gi + 1 == groups.size - 1 && n >= 5 && w.endsWith("ed") &&
+                w[n - 3] in "td" && w !in ED_SOUNDED &&
+                lastGroup[0] == n - 2 && lastGroup[1] == n - 1 &&
+                units.last() == w[n - 3].toString() &&
+                (if (units.size >= 2) units[units.size - 2] != units.last() else groups[gi][1] - groups[gi][0] >= 2)
+            if (soundedEd) {
+                cuts.add(b)
+                continue
+            }
             // "pock-et", "sing-er": ck / ng pegadas a la sílaba de antes
             // "an-gry", "fin-ger", "dan-ger", "lan-guage": la "g" va con la sílaba que sigue
             if (!es && units.size == 1 && units[0] == "ng" && w !in KEEP_NG) {
@@ -918,6 +963,14 @@ object LyricsSyllables {
                 cuts.add(if (cluster.startsWith("ght")) a + 3 else a + 2)
                 continue
             }
+            // "con-struct", "in-spire", "ab-stract", "air-strip": str/spr/spl/scr empiezan sílaba juntas
+            // (con otra consonante delante; sin ella el corte de siempre: mis-tress)
+            if (!es && units.size >= 4 && units[units.size - 4] != "s" &&
+                (units[units.size - 3] + units[units.size - 2] + units[units.size - 1]) in S_ONSETS
+            ) {
+                cuts.add(b - 3)
+                continue
+            }
             if (units.size >= 2 && isOnset(units[units.size - 2], units[units.size - 1])) {
                 cuts.add(b - units[units.size - 1].length - units[units.size - 2].length)
             } else {
@@ -944,17 +997,23 @@ object LyricsSyllables {
         val prev = if (k > 0) w[k - 1] else ' '
         val next = if (k + 2 < n) w[k + 2] else ' '
         return when (pair) {
-            "ia" -> k > 0 && prev !in "ctgsxh"
+            // gi-ant (no brilliant: bril-liant)
+            "ia" -> (prev == 'g' && w.startsWith("giant")) || (k > 0 && prev !in "ctgsxh" && !w.startsWith("brillian"))
+            // ra-di-us, me-di-um, he-li-um (no genius, radius escritos como ciu/tiu/giu)
+            "iu" -> k > 0 && prev !in "ctsxgqh" && (next == 'm' || next == 's') &&
+                w.substring(0, k).any { it in EN_VOWELS }
             "io" -> k > 0 && prev !in "ctsxghn" && !(prev == 'l' && k >= 3)
             "eo" -> k > 0 && prev !in "gc" && !(k == 1 && w[0] in "pj")
             "ao" -> true
-            "ea" -> k + 2 == n && w.substring(0, k).any { it in EN_VOWELS }
+            // i-de-al, re-a-lize, the-a-ter, nu-cle-ar; y "-ea" al final (id-e-a)
+            "ea" -> w.startsWith("ideal") || w.startsWith("reali") || w.startsWith("theat") || w == "nuclear" ||
+                (k + 2 == n && w.substring(0, k).any { it in EN_VOWELS })
             "oe" -> next == 't' || next == 'm'
             // cru-el, du-et, flu-ent, in-flu-ence, tru-er (no gue-: guerrilla)
             "ue" -> next == 'l' || next == 't' || next == 'n' || (next == 'r' && prev != 'g')
             // ac-tu-al, vis-u-al, sit-u-a-tion
             "ua" -> next == 'l' || w.startsWith("uation", k)
-            "ie" -> (next == 't' && k > 0) || isIerEnding(w, k, n)
+            "ie" -> (next == 't' && k > 0) || isIerEnding(w, k, n) || isIenEnding(w, k)
             // ru-in, flu-id, gen-u-ine, tu-i-tion (no fruit, juice, build, guilt)
             "ui" -> (prev == 'r' && (next == 'n' || next == 'd')) || (prev == 'l' && next == 'd') ||
                 (prev == 'n' && next == 'n') || (prev == 't' && next == 't')
@@ -965,6 +1024,15 @@ object LyricsSyllables {
             else -> false
         }
     }
+
+    /** "-ient", "-ience", "-ien" tras consonante en palabra con vocal antes: a-li-en, au-di-ence, in-gre-di-ent (no friend, science). */
+    private fun isIenEnding(w: String, k: Int): Boolean {
+        if (k < 1 || w[k - 1] in "cstxgh" || w[k - 1] in EN_VOWELS) return false
+        if (!IEN_END_REGEX.matches(w.substring(k))) return false
+        return w.substring(0, k).any { it in EN_VOWELS }
+    }
+
+    private val IEN_END_REGEX = Regex("ien(t|ts|ce|ces)?")
 
     /** "-ier" / "-iers" tras consonante en palabras largas: hap-pi-er, eas-i-er, car-ri-er (no sol-dier). */
     private fun isIerEnding(w: String, k: Int, n: Int): Boolean {
@@ -1033,7 +1101,27 @@ object LyricsSyllables {
 
     private val SIBILANT_ENDINGS = listOf("s", "x", "z", "ch", "sh", "ce", "ge", "se", "ze")
 
+    /** Jerga cantada que acaba en "-in" sin apóstrofe: se corta como la palabra con "-ing" (lov-in, run-nin). Lista cerrada: begin, robin, cabin no entran. */
+    private val SLANG_IN = setOf(
+        "lovin", "livin", "cryin", "dyin", "tryin", "lyin", "flyin", "playin", "sayin", "prayin", "stayin",
+        "feelin", "dreamin", "runnin", "burnin", "fallin", "callin", "talkin", "walkin", "shinin", "thinkin",
+        "somethin", "nothin", "everythin", "anythin", "mornin", "evenin", "darlin", "wishin", "waitin",
+        "holdin", "keepin", "movin", "makin", "takin", "givin", "comin", "goin", "doin", "gettin", "sittin",
+        "hittin", "kissin", "missin", "touchin", "breathin", "bleedin", "fightin", "singin", "dancin",
+        "turnin", "learnin", "hopin", "hurtin", "searchin", "lookin", "rockin", "rollin", "ridin", "drivin",
+        "leavin", "hidin", "smilin", "laughin", "cheatin",
+    )
+
     private val SUFFIXES = listOf("less", "ness", "ment", "ful", "ache", "some", "room")
+
+    /** Cola de palabra compuesta que va detrás de una "e" muda (nine-ty, note-book, home-sick). */
+    private val SILENT_E_TAILS = listOf(
+        "ty", "book", "walk", "place", "head", "town", "sick", "berg", "box", "house", "hold", "length", "fore",
+        "kick", "land", "coach", "teen", "work", "time",
+    )
+
+    /** Grupos de tres consonantes que empiezan sílaba juntos (con-struct, in-spire, trans-plant, in-scribe). */
+    private val S_ONSETS = setOf("str", "spr", "spl", "scr")
 
     private val ING_REGEX = Regex("^(.*[aeiouy].*?)(ings?|in')$")
     private val WITH_PREFIX_REGEX = Regex("^with(out|in|draw|hold|stand)")
