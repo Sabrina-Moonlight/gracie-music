@@ -1259,6 +1259,12 @@ fun ContentSettings(
                     icon = painterResource(R.drawable.language_korean_latin),
                     title = { Text(stringResource(R.string.lyrics_romanization)) },
                     onClick = { navController.navigate("settings/content/romanization") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.voice_model_title)) },
+                    description = { Text(stringResource(R.string.voice_model_menu_desc)) },
+                    onClick = { navController.navigate("settings/content/voice-model") }
                 )
             )
         )

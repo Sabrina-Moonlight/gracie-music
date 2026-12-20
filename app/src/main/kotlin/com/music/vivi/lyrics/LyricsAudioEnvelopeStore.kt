@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -56,7 +57,7 @@ object LyricsAudioEnvelopeStore {
     private const val MAX_FILES = 200
     private const val FRAME_SECONDS = 0.01
     private const val MAX_FRAMES = 20 * 60 * 100 // 20 minutos
-    private const val MAX_DECODE_NANOS = 120_000_000_000L // 2 minutos
+    private const val MAX_DECODE_NANOS = 300_000_000_000L // 5 minutos (corre con prioridad baja)
 
     // Banda de la voz: se quita lo grave (bajo, bombo) y lo muy agudo (platillos)
     private const val HIGH_PASS_HZ = 250.0
@@ -64,23 +65,24 @@ object LyricsAudioEnvelopeStore {
 
     private val decodeMutex = Mutex()
 
-    @Volatile private var memoId: String? = null
+    private class Memo(val length: Long, val envelope: AudioEnvelope)
 
-    @Volatile private var memoLength: Long = 0L
+    /** Las últimas 3 canciones leídas, en memoria (la actual, la anterior y la siguiente). */
+    private val memos = object : LinkedHashMap<String, Memo>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Memo>?): Boolean = size > 3
+    }
 
-    @Volatile private var memoEnvelope: AudioEnvelope? = null
-
-    /** La curva de la última canción leída, si ya está en memoria. Instantáneo, sin tocar el disco. */
-    fun peek(mediaId: String): AudioEnvelope? = if (memoId == mediaId) memoEnvelope else null
+    /** La curva de una canción leída hace poco, si sigue en memoria. Instantáneo, sin tocar el disco. */
+    fun peek(mediaId: String): AudioEnvelope? = synchronized(memos) { memos[mediaId]?.envelope }
 
     suspend fun load(context: Context, mediaId: String, contentLength: Long?): AudioEnvelopeLoad =
         withContext(Dispatchers.IO) {
             try {
                 if (contentLength == null || contentLength <= 0L) return@withContext AudioEnvelopeLoad.NotReady
 
-                val memo = memoEnvelope
-                if (memo != null && memoId == mediaId && memoLength == contentLength) {
-                    return@withContext AudioEnvelopeLoad.Ready(memo)
+                val memo = synchronized(memos) { memos[mediaId] }
+                if (memo != null && memo.length == contentLength) {
+                    return@withContext AudioEnvelopeLoad.Ready(memo.envelope)
                 }
 
                 val dir = File(context.cacheDir, DIR)
@@ -102,14 +104,32 @@ object LyricsAudioEnvelopeStore {
                 val cache = findCompleteCache(context, mediaId, contentLength)
                     ?: return@withContext AudioEnvelopeLoad.NotReady
 
-                val envelope = decodeMutex.withLock { decode(cache, mediaId, contentLength) }
+                // Una sola canción se analiza a la vez. Si mientras esperaba turno otra llamada ya la
+                // analizó (la precarga del reproductor y la pantalla de letras piden lo mismo), se reutiliza.
+                var alreadyDone = false
+                var alreadyFailed = false
+                val envelope = decodeMutex.withLock {
+                    val saved = if (envFile.isFile) AudioEnvelope.fromBytes(envFile.readBytes(), contentLength) else null
+                    if (saved != null) {
+                        alreadyDone = true
+                        saved
+                    } else if (failFile.isFile && failFile.readText().trim() == contentLength.toString()) {
+                        alreadyFailed = true
+                        null
+                    } else {
+                        decodeWithLowPriority(cache, mediaId, contentLength)
+                    }
+                }
+                if (alreadyFailed) return@withContext AudioEnvelopeLoad.Failed
                 dir.mkdirs()
                 if (envelope == null) {
                     failFile.writeText(contentLength.toString())
                     return@withContext AudioEnvelopeLoad.Failed
                 }
-                envFile.writeBytes(envelope.toBytes(contentLength))
-                prune(dir)
+                if (!alreadyDone) {
+                    envFile.writeBytes(envelope.toBytes(contentLength))
+                    prune(dir)
+                }
                 remember(mediaId, contentLength, envelope)
                 AudioEnvelopeLoad.Ready(envelope)
             } catch (e: CancellationException) {
@@ -120,9 +140,23 @@ object LyricsAudioEnvelopeStore {
         }
 
     private fun remember(mediaId: String, contentLength: Long, envelope: AudioEnvelope) {
-        memoId = mediaId
-        memoLength = contentLength
-        memoEnvelope = envelope
+        synchronized(memos) { memos[mediaId] = Memo(contentLength, envelope) }
+    }
+
+    /** El análisis gasta procesador: va con prioridad baja para no molestar a la música ni a la pantalla. */
+    private fun decodeWithLowPriority(cache: Cache, mediaId: String, length: Long): AudioEnvelope? {
+        val tid = android.os.Process.myTid()
+        val oldPriority = android.os.Process.getThreadPriority(tid)
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        val started = System.nanoTime()
+        var result: AudioEnvelope? = null
+        try {
+            result = decode(cache, mediaId, length)
+            return result
+        } finally {
+            android.os.Process.setThreadPriority(oldPriority)
+            Timber.tag("LyricsEnv").d("análisis de %s: %d ms, ok=%s", mediaId, (System.nanoTime() - started) / 1_000_000L, result != null)
+        }
     }
 
     private fun safeName(mediaId: String): String =

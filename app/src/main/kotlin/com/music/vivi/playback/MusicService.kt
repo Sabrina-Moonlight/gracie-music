@@ -123,6 +123,9 @@ import com.music.vivi.constants.RememberShuffleAndRepeatKey
 import com.music.vivi.constants.RepeatModeKey
 import com.music.vivi.constants.ResumeOnBluetoothConnectKey
 import com.music.vivi.constants.DefaultLyricsPreloadCount
+import com.music.vivi.constants.LyricsAudioSyllablesKey
+import com.music.vivi.constants.LyricsAutoSyllablesKey
+import com.music.vivi.constants.LyricsNoSyllableSongsKey
 import com.music.vivi.constants.LyricsPreloadCountKey
 import com.music.vivi.constants.MaxLyricsPreloadCount
 import com.music.vivi.constants.ShowLyricsKey
@@ -175,6 +178,7 @@ import com.music.vivi.extensions.toEnum
 import com.music.vivi.extensions.toMediaItem
 import com.music.vivi.extensions.toPersistQueue
 import com.music.vivi.extensions.toQueue
+import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
 import com.music.vivi.lyrics.LyricsHelper
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.models.PersistPlayerState
@@ -846,6 +850,47 @@ class MusicService :
                 throw e
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "preloadLyrics: error ignorado")
+            }
+        }
+
+        // Prepara en segundo plano la curva de volumen de la canción actual y de la siguiente, para que
+        // las letras salgan ya ajustadas al audio sin esperar a abrir la pantalla. Solo canciones ya
+        // completas en caché o descargadas; nunca baja nada de internet. Un fallo aquí no afecta al reproductor.
+        combine(
+            currentMediaMetadata.distinctUntilChangedBy { it?.id },
+            dataStore.data.map { (it[LyricsAutoSyllablesKey] ?: true) && (it[LyricsAudioSyllablesKey] ?: true) }
+                .distinctUntilChanged(),
+            dataStore.data.map { it[LyricsNoSyllableSongsKey] ?: emptySet() }.distinctUntilChanged(),
+        ) { mediaMetadata, enabled, excluded ->
+            Triple(mediaMetadata, enabled, excluded)
+        }.collectLatest(scope) { (mediaMetadata, enabled, excluded) ->
+            if (mediaMetadata == null || !enabled) return@collectLatest
+            try {
+                // Que la canción lleve un rato sonando (y pase un posible crossfade) antes de gastar procesador
+                delay(6000)
+                val activePlayer = player
+                if (activePlayer.currentMediaItem == null) return@collectLatest
+                val ids = mutableListOf(mediaMetadata.id)
+                val timeline = activePlayer.currentTimeline
+                if (!timeline.isEmpty) {
+                    val next = timeline.getNextWindowIndex(
+                        activePlayer.currentMediaItemIndex,
+                        activePlayer.repeatMode,
+                        activePlayer.shuffleModeEnabled,
+                    )
+                    if (next != C.INDEX_UNSET && next >= 0 && next < activePlayer.mediaItemCount) {
+                        ids.add(activePlayer.getMediaItemAt(next).mediaId)
+                    }
+                }
+                for (id in ids.distinct()) {
+                    if (isLocalMediaId(id) || id in excluded) continue
+                    val length = database.format(id).first()?.contentLength
+                    LyricsAudioEnvelopeStore.load(applicationContext, id, length)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "envelope precarga: error ignorado")
             }
         }
 
