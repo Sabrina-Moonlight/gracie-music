@@ -42,6 +42,7 @@ import com.music.vivi.LocalPlayerConnection
 import com.music.vivi.db.entities.FormatEntity
 import com.music.vivi.db.entities.LyricsEntity
 import com.music.vivi.models.MediaMetadata
+import com.music.vivi.lyrics.voice.VoiceAnalysisStore
 import com.music.vivi.lyrics.voice.VoiceProbe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -70,9 +71,13 @@ fun VoiceModelSettings(
     val format by formatFlow.collectAsState(initial = null)
     val lyrics by lyricsFlow.collectAsState(initial = null)
     val probe by VoiceProbe.state.collectAsState()
+    val analyzedCount by VoiceAnalysisStore.count.collectAsState()
 
     // Al abrir la pantalla se lee el disco (el modelo puede estar de una vez anterior).
-    LaunchedEffect(Unit) { VoiceModel.refresh(context) }
+    LaunchedEffect(Unit) {
+        VoiceModel.refresh(context)
+        VoiceAnalysisStore.refreshCount(context)
+    }
 
     val statusText = when {
         state.downloading -> stringResource(R.string.voice_model_downloading, (state.progress * 100).roundToInt())
@@ -184,6 +189,10 @@ fun VoiceModelSettings(
                             },
                         )
                     },
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.lyrics),
+                        title = { Text(stringResource(R.string.voice_analysis_count, analyzedCount)) },
+                    ),
                 ),
             )
             val report = probe.report

@@ -30,7 +30,9 @@ object LyricsSyllables {
 
     private enum class Lang { EN, ES }
 
-    fun apply(entries: List<LyricsEntry>): List<LyricsEntry> {
+    fun apply(rawEntries: List<LyricsEntry>): List<LyricsEntry> {
+        // v11: primero se corrigen los tiempos de palabra con lo oído por el modelo de voz (si hay; si no, igual)
+        val entries = VoiceAnchors.apply(rawEntries)
         if (!enabled) return entries
         // Con el audio a mano, primero se recortan los finales de palabra que se estiraron sobre una pausa
         val env = audioEnvelope

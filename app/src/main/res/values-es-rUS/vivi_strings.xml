@@ -134,6 +134,7 @@
     <string name="voice_probe_cancel">Cancelar</string>
     <string name="voice_probe_copy">Copiar informe</string>
     <string name="voice_probe_copied">Informe copiado</string>
+    <string name="voice_analysis_count">Canciones analizadas y guardadas: %1$d</string>
     <string name="romanization">Romanización</string>
     <string name="lyrics_romanize_russian">Romanizar letras en ruso</string>
     <string name="lyrics_romanize_ukrainian">Romanizar letras en ucraniano</string>
@@ -384,5 +385,7 @@
     <string name="lyrics_auto_syllables_desc">Ilumina la letra sílaba por sílaba cuando la canción solo trae el tiempo por palabra (inglés y español)</string>
     <string name="lyrics_audio_syllables">Ajustar sílabas al audio</string>
     <string name="lyrics_audio_syllables_desc">Usa el audio de la canción guardado en tu teléfono para ubicar cada sílaba donde realmente se canta. Funciona en canciones que ya oíste completas o descargaste. También recorta el final de las palabras donde la voz ya se apagó</string>
+    <string name="lyrics_voice_align">Corregir palabras con el modelo de voz</string>
+    <string name="lyrics_voice_align_desc">Usa lo que el modelo de voz oyó en la canción (se descarga en Ajustes de contenido) para corregir las palabras que están claramente fuera de tiempo. Solo funciona en canciones ya analizadas, en inglés. Apagado = la letra queda como está</string>
     <string name="lyrics_syllables_this_song">Sílabas en esta canción</string>
 </resources>

@@ -293,6 +293,7 @@ fun AppearanceSettings(
     val (lyricsPlusLighter, onLyricsPlusLighterChange) = rememberPreference(com.music.vivi.constants.LyricsPlusLighterKey, defaultValue = false)
     val (lyricsAutoSyllables, onLyricsAutoSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAutoSyllablesKey, defaultValue = true)
     val (lyricsAudioSyllables, onLyricsAudioSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, defaultValue = true)
+    val (lyricsVoiceAlign, onLyricsVoiceAlignChange) = rememberPreference(com.music.vivi.constants.LyricsVoiceAlignKey, defaultValue = false)
     val (swipeLyrics, onSwipeLyricsChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)
     val (enableLyricsThumbnailPlayPause, onEnableLyricsThumbnailPlayPauseChange) = rememberPreference(EnableLyricsThumbnailPlayPauseKey, defaultValue = false)
 
@@ -1746,6 +1747,27 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onLyricsAudioSyllablesChange(!lyricsAudioSyllables) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.lyrics_voice_align)) },
+                    description = { Text(stringResource(R.string.lyrics_voice_align_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = lyricsVoiceAlign,
+                            onCheckedChange = onLyricsVoiceAlignChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (lyricsVoiceAlign) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onLyricsVoiceAlignChange(!lyricsVoiceAlign) }
                 ),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
     Material3SettingsItem(

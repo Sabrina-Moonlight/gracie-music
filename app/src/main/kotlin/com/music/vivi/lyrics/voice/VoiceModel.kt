@@ -148,6 +148,7 @@ object VoiceModel {
         val ctx = context.applicationContext
         if (downloadJob?.isActive == true) return
         directory(ctx).deleteRecursively()
+        VoiceAnalysisStore.clear(ctx)
         _state.update { VoiceModelState(downloaded = false) }
     }
 
