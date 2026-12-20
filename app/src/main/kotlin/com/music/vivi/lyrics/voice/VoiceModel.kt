@@ -56,11 +56,18 @@ object VoiceModel {
     private const val BASE_URL =
         "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-gigaspeech-2023-12-12/resolve/main/"
 
-    /** Nombre local, nombre en el servidor y tamano exacto esperado en bytes. */
-    private class Piece(val local: String, val remote: String, val size: Long)
+    /**
+     * Nombre local, nombre en el servidor y tamano aproximado en bytes (el de Hugging Face).
+     * No se exige exacto: el servidor anuncia el tamano real y se compara contra ese.
+     */
+    private class Piece(val local: String, val remote: String, val size: Long) {
+        /** Tamano razonable: no vacio y a menos de ~1 % (minimo 1 KB) del esperado. */
+        fun plausible(length: Long): Boolean =
+            length > 0 && kotlin.math.abs(length - size) <= maxOf(1024L, size / 100)
+    }
 
     private val PIECES = listOf(
-        Piece(ENCODER, "encoder-epoch-30-avg-1.int8.onnx", 72_850_738L),
+        Piece(ENCODER, "encoder-epoch-30-avg-1.int8.onnx", 72_850_681L),
         Piece(DECODER, "decoder-epoch-30-avg-1.int8.onnx", 540_688L),
         Piece(JOINER, "joiner-epoch-30-avg-1.int8.onnx", 259_417L),
         Piece(TOKENS, "tokens.txt", 5_020L),
@@ -78,7 +85,7 @@ object VoiceModel {
 
     fun isReady(context: Context): Boolean {
         val dir = directory(context)
-        return PIECES.all { File(dir, it.local).length() == it.size }
+        return PIECES.all { it.plausible(File(dir, it.local).length()) }
     }
 
     /** Lee el disco y actualiza el estado. Llamar al abrir la pantalla. */
@@ -104,8 +111,8 @@ object VoiceModel {
                 var doneBytes = 0L
                 for (piece in PIECES) {
                     val target = File(dir, piece.local)
-                    if (target.length() != piece.size) {
-                        failure = fetch(BASE_URL + piece.remote, target, piece.size) { bytes ->
+                    if (!piece.plausible(target.length())) {
+                        failure = fetch(BASE_URL + piece.remote, target, piece) { bytes ->
                             _state.update { it.copy(progress = (doneBytes + bytes).toFloat() / TOTAL_BYTES) }
                         }
                         if (failure != null) break
@@ -207,7 +214,7 @@ object VoiceModel {
     }
 
     /** Devuelve null si todo salio bien; si no, un motivo corto. */
-    private suspend fun fetch(url: String, target: File, expectedSize: Long, onBytes: (Long) -> Unit): String? {
+    private suspend fun fetch(url: String, target: File, piece: Piece, onBytes: (Long) -> Unit): String? {
         val partial = File(target.path + ".part")
         var connection: HttpURLConnection? = null
         return try {
@@ -218,6 +225,8 @@ object VoiceModel {
                     connectTimeout = 15_000
                     readTimeout = 30_000
                     instanceFollowRedirects = false
+                    // Sin compresion: asi el tamano anunciado es el de los bytes que llegan.
+                    setRequestProperty("Accept-Encoding", "identity")
                 }
                 val code = connection.responseCode
                 if (code in 300..399 && redirects < 5) {
@@ -248,10 +257,15 @@ object VoiceModel {
                     }
                 }
             }
-            if (partial.length() != expectedSize) {
-                val got = partial.length()
+            val got = partial.length()
+            val announced = connection!!.contentLengthLong
+            if (announced > 0 && got != announced) {
                 partial.delete()
-                return "size $got != $expectedSize"
+                return "incomplete: $got of $announced"
+            }
+            if (!piece.plausible(got)) {
+                partial.delete()
+                return "size $got != ~${piece.size}"
             }
             if (!partial.renameTo(target)) return "could not save file"
             null
