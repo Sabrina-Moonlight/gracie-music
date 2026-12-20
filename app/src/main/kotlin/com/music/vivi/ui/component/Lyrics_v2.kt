@@ -291,7 +291,13 @@ fun LyricsV2(
 
     // Ajuste de sílabas con el audio: se saca el volumen de la voz de la canción si ya está completa en caché
     val lyricsAudioSyllables by rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, true)
-    var audioEnvelope by remember(mediaMetadata?.id) { mutableStateOf<AudioEnvelope?>(null) }
+    var audioEnvelope by remember(mediaMetadata?.id) {
+        mutableStateOf<AudioEnvelope?>(mediaMetadata?.id?.let { LyricsAudioEnvelopeStore.peek(it) })
+    }
+    // La curva que ya se usó para armar las líneas. Cambiarla rearma toda la letra (se nota como un
+    // reinicio), así que cuando llega una curva nueva se espera a un momento tranquilo para aplicarla.
+    var appliedEnvelope by remember(mediaMetadata?.id) { mutableStateOf(audioEnvelope) }
+    val envelopeScreenOpenedAt = remember(mediaMetadata?.id) { System.currentTimeMillis() }
     LaunchedEffect(mediaMetadata?.id, lyricsAudioSyllables, lyricsAutoSyllables, syllablesOffForSong) {
         val songId = mediaMetadata?.id
         if (songId == null || !lyricsAudioSyllables || !lyricsAutoSyllables || syllablesOffForSong) return@LaunchedEffect
@@ -311,9 +317,9 @@ fun LyricsV2(
             }
         }
     }
-    val activeEnvelope = remember(audioEnvelope, lyricsOffset, lyricsAudioSyllables, lyricsAutoSyllables, syllablesOffForSong) {
+    val activeEnvelope = remember(appliedEnvelope, lyricsOffset, lyricsAudioSyllables, lyricsAutoSyllables, syllablesOffForSong) {
         if (lyricsAudioSyllables && lyricsAutoSyllables && !syllablesOffForSong) {
-            audioEnvelope?.shifted(-lyricsOffset / 1000.0)
+            appliedEnvelope?.shifted(-lyricsOffset / 1000.0)
         } else {
             null
         }
@@ -504,6 +510,26 @@ fun LyricsV2(
                   }
                 }
                 
+                // Aplica la curva de audio nueva sin que se note: solo en pausa, al abrir la pantalla,
+                // al empezar la canción o en un hueco sin letra. Si no hay momento, queda para la próxima vez.
+                LaunchedEffect(audioEnvelope, lines) {
+                    val env = audioEnvelope ?: return@LaunchedEffect
+                    if (env === appliedEnvelope) return@LaunchedEffect
+                    while (isActive) {
+                        val player = playerConnection.player
+                        val pos = player.currentPosition + lyricsOffset
+                        val justOpened = System.currentTimeMillis() - envelopeScreenOpenedAt < 1500L
+                        val nextStart = lines.firstOrNull { it.time > pos }?.time
+                        val inGap = LyricsUtils.findActiveLineIndices(lines, pos, lyricsByRealTiming).isEmpty() &&
+                            (nextStart == null || nextStart - pos > 800L)
+                        if (justOpened || !player.isPlaying || pos < 1500L || inGap) {
+                            appliedEnvelope = env
+                            return@LaunchedEffect
+                        }
+                        delay(250)
+                    }
+                }
+
                 val isLyricsProviderShown = currentLyrics?.provider != null && currentLyrics?.provider != "Unknown"
 
                 // If plain text (not synced), render selectable list

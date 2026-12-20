@@ -70,6 +70,9 @@ object LyricsAudioEnvelopeStore {
 
     @Volatile private var memoEnvelope: AudioEnvelope? = null
 
+    /** La curva de la última canción leída, si ya está en memoria. Instantáneo, sin tocar el disco. */
+    fun peek(mediaId: String): AudioEnvelope? = if (memoId == mediaId) memoEnvelope else null
+
     suspend fun load(context: Context, mediaId: String, contentLength: Long?): AudioEnvelopeLoad =
         withContext(Dispatchers.IO) {
             try {

@@ -32,6 +32,48 @@ object LyricsSyllables {
 
     fun apply(entries: List<LyricsEntry>): List<LyricsEntry> {
         if (!enabled) return entries
+        // Con el audio a mano, primero se recortan los finales de palabra que se estiraron sobre una pausa
+        val env = audioEnvelope
+        return splitAll(if (env != null) trimStretchedEnds(entries, env) else entries)
+    }
+
+    /**
+     * Recorta el fin de las palabras que cierran donde empieza la siguiente (o última de la línea)
+     * cuando el audio muestra que la voz se apagó antes. Cualquier idioma. Si algo falla, queda igual.
+     */
+    private fun trimStretchedEnds(entries: List<LyricsEntry>, env: AudioEnvelope): List<LyricsEntry> {
+        return try {
+            entries.map { entry ->
+                val words = entry.words
+                if (words.isNullOrEmpty()) {
+                    entry
+                } else {
+                    var changed = false
+                    val out = words.mapIndexed { i, word ->
+                        val next = words.getOrNull(i + 1)
+                        val closesWord = word.hasTrailingSpace || i == words.lastIndex
+                        val suspect = i == words.lastIndex || (next != null && next.startTime - word.endTime < TOUCH_SECONDS)
+                        if (!closesWord || !suspect || word.isLineTimed || word.text.none { it.isLetter() }) {
+                            word
+                        } else {
+                            val newEnd = WordEndTrimmer.trimEnd(env, word.startTime, word.endTime)
+                            if (newEnd < word.endTime) {
+                                changed = true
+                                word.copy(endTime = newEnd)
+                            } else {
+                                word
+                            }
+                        }
+                    }
+                    if (changed) entry.copy(words = out) else entry
+                }
+            }
+        } catch (e: Exception) {
+            entries
+        }
+    }
+
+    private fun splitAll(entries: List<LyricsEntry>): List<LyricsEntry> {
         return try {
             if (entries.none { !it.words.isNullOrEmpty() }) return entries
             val songLang = detectLanguage(entries) ?: return entries
