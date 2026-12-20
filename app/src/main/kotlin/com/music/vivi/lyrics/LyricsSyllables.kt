@@ -20,6 +20,14 @@ object LyricsSyllables {
     @Volatile
     var enabled: Boolean = true
 
+    /**
+     * Volumen de la voz de la canción que se está leyendo (si ya se pudo sacar del audio en caché).
+     * Si no es null, los cortes de sílaba calculados por reglas se afinan con él. Null = como antes.
+     * Quien lo pone debe quitarlo (null) al terminar de leer la letra.
+     */
+    @Volatile
+    var audioEnvelope: AudioEnvelope? = null
+
     private enum class Lang { EN, ES }
 
     fun apply(entries: List<LyricsEntry>): List<LyricsEntry> {
@@ -313,7 +321,10 @@ object LyricsSyllables {
         // Letra alargada (loooove) o palabra con guion: la sílaba que se sostiene es la última
         val plain = !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')
         val stressed = if (plain) stressedSyllable(core, cuts, wordLang(core, songLang) == Lang.ES) else n - 1
-        val b = spreadSyllableTime(sylTexts, word.startTime, word.endTime, stressed, plain && !tailSuspect, pace)
+        val byRules = spreadSyllableTime(sylTexts, word.startTime, word.endTime, stressed, plain && !tailSuspect, pace)
+        // Con el audio a mano, los cortes se mueven a las bajadas de volumen de la voz (si las hay)
+        val envelope = audioEnvelope
+        val b = if (envelope != null) SyllableBoundaryRefiner.refine(envelope, byRules) else byRules
 
         return List(n) { k ->
             word.copy(

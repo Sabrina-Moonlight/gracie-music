@@ -292,6 +292,7 @@ fun AppearanceSettings(
     val (lyricsProgressiveBlur, onLyricsProgressiveBlurChange) = rememberPreference(com.music.vivi.constants.LyricsProgressiveBlurKey, defaultValue = false)
     val (lyricsPlusLighter, onLyricsPlusLighterChange) = rememberPreference(com.music.vivi.constants.LyricsPlusLighterKey, defaultValue = false)
     val (lyricsAutoSyllables, onLyricsAutoSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAutoSyllablesKey, defaultValue = true)
+    val (lyricsAudioSyllables, onLyricsAudioSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, defaultValue = true)
     val (swipeLyrics, onSwipeLyricsChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)
     val (enableLyricsThumbnailPlayPause, onEnableLyricsThumbnailPlayPauseChange) = rememberPreference(EnableLyricsThumbnailPlayPauseKey, defaultValue = false)
 
@@ -1724,6 +1725,27 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onLyricsAutoSyllablesChange(!lyricsAutoSyllables) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.lyrics_audio_syllables)) },
+                    description = { Text(stringResource(R.string.lyrics_audio_syllables_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = lyricsAudioSyllables,
+                            onCheckedChange = onLyricsAudioSyllablesChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (lyricsAudioSyllables) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onLyricsAudioSyllablesChange(!lyricsAudioSyllables) }
                 ),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
     Material3SettingsItem(

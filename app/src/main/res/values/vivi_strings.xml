@@ -720,5 +720,7 @@
     <string name="lyrics_plus_lighter_desc">Brighten lyrics with plus-lighter blending over the player background</string>
     <string name="lyrics_auto_syllables">Split words into syllables</string>
     <string name="lyrics_auto_syllables_desc">Lights up lyrics syllable by syllable when the song only has word timing (English and Spanish)</string>
+    <string name="lyrics_audio_syllables">Fit syllables to the audio</string>
+    <string name="lyrics_audio_syllables_desc">Uses the audio of the song already saved on your device to place each syllable where it is actually sung. Works on songs you have fully played or downloaded</string>
     <string name="lyrics_syllables_this_song">Syllables in this song</string>
 </resources>

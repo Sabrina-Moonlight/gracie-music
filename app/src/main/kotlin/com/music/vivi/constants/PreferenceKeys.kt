@@ -395,6 +395,7 @@ val LyricsActiveByRealTimingKey = booleanPreferencesKey("lyricsActiveByRealTimin
 val LyricsProgressiveBlurKey = booleanPreferencesKey("lyricsProgressiveBlur")
 val LyricsPlusLighterKey = booleanPreferencesKey("lyricsPlusLighter")
 val LyricsAutoSyllablesKey = booleanPreferencesKey("lyricsAutoSyllables")
+val LyricsAudioSyllablesKey = booleanPreferencesKey("lyricsAudioSyllables")
 /** Ids de canciones en las que ella apagó el sílaba por sílaba (menú de tres puntos de la letra). */
 val LyricsNoSyllableSongsKey = stringSetPreferencesKey("lyricsNoSyllableSongs")
 

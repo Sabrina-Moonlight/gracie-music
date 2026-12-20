@@ -34,6 +34,9 @@ import com.music.vivi.R
 import com.music.vivi.db.entities.LyricsEntity
 import com.music.vivi.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.music.vivi.lyrics.LyricsEntry
+import com.music.vivi.lyrics.AudioEnvelope
+import com.music.vivi.lyrics.AudioEnvelopeLoad
+import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
 import com.music.vivi.lyrics.LyricsSyllables
 import com.music.vivi.lyrics.LyricsUtils
 import com.music.vivi.models.MediaMetadata
@@ -286,6 +289,36 @@ fun LyricsV2(
     val lyricsOffset = ((currentSong?.song?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs).toLong()
     val showRomanized = currentSong?.song?.romanizeLyrics ?: true
 
+    // Ajuste de sílabas con el audio: se saca el volumen de la voz de la canción si ya está completa en caché
+    val lyricsAudioSyllables by rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, true)
+    var audioEnvelope by remember(mediaMetadata?.id) { mutableStateOf<AudioEnvelope?>(null) }
+    LaunchedEffect(mediaMetadata?.id, lyricsAudioSyllables, lyricsAutoSyllables, syllablesOffForSong) {
+        val songId = mediaMetadata?.id
+        if (songId == null || !lyricsAudioSyllables || !lyricsAutoSyllables || syllablesOffForSong) return@LaunchedEffect
+        while (isActive) {
+            val length = try {
+                database.song(songId).first()?.format?.contentLength
+            } catch (e: Exception) {
+                null
+            }
+            when (val result = LyricsAudioEnvelopeStore.load(context, songId, length)) {
+                is AudioEnvelopeLoad.Ready -> {
+                    audioEnvelope = result.envelope
+                    return@LaunchedEffect
+                }
+                is AudioEnvelopeLoad.Failed -> return@LaunchedEffect
+                is AudioEnvelopeLoad.NotReady -> delay(4000)
+            }
+        }
+    }
+    val activeEnvelope = remember(audioEnvelope, lyricsOffset, lyricsAudioSyllables, lyricsAutoSyllables, syllablesOffForSong) {
+        if (lyricsAudioSyllables && lyricsAutoSyllables && !syllablesOffForSong) {
+            audioEnvelope?.shifted(-lyricsOffset / 1000.0)
+        } else {
+            null
+        }
+    }
+
     // Keep screen on while lyrics are visible
     DisposableEffect(showLyrics) {
         val activity = context as? Activity
@@ -350,11 +383,16 @@ fun LyricsV2(
             }
 
             else -> {
-                val lines = remember(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong) {
+                val lines = remember(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong, activeEnvelope) {
                   try {
                     if (lyrics.startsWith("[")) {
                         LyricsSyllables.enabled = lyricsAutoSyllables && !syllablesOffForSong
-                        val parsedLines = LyricsUtils.parseLyrics(lyrics)
+                        LyricsSyllables.audioEnvelope = activeEnvelope
+                        val parsedLines = try {
+                            LyricsUtils.parseLyrics(lyrics)
+                        } finally {
+                            LyricsSyllables.audioEnvelope = null
+                        }
 
                         val isRussianLyrics = romanizeRussianLyrics && !romanizeCyrillicByLine && LyricsUtils.isRussian(lyrics)
                         val isUkrainianLyrics = romanizeUkrainianLyrics && !romanizeCyrillicByLine && LyricsUtils.isUkrainian(lyrics)
