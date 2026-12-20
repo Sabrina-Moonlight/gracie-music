@@ -179,8 +179,6 @@ import com.music.vivi.extensions.toMediaItem
 import com.music.vivi.extensions.toPersistQueue
 import com.music.vivi.extensions.toQueue
 import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
-import com.music.vivi.lyrics.voice.VoiceAnalysisStore
-import com.music.vivi.lyrics.voice.VoiceModel
 import com.music.vivi.lyrics.LyricsHelper
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.models.PersistPlayerState
@@ -893,45 +891,6 @@ class MusicService :
                 throw e
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "envelope precarga: error ignorado")
-            }
-        }
-
-        // v10: si el modelo de voz esta descargado, escucha en segundo plano la cancion actual y la
-        // siguiente (solo descargadas o completas en cache; nunca baja nada) y guarda lo oido. Espera mas
-        // que el bloque de arriba para no competir con el. Todavia no cambia las letras.
-        combine(
-            currentMediaMetadata.distinctUntilChangedBy { it?.id },
-            dataStore.data.map { it[LyricsNoSyllableSongsKey] ?: emptySet() }.distinctUntilChanged(),
-        ) { mediaMetadata, excluded ->
-            mediaMetadata to excluded
-        }.collectLatest(scope) { (mediaMetadata, excluded) ->
-            if (mediaMetadata == null) return@collectLatest
-            try {
-                if (!VoiceModel.isReady(applicationContext)) return@collectLatest
-                delay(20000)
-                val activePlayer = player
-                if (activePlayer.currentMediaItem == null) return@collectLatest
-                val ids = mutableListOf(mediaMetadata.id)
-                val timeline = activePlayer.currentTimeline
-                if (!timeline.isEmpty) {
-                    val next = timeline.getNextWindowIndex(
-                        activePlayer.currentMediaItemIndex,
-                        activePlayer.repeatMode,
-                        activePlayer.shuffleModeEnabled,
-                    )
-                    if (next != C.INDEX_UNSET && next >= 0 && next < activePlayer.mediaItemCount) {
-                        ids.add(activePlayer.getMediaItemAt(next).mediaId)
-                    }
-                }
-                for (id in ids.distinct()) {
-                    if (isLocalMediaId(id) || id in excluded) continue
-                    val length = database.format(id).first()?.contentLength ?: continue
-                    VoiceAnalysisStore.ensure(applicationContext, id, length)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.tag(TAG).w(e, "analisis de voz: error ignorado")
             }
         }
 

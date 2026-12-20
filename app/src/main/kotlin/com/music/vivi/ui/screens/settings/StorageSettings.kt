@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import com.music.vivi.R
 import com.music.vivi.constants.MaxImageCacheSizeKey
 import com.music.vivi.constants.MaxSongCacheSizeKey
 import com.music.vivi.extensions.tryOrNull
+import com.music.vivi.playback.ExoDownloadService
 import com.music.vivi.ui.component.ActionPromptDialog
 import com.music.vivi.ui.component.IconButton
 import com.music.vivi.ui.component.ExpressiveSettingGroup
@@ -169,6 +171,14 @@ fun StorageSettings(
             title = stringResource(R.string.clear_all_downloads),
             onDismiss = { clearDownloads = false },
             onConfirm = {
+                // Primero se pide al gestor de descargas que las quite todas: así se actualizan la
+                // lista de descargas y la base de datos (playlists, "Descargadas", etc.).
+                DownloadService.sendRemoveAllDownloads(
+                    context,
+                    ExoDownloadService::class.java,
+                    false,
+                )
+                // Y se limpia lo que haya quedado suelto en el disco.
                 coroutineScope.launch(Dispatchers.IO) {
                     downloadCache.keys.forEach { key ->
                         downloadCache.removeResource(key)

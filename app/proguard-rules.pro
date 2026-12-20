@@ -159,9 +159,3 @@
 ## 21. Rhino / Java Scripting API
 ##──────────────────────────────────────────────────────────────────────────────
 -dontwarn javax.script.**
-
-##──────────────────────────────────────────────────────────────────────────────
-## Voice model (sherpa-onnx): JNI lee los campos de configuracion por nombre
-##──────────────────────────────────────────────────────────────────────────────
--keep class com.k2fsa.sherpa.onnx.** { *; }
--keep interface com.k2fsa.sherpa.onnx.** { *; }

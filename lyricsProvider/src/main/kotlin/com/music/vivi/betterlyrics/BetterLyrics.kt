@@ -47,13 +47,19 @@ object BetterLyrics {
     // Igual que Metrolist: respuestas de más de 1 MB se descartan.
     private const val MAX_LYRICS_RESPONSE_CHARS = 1024 * 1024
 
+    private const val LYRICS_PATH = "/getLyrics"
+
+    /** Misma API, pero con los tiempos de QQ Music (karaoke con tiempo por palabra). */
+    private const val PORTATO_PATH = "/qq/getLyrics"
+
     private suspend fun fetchTTML(
         artist: String,
         title: String,
         duration: Int = -1,
         album: String? = null,
+        path: String = LYRICS_PATH,
     ): String? = runCatching {
-        val response = client.get("/getLyrics") {
+        val response = client.get(path) {
             parameter("s", title)
             parameter("a", artist)
             if (duration > 0) {
@@ -82,10 +88,11 @@ object BetterLyrics {
         title: String,
         duration: Int,
         album: String?,
+        path: String = LYRICS_PATH,
     ): String? {
         val trimmedAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
-        fetchTTML(artist, title, duration, trimmedAlbum)?.let { return it }
-        if (trimmedAlbum != null) return fetchTTML(artist, title, duration, null)
+        fetchTTML(artist, title, duration, trimmedAlbum, path)?.let { return it }
+        if (trimmedAlbum != null) return fetchTTML(artist, title, duration, null, path)
         return null
     }
 
@@ -116,6 +123,37 @@ object BetterLyrics {
         callback: (String) -> Unit,
     ) {
         getLyrics(title, artist, duration, album)
+            .onSuccess { lrcString ->
+                callback(lrcString)
+            }
+    }
+
+    /** Letra de BetterLyrics con los tiempos de QQ Music (Portato). */
+    suspend fun getPortatoLyrics(
+        title: String,
+        artist: String,
+        duration: Int,
+        album: String? = null,
+    ) = runCatching {
+        val ttml = fetchTTMLWithFallback(artist, title, duration, album, PORTATO_PATH)
+            ?: throw IllegalStateException("Portato lyrics unavailable")
+
+        val parsedLines = TTMLParser.parseTTML(ttml)
+        if (parsedLines.isEmpty()) {
+            throw IllegalStateException("Failed to parse portato lyrics")
+        }
+
+        TTMLParser.toLRC(parsedLines)
+    }
+
+    suspend fun getAllPortatoLyrics(
+        title: String,
+        artist: String,
+        duration: Int,
+        album: String? = null,
+        callback: (String) -> Unit,
+    ) {
+        getPortatoLyrics(title, artist, duration, album)
             .onSuccess { lrcString ->
                 callback(lrcString)
             }

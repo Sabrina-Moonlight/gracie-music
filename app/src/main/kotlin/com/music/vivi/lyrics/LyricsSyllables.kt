@@ -30,9 +30,7 @@ object LyricsSyllables {
 
     private enum class Lang { EN, ES }
 
-    fun apply(rawEntries: List<LyricsEntry>): List<LyricsEntry> {
-        // v11: primero se corrigen los tiempos de palabra con lo oído por el modelo de voz (si hay; si no, igual)
-        val entries = VoiceAnchors.apply(rawEntries)
+    fun apply(entries: List<LyricsEntry>): List<LyricsEntry> {
         if (!enabled) return entries
         // Con el audio a mano, primero se recortan los finales de palabra que se estiraron sobre una pausa
         val env = audioEnvelope
@@ -707,8 +705,8 @@ object LyricsSyllables {
         if (!es) {
             for (h in COMPOUND_HEADS) {
                 if (w.startsWith(h) && w.substring(h.length) in COMPOUND_TAILS) {
-                    // "any" se canta en dos (en-ee): an-y-one, an-y-thing, an-y-more
-                    val head = if (h == "any") listOf(2) else if (h.length >= 4) syllableCuts(core.substring(0, h.length), false) else emptyList()
+                    // "any" va entera (any-one, any-thing, any-more): se ve como dos palabras, no tres sílabas
+                    val head = if (h == "any") emptyList() else if (h.length >= 4) syllableCuts(core.substring(0, h.length), false) else emptyList()
                     val tail = syllableCuts(core.substring(h.length), false).map { it + h.length }
                     return (head + h.length + tail).filter { it in 1 until n }.distinct().sorted()
                 }
@@ -1126,7 +1124,7 @@ object LyricsSyllables {
 
     /** Cortes a mano: solo lo que no tiene regla. Palabra en minúscula -> sílabas separadas por guiones. */
     private val EXCEPTIONS = mapOf(
-        "ever" to "ev-er", "every" to "ev-ery", "crooked" to "crook-ed", "beware" to "be-ware",
+        "ever" to "e-ver", "every" to "e-very", "crooked" to "crook-ed", "beware" to "be-ware",
         "lightning" to "light-ning", "body" to "bo-dy", "body's" to "bo-dy's", "coyote" to "coy-o-te",
         // n't que se canta aparte (did-n't) y los que se cantan en una sola sílaba
         "isn't" to "is-n't", "wasn't" to "was-n't", "didn't" to "did-n't", "doesn't" to "does-n't",
@@ -1173,6 +1171,9 @@ object LyricsSyllables {
     private val SILENT_E_TAILS = listOf(
         "ty", "book", "walk", "place", "head", "town", "sick", "berg", "box", "house", "hold", "length", "fore",
         "kick", "land", "coach", "teen", "work", "time",
+        // fore-ground, shore-line, mile-stone: la "e" de antes es muda, no una sílaba aparte
+        "ground", "line", "lines", "side", "light", "lights", "stone", "wall", "fall", "fire", "shine", "star",
+        "wood", "field", "front", "bound", "ship", "play", "word", "words", "way",
     )
 
     /** Grupos de tres consonantes que empiezan sílaba juntos (con-struct, in-spire, trans-plant, in-scribe). */

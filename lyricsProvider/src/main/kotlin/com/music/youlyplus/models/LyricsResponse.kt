@@ -17,6 +17,13 @@ data class LyricLine(
     val time: Long? = null,
     val duration: Long? = null,
     val syllabus: List<Syllable>? = null,
+    val element: LyricElement? = null,
+)
+
+/** Datos extra de la línea: quién canta (v1, v2, v1000…). Solo se usa [singer]. */
+@Serializable
+data class LyricElement(
+    val singer: String? = null,
 )
 
 @Serializable

@@ -173,14 +173,17 @@ object YouLyPlus {
         for (line in lines) {
             val start = line.time ?: 0L
             val syllables = line.syllabus.orEmpty()
+            // Dúos: el servidor dice quién canta la línea (v1, v2…); la pantalla de letra lo alinea.
+            val agent = line.element?.singer?.trim()?.takeIf { it.isNotEmpty() && '}' !in it }
+                ?.let { "{agent:$it}" }.orEmpty()
             if (syllables.isEmpty()) {
-                out.add(stamp(start, '[', ']') + (line.text ?: ""))
+                out.add(stamp(start, '[', ']') + agent + (line.text ?: ""))
                 continue
             }
             val main = syllables.filter { it.isBackground != true }
             if (main.isNotEmpty()) {
                 val lineStart = if (syllables.first().isBackground != true) start else (main.first().time ?: start)
-                syllableLine(lineStart, main, background = false, fallbackEnd = start + (line.duration ?: 0L))
+                syllableLine(lineStart, main, background = false, fallbackEnd = start + (line.duration ?: 0L), agent = agent)
                     ?.let { out.add(it) }
             }
             // Cada tramo seguido de voz de fondo va en su propia línea {bg}.
@@ -189,16 +192,22 @@ object YouLyPlus {
                 if (s.isBackground == true) {
                     run.add(s)
                 } else if (run.isNotEmpty()) {
-                    syllableLine(run.first().time ?: start, run, true, 0L)?.let { out.add(it) }
+                    syllableLine(run.first().time ?: start, run, true, 0L, agent)?.let { out.add(it) }
                     run = ArrayList()
                 }
             }
-            if (run.isNotEmpty()) syllableLine(run.first().time ?: start, run, true, 0L)?.let { out.add(it) }
+            if (run.isNotEmpty()) syllableLine(run.first().time ?: start, run, true, 0L, agent)?.let { out.add(it) }
         }
         return out.joinToString("\n").takeIf { it.isNotBlank() }
     }
 
-    private fun syllableLine(start: Long, parts: List<Syllable>, background: Boolean, fallbackEnd: Long): String? {
+    private fun syllableLine(
+        start: Long,
+        parts: List<Syllable>,
+        background: Boolean,
+        fallbackEnd: Long,
+        agent: String = "",
+    ): String? {
         val texts = parts.map { p ->
             val t = p.text.orEmpty()
             if (background) t.replace("(", "").replace(")", "") else t
@@ -207,6 +216,7 @@ object YouLyPlus {
 
         val sb = StringBuilder(stamp(start, '[', ']'))
         if (background) sb.append("{bg}")
+        sb.append(agent)
         parts.forEachIndexed { i, p -> sb.append(stamp(p.time ?: 0L, '<', '>')).append(texts[i]) }
 
         // Marca final: sin ella la última palabra dura hasta la línea siguiente.

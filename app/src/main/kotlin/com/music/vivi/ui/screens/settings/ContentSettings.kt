@@ -77,6 +77,10 @@ import com.music.vivi.constants.EnableYouLyPlusKey
 import com.music.vivi.constants.EnablePaxsenixKey
 import com.music.vivi.constants.EnableUnisonKey
 import com.music.vivi.constants.EnableBiniLyricsKey
+import com.music.vivi.constants.EnableBetterLyricsPortatoKey
+import com.music.vivi.constants.EnableGeniusLyricsKey
+import com.music.vivi.constants.EnableYouTubeLyricsKey
+import com.music.vivi.constants.EnableLrcCxKey
 import com.music.vivi.constants.HideExplicitKey
 import com.music.vivi.constants.HideVideoSongsKey
 import com.music.vivi.constants.HideYoutubeShortsKey
@@ -200,6 +204,10 @@ fun ContentSettings(
     val (enablePaxsenix, onEnablePaxsenixChange) = rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
     val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
     val (enableBiniLyrics, onEnableBiniLyricsChange) = rememberPreference(key = EnableBiniLyricsKey, defaultValue = true)
+    val (enableLrcCx, onEnableLrcCxChange) = rememberPreference(key = EnableLrcCxKey, defaultValue = true)
+    val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) = rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
+    val (enableGenius, onEnableGeniusChange) = rememberPreference(key = EnableGeniusLyricsKey, defaultValue = true)
+    val (enableYouTubeLyrics, onEnableYouTubeLyricsChange) = rememberPreference(key = EnableYouTubeLyricsKey, defaultValue = true)
     val (lyricsProviderOrder, onLyricsProviderOrderChange) = rememberPreference(
         key = LyricsProviderOrderKey,
         defaultValue = "",
@@ -412,8 +420,8 @@ fun ContentSettings(
 
     if (showProviderPriorityDialog) {
         val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
-        // User-toggleable provider names (excludes always-on YouTube providers)
-        val userToggleable = setOf("YouLyPlus", "Paxsenix", "BetterLyrics", "LrcLib", "LrcRed", "Kugou", "Unison", "BiniLyrics")
+        // User-toggleable provider names (YouTube Subtitle is the only always-on provider)
+        val userToggleable = setOf("YouTubeMusic", "YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyricsPortato", "LrcLib", "LrcRed", "LrcCx", "Kugou", "Unison", "BiniLyrics", "Genius")
         val enabledProviders = setOfNotNull(
             "YouLyPlus".takeIf { enableYouLyPlus },
             "LrcLib".takeIf { enableLrclib },
@@ -423,6 +431,10 @@ fun ContentSettings(
             "Paxsenix".takeIf { enablePaxsenix },
             "Unison".takeIf { enableUnison },
             "BiniLyrics".takeIf { enableBiniLyrics },
+            "LrcCx".takeIf { enableLrcCx },
+            "BetterLyricsPortato".takeIf { enableBetterLyricsPortato },
+            "Genius".takeIf { enableGenius },
+            "YouTubeMusic".takeIf { enableYouTubeLyrics },
         )
 
         // Build a normalized order: saved order first (only known providers), then any missing ones
@@ -523,7 +535,7 @@ fun ContentSettings(
                             items = draggableItems,
                             onItemsReordered = { reordered ->
                                 val enabledOrder = reordered.map { it.id }
-                                // Disabled user providers + YouTube providers go to the end
+                                // Disabled user providers + YouTube Subtitle go to the end
                                 val rest = normalizedOrder.filter { it !in enabledProviders }
                                 onLyricsProviderOrderChange(
                                     LyricsProviderRegistry.serializeProviderOrder(enabledOrder + rest)
@@ -1119,6 +1131,27 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.enable_lrccx)) },
+                    description = { Text(stringResource(R.string.enable_lrccx_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableLrcCx,
+                            onCheckedChange = onEnableLrcCxChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableLrcCx) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableLrcCxChange(!enableLrcCx) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.enable_kugou)) },
                     trailingContent = {
                         Switch(
@@ -1157,6 +1190,27 @@ fun ContentSettings(
                         )
                     },
                     onClick = { onEnableBetterLyricsChange(!enableBetterLyrics) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.enable_better_lyrics_portato)) },
+                    description = { Text(stringResource(R.string.enable_better_lyrics_portato_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableBetterLyricsPortato,
+                            onCheckedChange = onEnableBetterLyricsPortatoChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableBetterLyricsPortato) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableBetterLyricsPortatoChange(!enableBetterLyricsPortato) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
@@ -1223,6 +1277,48 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.enable_genius_lyrics)) },
+                    description = { Text(stringResource(R.string.enable_genius_lyrics_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableGenius,
+                            onCheckedChange = onEnableGeniusChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableGenius) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableGeniusChange(!enableGenius) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.enable_youtube_lyrics)) },
+                    description = { Text(stringResource(R.string.enable_youtube_lyrics_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableYouTubeLyrics,
+                            onCheckedChange = onEnableYouTubeLyricsChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableYouTubeLyrics) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableYouTubeLyricsChange(!enableYouTubeLyrics) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_provider_priority)) },
                     description = { Text(stringResource(R.string.lyrics_provider_priority_desc)) },
                     onClick = { showProviderPriorityDialog = true }
@@ -1259,12 +1355,6 @@ fun ContentSettings(
                     icon = painterResource(R.drawable.language_korean_latin),
                     title = { Text(stringResource(R.string.lyrics_romanization)) },
                     onClick = { navController.navigate("settings/content/romanization") }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.mic),
-                    title = { Text(stringResource(R.string.voice_model_title)) },
-                    description = { Text(stringResource(R.string.voice_model_menu_desc)) },
-                    onClick = { navController.navigate("settings/content/voice-model") }
                 )
             )
         )

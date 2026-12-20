@@ -42,13 +42,17 @@ class LyricsSyllablesTest {
     fun sibilantEndings() = check("wash-es", "teach-er", "rich-er", "push-er")
 
     @Test
-    fun anyCompounds() = check("an-y-one", "an-y-thing")
+    fun anyCompounds() = check("any-one", "any-thing", "any-more")
 
     @Test
-    fun specialWords() = check("rhy-thm", "be-yon-ce", "nev-er", "e-lev-en", "el-e-ment")
+    fun specialWords() = check("rhy-thm", "be-yon-ce", "ne-ver", "e-le-ven", "e-le-ment", "e-ver", "e-very")
 
     @Test
     fun commonLyricWords() = check("ba-by", "cra-zy", "for-get", "hel-lo", "to-night", "wa-ter")
+
+    /** Palabras de dos sílabas que no deben verse como tres: la e de fore y shore es muda. */
+    @Test
+    fun silentEBeforeCompoundTail() = check("fore-ground", "shore-line", "fore-front", "mile-stone", "pipe-line")
 
     @Test
     fun yeaStaysOneSyllable() {
@@ -59,7 +63,7 @@ class LyricsSyllablesTest {
     @Test
     fun dictionaryFixes() = check(
         "mo-ther", "mo-thers", "ga-ther", "to-ge-ther", "ra-ther", "lea-ther", "wi-ther",
-        "le-mon", "le-mon-ade", "he-ro", "he-roes", "ze-ro", "read-y", "teach-er", "teach-ers",
+        "le-mon", "le-mo-nade", "he-ro", "he-roes", "ze-ro", "read-y", "teach-er", "teach-ers",
         "bro-ther", "e-ffect", "de-vil",
     )
 
@@ -75,7 +79,7 @@ class LyricsSyllablesTest {
     @Test
     fun openedDictionaryWords() = check(
         "co-lor", "ca-me-ra", "ci-ti-zen", "mo-del", "fa-mi-ly", "ba-lance", "pa-lace", "vi-si-ble",
-        "nev-er", "e-lev-en", "el-e-ment", "sec-ond", "par-ent", "char-ac-ter", "an-y-thin'",
+        "ne-ver", "e-le-ven", "e-le-ment", "se-cond", "par-ent", "char-ac-ter", "any-thin'", "lo-ver", "co-ver",
     )
 
     /** Vocales que se separan (ra-di-us, a-li-en, au-di-ence, gi-ant, i-de-al), "-ingly", "-iest" y str/spr. */
@@ -96,8 +100,8 @@ class LyricsSyllablesTest {
     /** Tanda de canciones del diccionario (superlativos, "-ered") y "-zzling" por regla. */
     @Test
     fun songWordsBatch() = check(
-        "cov-ered", "dis-cov-ered", "shiv-ered", "near-est", "dear-est", "dark-est", "hard-est", "sweet-est",
-        "clos-est", "near-er", "nev-er-land", "for-ev-er-more", "daz-zling", "puz-zling", "twin-kling",
+        "co-vered", "dis-co-vered", "shi-vered", "near-est", "dear-est", "dark-est", "hard-est", "sweet-est",
+        "clos-est", "near-er", "ne-ver-land", "for-e-ver-more", "daz-zling", "puz-zling", "twin-kling",
     )
 
     /** Jerga cantada sin apóstrofe (lovin, cryin, runnin) y nombres propios de la tanda 2. */

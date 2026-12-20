@@ -17,13 +17,16 @@ object LyricsProviderRegistry {
         "YouLyPlus"       to YouLyPlusLyricsProvider,
         "Paxsenix"        to PaxSenixLyricsProvider,
         "BetterLyrics"    to BetterLyricsProvider,
+        "BetterLyricsPortato" to BetterLyricsPortatoLyricsProvider,
         "LrcLib"          to LrcLibLyricsProvider,
         "Kugou"           to KuGouLyricsProvider,
         "Unison"          to UnisonLyricsProvider,
         "BiniLyrics"      to BiniLyricsProvider,
         "LrcRed"          to LrcRedLyricsProvider,
+        "LrcCx"           to LrcCxLyricsProvider,
         "YouTubeSubtitle" to YouTubeSubtitleLyricsProvider,
         "YouTubeMusic"    to YouTubeLyricsProvider,
+        "Genius"          to GeniusLyricsProvider,
     )
 
     val providerNames = providerMap.keys.toList()
@@ -42,13 +45,16 @@ object LyricsProviderRegistry {
         "YouLyPlus",
         "Paxsenix",
         "BetterLyrics",
+        "BetterLyricsPortato",
         "LrcLib",
         "Kugou",
         "Unison",
         "BiniLyrics",
         "LrcRed",
+        "LrcCx",
         "YouTubeSubtitle",
         "YouTubeMusic",
+        "Genius",
     )
 
     fun getOrderedProviders(orderString: String): List<LyricsProvider> =
@@ -79,6 +85,9 @@ object LyricsProviderRegistry {
         "Unison"          -> "Unison"
         "BiniLyrics"      -> "Bini Lyrics"
         "LrcRed"          -> "lrc.red"
+        "LrcCx"           -> "LrcAPI"
+        "BetterLyricsPortato" -> "Better Lyrics (Portato)"
+        "Genius"          -> "Genius"
         "YouTubeSubtitle" -> "YouTube Subtitle"
         "YouTubeMusic"    -> "YouTube Music"
         else              -> name

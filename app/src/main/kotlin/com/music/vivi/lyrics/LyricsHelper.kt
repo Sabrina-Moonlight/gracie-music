@@ -180,7 +180,10 @@ constructor(
                     
                     val channel = kotlinx.coroutines.channels.Channel<Triple<Int, String, String>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
                     
+                    // Genius solo da texto sin tiempos: no entra en la carrera, se usa de último recurso
+                    // (más abajo) si ningún otro proveedor encontró letra.
                     val jobs = providers.mapIndexedNotNull { index, provider ->
+                        if (provider === GeniusLyricsProvider) return@mapIndexedNotNull null
                         // Los proveedores de YouTube buscan por id de video: no aplican a archivos locales.
                         val needsVideoId = provider === YouTubeLyricsProvider ||
                             provider === YouTubeSubtitleLyricsProvider
@@ -301,6 +304,33 @@ constructor(
                         channel.close()
                     }
 
+                    // Último recurso: Genius (texto sin sincronizar), solo si nadie más encontró letra.
+                    if (bestLyrics == LYRICS_NOT_FOUND &&
+                        GeniusLyricsProvider in providers &&
+                        GeniusLyricsProvider.isEnabled(context)
+                    ) {
+                        try {
+                            withTimeoutOrNull(GENIUS_FETCH_TIMEOUT_MS) {
+                                GeniusLyricsProvider.getLyrics(
+                                    mediaMetadata.id,
+                                    mediaMetadata.title,
+                                    mediaMetadata.artists.joinToString { it.name },
+                                    mediaMetadata.duration,
+                                    mediaMetadata.album?.title,
+                                ).onSuccess { lyrics ->
+                                    if (lyrics.isNotBlank() && lyrics != LYRICS_NOT_FOUND) {
+                                        bestLyrics = lyrics
+                                        bestProvider = GeniusLyricsProvider.name
+                                    }
+                                }.onFailure { reportException(it) }
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            reportException(e)
+                        }
+                    }
+
                     if (bestLyrics != LYRICS_NOT_FOUND) {
                         cache.put(cacheKey, listOf(LyricsResult(bestProvider, bestLyrics)))
                     }
@@ -397,6 +427,8 @@ constructor(
         private const val MAX_CACHE_SIZE = 3
         private const val PROVIDER_TIMEOUT_MS = 15_000L
         private const val PROVIDER_FETCH_TIMEOUT_MS = 3_500L
+        // Genius hace dos peticiones (buscar y descargar la página): necesita algo más de tiempo.
+        private const val GENIUS_FETCH_TIMEOUT_MS = 5_000L
         // YouLyPlus consulta varios servidores comunitarios y suele tardar más.
         private const val YOULYPLUS_FETCH_TIMEOUT_MS = 4_800L
     }

@@ -103,6 +103,15 @@ class App : Application(), SingletonImageLoader.Factory {
             runCatching { localMusicRepository.warmUp() }
         }
 
+        // Borra lo que dejó el reconocimiento de voz (ya quitado): el modelo de ~74 MB y los análisis guardados.
+        // Si las carpetas no existen no hace nada.
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching {
+                java.io.File(filesDir, "voice_model").deleteRecursively()
+                java.io.File(cacheDir, "voice_align").deleteRecursively()
+            }
+        }
+
         // Prewarm InnerTubeX extraction engine and public player in the background for instant playback
         applicationScope.launch(Dispatchers.IO) {
             runCatching { InnerTubeXPlayer.prewarm() }

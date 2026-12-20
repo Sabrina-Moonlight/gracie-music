@@ -547,6 +547,9 @@ object LyricsUtils {
             }
         }
         
+        // Una sola pieza con varias palabras = el proveedor solo da el tiempo de la línea entera:
+        // no es tiempo por palabra, así que la línea se trata como "por línea" (sin animación por palabra).
+        if (wordTimings.size == 1 && wordTimings[0].text.any { it.isWhitespace() }) return null
         return if (wordTimings.isNotEmpty()) wordTimings else null
     }
     

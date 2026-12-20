@@ -39,9 +39,6 @@ import com.music.vivi.lyrics.AudioEnvelopeLoad
 import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
 import com.music.vivi.lyrics.LyricsSyllables
 import com.music.vivi.lyrics.LyricsUtils
-import com.music.vivi.lyrics.VoiceAnchors
-import com.music.vivi.lyrics.voice.TimedWord
-import com.music.vivi.lyrics.voice.VoiceAnalysisStore
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.ui.component.MetroLyricsLine
 import com.music.vivi.ui.screens.settings.LyricsPosition
@@ -328,44 +325,6 @@ fun LyricsV2(
         }
     }
 
-    // v11: palabras que oyó el modelo de voz (v10). Misma idea que la curva: llegan en cualquier momento,
-    // pero solo se aplican (y se rearma la letra) en un momento tranquilo.
-    val lyricsVoiceAlign by rememberPreference(com.music.vivi.constants.LyricsVoiceAlignKey, false)
-    var voiceHeard by remember(mediaMetadata?.id) { mutableStateOf<List<TimedWord>?>(null) }
-    var appliedHeard by remember(mediaMetadata?.id) { mutableStateOf<List<TimedWord>?>(null) }
-    LaunchedEffect(mediaMetadata?.id, lyricsVoiceAlign, syllablesOffForSong) {
-        val songId = mediaMetadata?.id
-        if (songId == null || !lyricsVoiceAlign || syllablesOffForSong) return@LaunchedEffect
-        var tries = 0
-        // El análisis lo hace MusicService unos 20 s después de empezar la canción: se espera hasta ~4 min
-        while (isActive && tries < 48) {
-            val length = try {
-                database.song(songId).first()?.format?.contentLength
-            } catch (e: Exception) {
-                null
-            }
-            val analysis = if (length != null && length > 0L) {
-                withContext(Dispatchers.IO) { VoiceAnalysisStore.read(context, songId, length) }
-            } else {
-                null
-            }
-            if (analysis != null) {
-                voiceHeard = analysis.words
-                return@LaunchedEffect
-            }
-            tries++
-            delay(5000)
-        }
-    }
-    // Lo oído está en tiempo de audio; la letra va en tiempo de letra = audio + desfase de letra
-    val activeHeard = remember(appliedHeard, lyricsOffset, lyricsVoiceAlign, syllablesOffForSong) {
-        if (lyricsVoiceAlign && !syllablesOffForSong) {
-            appliedHeard?.map { TimedWord(it.text, it.start + lyricsOffset / 1000.0) }
-        } else {
-            null
-        }
-    }
-
     // Keep screen on while lyrics are visible
     DisposableEffect(showLyrics) {
         val activity = context as? Activity
@@ -430,17 +389,15 @@ fun LyricsV2(
             }
 
             else -> {
-                val lines = remember(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong, activeEnvelope, activeHeard) {
+                val lines = remember(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong, activeEnvelope) {
                   try {
                     if (lyrics.startsWith("[")) {
                         LyricsSyllables.enabled = lyricsAutoSyllables && !syllablesOffForSong
                         LyricsSyllables.audioEnvelope = activeEnvelope
-                        VoiceAnchors.heard = activeHeard
                         val parsedLines = try {
                             LyricsUtils.parseLyrics(lyrics)
                         } finally {
                             LyricsSyllables.audioEnvelope = null
-                            VoiceAnchors.heard = null
                         }
 
                         val isRussianLyrics = romanizeRussianLyrics && !romanizeCyrillicByLine && LyricsUtils.isRussian(lyrics)
@@ -555,12 +512,9 @@ fun LyricsV2(
                 
                 // Aplica la curva de audio nueva sin que se note: solo en pausa, al abrir la pantalla,
                 // al empezar la canción o en un hueco sin letra. Si no hay momento, queda para la próxima vez.
-                LaunchedEffect(audioEnvelope, voiceHeard, lines) {
+                LaunchedEffect(audioEnvelope, lines) {
                     val env = audioEnvelope
-                    val heardNew = voiceHeard
-                    val envPending = env != null && env !== appliedEnvelope
-                    val heardPending = heardNew != null && heardNew !== appliedHeard
-                    if (!envPending && !heardPending) return@LaunchedEffect
+                    if (env == null || env === appliedEnvelope) return@LaunchedEffect
                     while (isActive) {
                         val player = playerConnection.player
                         val pos = player.currentPosition + lyricsOffset
@@ -569,8 +523,7 @@ fun LyricsV2(
                         val inGap = LyricsUtils.findActiveLineIndices(lines, pos, lyricsByRealTiming).isEmpty() &&
                             (nextStart == null || nextStart - pos > 800L)
                         if (justOpened || !player.isPlaying || pos < 1500L || inGap) {
-                            if (envPending) appliedEnvelope = env
-                            if (heardPending) appliedHeard = heardNew
+                            appliedEnvelope = env
                             return@LaunchedEffect
                         }
                         delay(250)

@@ -120,6 +120,9 @@ fun SearchScreen(
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
     val pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
     var isFirstLaunch by rememberSaveable { mutableStateOf(true) }
+    // Se activa al abrir los resultados; al volver a esta pantalla se borra el texto anterior
+    // para poder escribir otra búsqueda sin tener que borrar a mano.
+    var clearQueryOnReturn by rememberSaveable { mutableStateOf(false) }
     
     var searchActive by rememberSaveable { mutableStateOf(false) }
 
@@ -157,6 +160,7 @@ fun SearchScreen(
 
                     null -> {
                         println("[LINK_PARSE_DEBUG] No URL detected in search action")
+                        clearQueryOnReturn = true
                         navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}")
                     }
                 }
@@ -195,6 +199,7 @@ fun SearchScreen(
 
                     null -> {
                         println("[LINK_PARSE_DEBUG] No URL detected in suggestion action")
+                        clearQueryOnReturn = true
                         navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}")
                     }
                 }
@@ -326,6 +331,11 @@ fun SearchScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
+                    if (clearQueryOnReturn) {
+                        clearQueryOnReturn = false
+                        query = TextFieldValue("")
+                        searchActive = false
+                    }
                     // Always hide keyboard when resuming if player is expanded
                     if (isPlayerExpanded) {
                         keyboardController?.hide()

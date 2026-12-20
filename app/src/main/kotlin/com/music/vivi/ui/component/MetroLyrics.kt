@@ -254,6 +254,9 @@ fun MetroLyricsLine(
             horizontalAlignment = agentAlignment
         ) {
             val wordList = entry.words
+            // Letra "por línea": el proveedor no trae tiempo por palabra. No se inventan palabras:
+            // la línea se resalta entera, sin animación palabra por palabra.
+            val hasRealWordTimings = !wordList.isNullOrEmpty()
             val baseWords: List<WordTimestamp> = if (wordList != null && wordList.isNotEmpty() && (!showRomanized || !romanizeAsMain || !isRomanizedAvailable || mainText == entry.text)) {
                 wordList.mapIndexed { idx, word ->
                     WordTimestamp(
@@ -292,7 +295,7 @@ fun MetroLyricsLine(
             val baseLineColor = expressiveAccent.copy(alpha = if (entry.isBackground) focusedAlpha else animatedAlpha)
             
             val lineColorValue = if (isActive) expressiveAccent.copy(alpha = 1f) else baseLineColor
-            if (isSynced && animationStyle != LyricsAnimationStyle.NONE && effectiveWords.isNotEmpty() &&
+            if (isSynced && hasRealWordTimings && animationStyle != LyricsAnimationStyle.NONE && effectiveWords.isNotEmpty() &&
                 (isActive || distanceFromCurrent <= 3) && mainText.isNotEmpty()
             ) {
                 WordLevelLyrics(

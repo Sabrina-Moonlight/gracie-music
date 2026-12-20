@@ -51,7 +51,6 @@ import com.music.vivi.ui.screens.settings.JioSettings
 import com.music.vivi.ui.screens.settings.SponsorBlockSettings
 import com.music.vivi.ui.screens.settings.PrivacySettings
 import com.music.vivi.ui.screens.settings.RomanizationSettings
-import com.music.vivi.ui.screens.settings.VoiceModelSettings
 import com.music.vivi.ui.screens.settings.SettingsScreen
 import com.music.vivi.ui.screens.settings.AccountSettingsScreen
 import com.music.vivi.ui.screens.settings.StorageSettings
@@ -325,10 +324,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/content/romanization") {
         RomanizationSettings(navController, scrollBehavior)
-    }
-
-    composable("settings/content/voice-model") {
-        VoiceModelSettings(navController, scrollBehavior)
     }
 
     

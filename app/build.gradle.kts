@@ -1,16 +1,5 @@
-import org.gradle.api.DefaultTask
-import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.TaskAction
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
-import java.net.URI
-import java.net.URL
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
 
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
@@ -23,48 +12,6 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-}
-
-// Libreria de reconocimiento de voz (sherpa-onnx). Se baja SOLO al compilar (nunca al configurar)
-// y se comprueba su huella SHA-256 antes de usarla.
-abstract class DownloadSherpaRuntimeTask : DefaultTask() {
-    @get:Input
-    abstract val version: Property<String>
-
-    @get:Input
-    abstract val sha256: Property<String>
-
-    @get:OutputFile
-    abstract val outputFile: RegularFileProperty
-
-    @TaskAction
-    fun download() {
-        val aar = outputFile.get().asFile
-        aar.parentFile.mkdirs()
-        val partial = File(aar.path + ".part")
-        val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/sherpa-onnx-${version.get()}.aar")
-        try {
-            url.toURL().openConnection().apply {
-                connectTimeout = 30_000
-                readTimeout = 60_000
-            }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
-            check(digest == sha256.get()) { "Checksum mismatch for $url (got $digest)" }
-            Files.move(partial.toPath(), aar.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            partial.delete()
-        }
-    }
-}
-
-val sherpaOnnxVersion = "1.13.8"
-val sherpaOnnxSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-val sherpaOnnxAar = layout.buildDirectory.file("sherpa-onnx/sherpa-onnx-$sherpaOnnxVersion.aar")
-val downloadSherpaRuntime = tasks.register<DownloadSherpaRuntimeTask>("downloadSherpaRuntime") {
-    version.set(sherpaOnnxVersion)
-    sha256.set(sherpaOnnxSha256)
-    outputFile.set(sherpaOnnxAar)
 }
 
 android {
@@ -207,9 +154,6 @@ buildTypes {
     packaging {
         jniLibs {
             useLegacyPackaging = false
-            // Solo se usa la API JNI de sherpa-onnx; estas dos no hacen falta y pesan.
-            excludes += "lib/*/libsherpa-onnx-c-api.so"
-            excludes += "lib/*/libsherpa-onnx-cxx-api.so"
             keepDebugSymbols += listOf(
                 "**/libandroidx.graphics.path.so",
                 "**/libdatastore_shared_counter.so"
@@ -303,8 +247,6 @@ dependencies {
     implementation(project(":innertube"))
     implementation(project(":jiosaavn"))
     implementation(project(":lyricsProvider"))
-
-    implementation(files(sherpaOnnxAar).builtBy(downloadSherpaRuntime))
 
     implementation(libs.innertubex)
     implementation(libs.expressivelab)
