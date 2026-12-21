@@ -25,6 +25,8 @@ import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import com.music.innertube.YouTube
 import com.music.vivi.constants.AudioQuality
 import com.music.vivi.constants.AudioQualityKey
+import com.music.vivi.constants.LyricsAudioSyllablesKey
+import com.music.vivi.constants.LyricsAutoSyllablesKey
 import com.music.vivi.constants.IpVersionKey
 import com.music.innertube.models.IpVersion
 import okhttp3.Dns
@@ -34,6 +36,7 @@ import java.net.Inet6Address
 import com.music.vivi.db.MusicDatabase
 import com.music.vivi.db.entities.FormatEntity
 import com.music.vivi.db.entities.LyricsEntity
+import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
 import com.music.vivi.lyrics.LyricsHelper
 import com.music.vivi.models.toMediaMetadata
 import com.music.vivi.db.entities.SongEntity
@@ -41,6 +44,7 @@ import com.music.vivi.di.DownloadCache
 import com.music.vivi.di.PlayerCache
 import com.music.vivi.ui.utils.resize
 import com.music.vivi.utils.YTPlayerUtils
+import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.enumPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -278,6 +283,7 @@ constructor(
                                 Download.STATE_COMPLETED -> {
                                     database.updateDownloadedInfo(download.request.id, true, LocalDateTime.now())
                                     downloadLyricsFor(download.request.id)
+                                    prepareSyllableAudioFor(download.request.id)
                                 }
                                 Download.STATE_FAILED,
                                 Download.STATE_STOPPED,
@@ -324,9 +330,90 @@ constructor(
             result[cursor.download.request.id] = cursor.download
         }
         downloads.value = result
+        prepareOldDownloads()
     }
 
     fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
+
+    /**
+     * Las canciones descargadas antes de existir esto (o cuyos datos borró el teléfono) se preparan
+     * de una en una, un rato después de abrir la app. Empieza por las más nuevas.
+     */
+    private fun prepareOldDownloads() {
+        scope.launch {
+            delay(OLD_DOWNLOADS_START_DELAY_MS)
+            val ids = downloads.value.values
+                .filter { it.state == Download.STATE_COMPLETED }
+                .sortedByDescending { it.updateTimeMs }
+                .take(MAX_OLD_DOWNLOADS)
+                .map { it.request.id }
+            val checked = appContext.getSharedPreferences(OLD_LYRICS_PREFS, Context.MODE_PRIVATE)
+            for (id in ids) {
+                var worked = false
+                // La letra de cada descarga antigua se revisa una sola vez.
+                if (!checked.getBoolean(id, false)) {
+                    worked = true
+                    if (improveSavedLyrics(id)) checked.edit().putBoolean(id, true).apply()
+                }
+                if (!LyricsAudioEnvelopeStore.isPrepared(appContext, id)) {
+                    worked = true
+                    prepareSyllableAudioFor(id)
+                }
+                if (worked) delay(OLD_DOWNLOADS_PAUSE_MS)
+            }
+        }
+    }
+
+    /**
+     * Cambia la letra guardada de una descarga solo si se encuentra una mejor sincronizada, o la
+     * guarda si no tenía. No toca las escritas a mano ni las traducidas. Devuelve false si no se
+     * pudo consultar (sin internet, error), para reintentar la próxima vez.
+     */
+    private suspend fun improveSavedLyrics(songId: String): Boolean {
+        try {
+            val existing = database.lyrics(songId).first()
+            val saved = existing?.lyrics?.takeIf { it != LyricsEntity.LYRICS_NOT_FOUND }
+            if (existing != null && saved != null &&
+                (existing.provider == "Manual" || existing.translatedLyrics.isNotBlank() ||
+                    lyricsHelper.hasBestSync(saved))
+            ) {
+                return true
+            }
+            val song = database.getSongByIdBlocking(songId) ?: return true
+            val metadata = song.toMediaMetadata()
+            if (metadata.title.isBlank() || metadata.artists.isEmpty()) return true
+            val result = lyricsHelper.getLyricsInProviderOrder(metadata)
+            if (result.lyrics.isBlank() || result.lyrics == LyricsEntity.LYRICS_NOT_FOUND) {
+                // Con internet y sin resultado no se repite en cada arranque; sin internet, sí.
+                return lyricsHelper.isOnline()
+            }
+            if (saved == null || lyricsHelper.isBetterSynced(result.lyrics, saved)) {
+                database.query { upsert(LyricsEntity(songId, result.lyrics, result.provider)) }
+            }
+            return true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag("DownloadDiagnostics").w(e, "No se pudo mejorar la letra de $songId")
+            return false
+        }
+    }
+
+    /** Analiza el audio de una descarga para "Ajustar sílabas al audio", si ese ajuste está activado. */
+    private suspend fun prepareSyllableAudioFor(songId: String) {
+        try {
+            val preferences = appContext.dataStore.data.first()
+            val enabled = (preferences[LyricsAutoSyllablesKey] ?: true) &&
+                (preferences[LyricsAudioSyllablesKey] ?: true)
+            if (!enabled) return
+            val length = database.format(songId).first()?.contentLength
+            LyricsAudioEnvelopeStore.load(appContext, songId, length)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag("DownloadDiagnostics").w(e, "No se pudo analizar el audio de $songId")
+        }
+    }
 
     fun release() {
         scope.cancel()
@@ -348,6 +435,14 @@ constructor(
         } catch (e: Exception) {
             Timber.tag("DownloadDiagnostics").w(e, "No se pudo guardar la letra de $songId")
         }
+    }
+
+    private companion object {
+        const val OLD_DOWNLOADS_START_DELAY_MS = 30_000L
+        const val OLD_DOWNLOADS_PAUSE_MS = 1_000L
+        // Menos que el máximo que guarda LyricsAudioEnvelopeStore, para no borrar y rehacer sin fin.
+        const val MAX_OLD_DOWNLOADS = 800
+        const val OLD_LYRICS_PREFS = "old_downloads_lyrics"
     }
 
     private fun Throwable?.isExpiredStreamError(): Boolean {

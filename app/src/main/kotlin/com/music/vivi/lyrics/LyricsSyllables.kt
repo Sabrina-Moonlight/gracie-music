@@ -562,7 +562,7 @@ object LyricsSyllables {
      */
     private val EN_STRESS_AT: Map<String, Int> = HashMap<String, Int>().apply {
         val second = """
-            effect forget forgot forgive forgave forbid forsake forlorn forgotten forbidden
+            effect forever forevermore forget forgot forgive forgave forbid forsake forlorn forgotten forbidden
             tonight today tomorrow together toward tomato tobacco
             inside outside enough until unless undone unknown unreal unlike upon uphold
             without within withdraw withhold instead include invite insane inspire intend intense inform indeed

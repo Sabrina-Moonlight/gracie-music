@@ -54,7 +54,7 @@ sealed interface AudioEnvelopeLoad {
 @OptIn(UnstableApi::class)
 object LyricsAudioEnvelopeStore {
     private const val DIR = "lyrics_env"
-    private const val MAX_FILES = 200
+    private const val MAX_FILES = 1000 // unos 25 KB por canción
     private const val FRAME_SECONDS = 0.01
     private const val MAX_FRAMES = 20 * 60 * 100 // 20 minutos
     private const val MAX_DECODE_NANOS = 300_000_000_000L // 5 minutos (corre con prioridad baja)
@@ -74,6 +74,13 @@ object LyricsAudioEnvelopeStore {
 
     /** La curva de una canción leída hace poco, si sigue en memoria. Instantáneo, sin tocar el disco. */
     fun peek(mediaId: String): AudioEnvelope? = synchronized(memos) { memos[mediaId]?.envelope }
+
+    /** ¿Ya se analizó (o ya se supo que no se puede) esta canción? Solo mira si existe el archivo. */
+    fun isPrepared(context: Context, mediaId: String): Boolean {
+        val dir = File(context.cacheDir, DIR)
+        val name = safeName(mediaId)
+        return File(dir, "$name.env").isFile || File(dir, "$name.fail").isFile
+    }
 
     suspend fun load(context: Context, mediaId: String, contentLength: Long?): AudioEnvelopeLoad =
         withContext(Dispatchers.IO) {

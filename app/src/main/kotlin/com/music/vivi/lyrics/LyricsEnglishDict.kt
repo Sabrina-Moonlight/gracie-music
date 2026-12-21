@@ -69,11 +69,22 @@ co-vered re-co-vered dis-co-vered un-co-vered un-co-ver shi-vered
 near-est dear-est clear-est cheap-est sweet-est weird-est brav-est fast-est clos-est dark-est weak-est
 hard-est soft-est deep-est kind-est old-est cold-est bold-est wild-est pur-est rar-est saf-est san-est
 near-er clear-er dear-er cheap-er weird-er bra-ver
-ne-ver-land e-ver-land for-e-ver-more
+ne-ver-land e-ver-land
 dar-lin' nash-ville brook-lyn se-at-tle flor-i-da shake-speare ein-stein e-li-za-beth
 """
 
-    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z, TANDA_EXTRA, TANDA_CANCIONES)
+    /**
+     * Palabras que se cantan con la consonante en la sílaba siguiente (fo-re-ver, to-wer, lo-yal)
+     * o con las dos vocales juntas (dia-mond). Los plurales salen solos.
+     */
+    private const val TANDA_CANTADA = """
+fo-re-ver fo-re-ver-more dia-mond lo-yal lo-yal-ty lo-yal-ties lo-yal-ly ro-yal ro-yal-ty
+ro-yal-ties ro-yal-ly vo-yage vo-ya-ges vo-ya-ger to-wer to-wered po-wer po-wered
+po-wer-ful em-po-wer em-po-wered su-per-po-wer flo-wer flo-wered flo-wer-y sun-flo-wer wild-flo-wer
+sho-wer sho-wered lo-wer lo-wered co-ward vo-wel to-wel
+"""
+
+    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z, TANDA_EXTRA, TANDA_CANCIONES, TANDA_CANTADA)
 
     private const val TANDA_A_F = """
 a-bove a-broad ab-sence ab-so-lute-ly ac-cept ac-ci-dent a-cross ac-tion ac-tor ad-dict ad-dic-tion
@@ -100,14 +111,14 @@ co-lor-ful co-lors com-bine co-me-dy com-fort com-fort-a-ble com-mit com-mon com
 com-plain com-plete com-pli-ca-ted con-cert con-crete con-di-tion con-fess con-fes-sion con-fi-dence
 con-fuse con-fused con-fu-sion con-nect con-nec-tion con-quer con-tact con-ti-nue con-trol con-vince
 con-ver-sa-tion co-py cop-per cor-ner cor-rect cos-tume cot-ton cot-tage coun-ter coun-try cou-ple
-cour-age cou-sin co-ver cow-ard cow-boy co-zy crack-er cra-dle cra-zy crea-ture cre-dit crick-et cri-mi-nal
+cour-age cou-sin co-ver cow-boy co-zy crack-er cra-dle cra-zy crea-ture cre-dit crick-et cri-mi-nal
 crim-son cri-sis cri-tic cross-road crowd-ed cru-el cru-el-ty crum-ble crys-tal cu-pid cu-ri-ous cur-rent
 cur-tain cush-ion cus-tom cus-to-mer cu-tie cy-cle
 dad-dy dai-ly da-mage dan-cer dan-ger dan-ger-ous dark-er dar-ling daugh-ter day-break day-dream day-light
 dead-ly de-bate de-cade de-cay de-ceive de-cem-ber de-cide de-ci-ded de-ci-sion deep-er de-feat de-fend
 de-gree de-lay de-light de-li-ver de-mand de-mon de-ni-al de-ny de-part de-pend de-serve de-sert de-sign
-de-sire des-per-ate des-sert des-ti-ny de-tail de-tec-tive de-ter-mined de-vil de-vo-tion di-a-mond
-di-a-monds di-a-ry dif-fer-ent dif-fi-cult din-ner di-rect di-rec-tion dirt-y dis-ap-pear dis-as-ter
+de-sire des-per-ate des-sert des-ti-ny de-tail de-tec-tive de-ter-mined de-vil de-vo-tion
+di-a-ry dif-fer-ent dif-fi-cult din-ner di-rect di-rec-tion dirt-y dis-ap-pear dis-as-ter
 dis-co dis-co-ver dis-ease dis-guise dis-tance dis-tant dis-turb di-vine doc-tor dol-lar dol-phin
 do-mi-no don-key dou-ble dra-gon dra-ma dream-er drea-my dress-es dress-er drif-ter drum-mer drunk-en
 dy-na-mite
@@ -121,8 +132,8 @@ fab-ric fa-bu-lous fa-ded fail-ure fair-y fair-ies fair-y-tale faith-ful fall-en
 fa-mous fan-cy fan-ta-sy fan-tas-tic far-ther fare-well farm-er fash-ion fast-er fa-ther fa-thers fa-tal
 fa-vor fa-vor-ite fea-ture fea-ther fe-male fe-ver fif-teen fif-ty fight-er fi-gure fi-nal fi-nal-ly
 fin-ger fin-gers fi-nish fire-place fire-work fire-works fish-er-man flash-back flash-light fla-vor
-flick-er flow-er flow-ers flut-ter fol-low fol-lowed fol-low-er fool-ish foot-ball foot-print foot-step
-foot-steps for-bid for-bid-den fore-head for-est for-e-ver for-get for-gave for-give for-got for-got-ten
+flick-er flut-ter fol-low fol-lowed fol-low-er fool-ish foot-ball foot-print foot-step
+foot-steps for-bid for-bid-den fore-head for-est for-get for-gave for-give for-got for-got-ten
 for-mer for-tune for-ward foun-tain fra-gile fran-tic free-dom fren-zy fric-tion friend-ly friend-ship
 fright-en fright-ened fro-zen fu-el fu-ner-al fun-ny fur-ther fu-ri-ous fu-ry fu-ture fuzz-y
 """
@@ -155,7 +166,7 @@ la-bel la-bor lad-der la-dy la-dies land-lord land-scape lan-guage lan-tern lap-
 laugh-ter laun-dry la-ven-der law-yer la-zy lead-er lead-er-ship lea-ther lec-ture le-gend le-gend-ar-y
 lei-sure le-mon le-mo-nade les-son let-ter le-vel li-ar li-ars li-ber-ty life-line life-time light-er
 light-house li-mit lin-ger li-on li-ons lip-stick li-quid lis-ten lis-te-ner lit-tle live-ly lone-li-ness
-lone-ly lone-some lo-ver lo-vers love-ly low-er loy-al loy-al-ty luck-i-ly luck-y lug-gage lul-la-by lu-na-tic
+lone-ly lone-some lo-ver lo-vers love-ly luck-i-ly luck-y lug-gage lul-la-by lu-na-tic
 lux-u-ry lyr-ics
 ma-chine ma-ga-zine ma-gic ma-gi-cal ma-gi-cian mag-net ma-jes-ty ma-jor ma-ma man-ner man-sion mar-a-thon
 mar-ble mar-ket mar-riage mar-ried mar-ry mar-ve-lous mas-sive mas-ter mas-ter-piece ma-te-ri-al mat-ter
@@ -214,7 +225,7 @@ re-pu-ta-tion re-quest re-quire res-cue re-search re-si-dent re-sist re-solve re
 re-spond re-sponse re-spon-si-ble rest-less res-tau-rant re-store re-sult re-tire re-treat re-turn re-u-nion
 re-veal re-venge re-verse re-view re-vive re-volt re-volve re-volv-er re-vo-lu-tion re-ward re-wind rib-bon
 rid-dle ri-der ri-di-cu-lous ri-fle ri-ot ri-ver ri-vers ri-val road-side rob-ber ro-bin ro-bot rock-et
-rock-star rol-ler ro-mance ro-man-tic roof-top room-mate ro-sa-ry rot-ten ro-tate rou-tine roy-al roy-al-ty
+rock-star rol-ler ro-mance ro-man-tic roof-top room-mate ro-sa-ry rot-ten ro-tate rou-tine
 rub-ber ru-in ru-ins ru-mor rum-ble run-a-way run-ner run-way rus-ty ruth-less
 sac-ri-fice sa-cred sad-dle sad-ly safe-ty sai-lor sa-lad sal-va-tion sam-ple sap-phire sar-casm sa-tel-lite
 sa-tis-fied sa-tis-fy sa-tur-day sau-sage sa-vage sa-vior scan-dal scar-let scar-y scat-ter sce-ner-y
@@ -222,7 +233,7 @@ sche-dule scho-lar sci-ence sci-en-tist scis-sors scor-pi-on scrib-ble sculp-tur
 sea-shore se-cond sec-re-tar-y se-cret se-crets sec-tion se-cure se-cu-ri-ty se-lect self-ish se-nior
 sen-sa-tion sen-si-tive sen-tence se-pa-rate sep-tem-ber se-quence se-ri-ous ser-pent ser-vant ser-vice
 ses-sion set-tle se-ven se-ven-teen se-ven-ty se-ve-ral se-vere sha-dow sha-dows shal-low shat-ter shel-ter
-shep-herd shim-mer shi-ny ship-wreck shi-ver short-er shot-gun shoul-der show-er shuf-fle side-kick side-walk
+shep-herd shim-mer shi-ny ship-wreck shi-ver short-er shot-gun shoul-der shuf-fle side-kick side-walk
 sig-nal sig-na-ture si-lence si-lent sil-ly sil-ver sim-ple sim-ply sin-cere sing-er sing-ers sin-gle
 si-nis-ter si-ren sis-ter sis-ters si-tu-a-tion six-teen six-ty ske-le-ton skin-ny sky-line sky-scra-per
 sla-ver-y sleep-er sleep-less sleep-y slen-der slip-per slip-per-y slum-ber small-er smug-gle snow-ball
@@ -234,7 +245,7 @@ squir-rel sta-ble sta-di-um stage-coach stair-case stair-way stal-lion stan-dard
 star-light star-ry star-tle sta-tion stead-y ste-re-o stitch-es sto-mach stor-age storm-y sto-ry sto-ries
 strand-ed stran-ger stran-gers straw-ber-ry street-light strength-en stress-ful strong-er stub-born stum-ble
 stu-dent stu-di-o stu-pid sub-ject su-burb sub-way suc-ceed suc-cess suc-cess-ful sud-den sud-den-ly suf-fer
-suf-fer-ing su-gar sug-gest sum-mer sum-mers sun-day sun-flow-er sun-light sun-rise sun-set sun-shine su-per
+suf-fer-ing su-gar sug-gest sum-mer sum-mers sun-day sun-light sun-rise sun-set sun-shine su-per
 su-per-star sunk-en sup-per sup-ply sup-port sup-pose sure-ly sur-face sur-geon sur-prise sur-prised
 sur-ren-der sur-round sur-vive sur-vi-vor sus-pect sus-pi-cious swal-low sweat-er sweet-er sweet-heart
 sweet-ness sym-bol sym-pa-thy syr-up sys-tem
@@ -266,13 +277,13 @@ va-ca-tion va-len-tine val-ley va-lue va-lues vam-pire va-nish va-ni-ty va-nil-l
 ven-geance ve-nom ve-no-mous ven-ture ver-dict ver-sion ver-y ves-sel ve-te-ran vi-bra-tion vi-brate
 vic-tim vic-tor vic-to-ry vi-de-o vi-de-os vi-gil vi-gor vil-lage vil-lain vi-nyl vi-o-lence vi-o-lent vi-o-let
 vi-o-lin vi-per vir-gin vir-tue vi-sage vi-si-ble vi-sion vi-sions vi-sit vi-si-tor vi-tal vi-vid vo-cal
-vol-ca-no vo-lume voo-doo voy-age voy-a-ger vul-ner-a-ble
+vol-ca-no vo-lume voo-doo vul-ner-a-ble
 wa-gon wait-er wait-ress wal-let wal-low wal-nut wan-der wan-dered wan-der-er wan-ders want-ed war-drobe
 ware-house war-rior war-riors waste-land wa-ter wa-ters wa-ter-fall wa-ter-me-lon wa-ter-proof wa-ver wave-length
 way-side way-ward weak-en weak-er weak-ness wealth-y wea-pon wea-pons wear-y wea-ther web-site wed-ding
 wed-nes-day week-day week-end week-ly weight-less wel-come wel-fare west-ern whip-lash whirl-pool whirl-wind
 whis-kers whis-key whis-per whis-pers whis-tle whole-some wick-ed wide-ly wi-dow wil-der-ness wild-fire
-wild-flow-er wild-life wil-low win-dow win-dows wind-mill wind-shield win-ner win-ter wire-less wis-dom wish-es
+wild-life wil-low win-dow win-dows wind-mill wind-shield win-ner win-ter wire-less wis-dom wish-es
 wit-ness witch-es wi-ther wi-zard wob-ble wo-man wo-men won-der won-dered won-der-ful won-der-land won-ders
 wood-en wood-land work-er work-ers work-out world-wide wor-ry wor-ried wor-ries wor-ship worth-less wor-thy
 wound-ed wreck-age wres-tle wrin-kle wri-ter wri-ters

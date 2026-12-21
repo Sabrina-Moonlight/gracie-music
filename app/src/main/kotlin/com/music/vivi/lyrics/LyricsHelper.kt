@@ -100,8 +100,9 @@ constructor(
 
     /**
      * Para la precarga en segundo plano: prueba los proveedores UNO A UNO, en el orden que la
-     * persona configuró, y se queda con la primera letra que encuentre. No compara ni elige por
-     * tipo de sincronía ni por quién conteste antes (eso lo hace [getLyrics]).
+     * persona configuró, y se queda con la primera letra que encuentre. Única excepción: con
+     * "priorizar precisión" activado, sigue un rato más por si otro proveedor la trae por sílabas
+     * o, en su defecto, con una sincronía mejor que la primera.
      */
     suspend fun getLyricsInProviderOrder(mediaMetadata: MediaMetadata): LyricsWithProvider {
         cache.get(mediaMetadata.id)?.firstOrNull()?.let {
@@ -114,7 +115,11 @@ constructor(
         }
         if (!isNetworkAvailable) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
 
+        val prioritizeSync = context.dataStore.data.first()[LyricsPrioritizeSyncAccuracyKey] ?: true
+        var fallback: LyricsResult? = null
+        var syllableSearchEnd = Long.MAX_VALUE
         for (provider in resolveLyricsProviders()) {
+            if (System.currentTimeMillis() >= syllableSearchEnd) break
             val needsVideoId = provider === YouTubeLyricsProvider ||
                 provider === YouTubeSubtitleLyricsProvider
             if (!provider.isEnabled(context) || (needsVideoId && mediaMetadata.id.isLocalMediaId())) continue
@@ -140,11 +145,56 @@ constructor(
                 null
             }
             if (found != null) {
-                cache.put(mediaMetadata.id, listOf(LyricsResult(provider.name, found)))
-                return LyricsWithProvider(found, provider.name)
+                if (!prioritizeSync || hasSyllables(found)) {
+                    cache.put(mediaMetadata.id, listOf(LyricsResult(provider.name, found)))
+                    return LyricsWithProvider(found, provider.name)
+                }
+                val best = fallback
+                if (best == null) {
+                    fallback = LyricsResult(provider.name, found)
+                    syllableSearchEnd = System.currentTimeMillis() + PRELOAD_SYLLABLE_SEARCH_MS
+                } else if (syncRank(found) > syncRank(best.lyrics)) {
+                    // Por palabra gana a por línea, y por línea a texto sin tiempos.
+                    fallback = LyricsResult(provider.name, found)
+                }
             }
         }
-        return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+        val first = fallback ?: return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+        cache.put(mediaMetadata.id, listOf(first))
+        return LyricsWithProvider(first.lyrics, first.providerName)
+    }
+
+    fun isOnline(): Boolean = try {
+        networkConnectivity.isCurrentlyConnected()
+    } catch (e: Exception) {
+        true
+    }
+
+    /** Ya trae sílabas: no hay nada mejor que buscar. */
+    fun hasBestSync(lyrics: String): Boolean = hasSyllables(lyrics)
+
+    /** ¿[candidate] está mejor sincronizada que [current]? Sílaba > palabra > línea > sin tiempos. */
+    fun isBetterSynced(candidate: String, current: String): Boolean {
+        fun rank(lyrics: String) = if (hasSyllables(lyrics)) 3 else syncRank(lyrics)
+        return rank(candidate) > rank(current)
+    }
+
+    private fun syncRank(lyrics: String): Int = try {
+        when (LyricsUtils.getSyncType(lyrics)) {
+            LyricsUtils.SyncType.WORD -> 2
+            LyricsUtils.SyncType.LINE -> 1
+            LyricsUtils.SyncType.NONE -> 0
+        }
+    } catch (e: Exception) {
+        reportException(e)
+        0
+    }
+
+    private fun hasSyllables(lyrics: String): Boolean = try {
+        LyricsUtils.hasProviderSyllables(lyrics)
+    } catch (e: Exception) {
+        reportException(e)
+        false
     }
 
     suspend fun getLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
@@ -226,9 +276,11 @@ constructor(
                     var bestProvider = "Unknown"
                     var bestSyncType = LyricsUtils.SyncType.NONE
                     var bestIndex = Int.MAX_VALUE
+                    var bestHasSyllables = false
 
                     try {
-                        var deadline = System.currentTimeMillis() + 5000L
+                        val hardDeadline = System.currentTimeMillis() + 5000L
+                        var deadline = hardDeadline
 
                         while (System.currentTimeMillis() < deadline) {
                             val remainingTime = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
@@ -256,14 +308,26 @@ constructor(
                                 }
 
                                 if (syncType == LyricsUtils.SyncType.WORD) {
-                                    if (bestSyncType != LyricsUtils.SyncType.WORD || index < bestIndex) {
+                                    // Por sílaba gana a por palabra; a igualdad, el orden de proveedores.
+                                    val syllables = hasSyllables(lyrics)
+                                    val isFirstWord = bestSyncType != LyricsUtils.SyncType.WORD
+                                    val isBetter = isFirstWord ||
+                                        (syllables && !bestHasSyllables) ||
+                                        (syllables == bestHasSyllables && index < bestIndex)
+                                    if (isBetter) {
                                         bestLyrics = lyrics
                                         bestProvider = providerName
                                         bestSyncType = syncType
                                         bestIndex = index
+                                        bestHasSyllables = syllables
                                     }
-                                    if (index == 0) break
-                                    deadline = minOf(deadline, System.currentTimeMillis() + 400L)
+                                    if (bestHasSyllables) {
+                                        if (bestIndex == 0) break
+                                        deadline = minOf(deadline, System.currentTimeMillis() + 400L)
+                                    } else if (isFirstWord) {
+                                        // Se espera un poco por si otro proveedor la trae por sílabas.
+                                        deadline = minOf(hardDeadline, System.currentTimeMillis() + SYLLABLE_WAIT_MS)
+                                    }
                                 } else if (syncType == LyricsUtils.SyncType.LINE) {
                                     val isBetter = bestSyncType == LyricsUtils.SyncType.NONE ||
                                         (bestSyncType == LyricsUtils.SyncType.LINE && index < bestIndex)
@@ -274,11 +338,8 @@ constructor(
                                         bestIndex = index
                                     }
                                     if (bestSyncType == LyricsUtils.SyncType.LINE) {
-                                        if (index == 0) {
-                                            deadline = minOf(deadline, System.currentTimeMillis() + 500L)
-                                        } else {
-                                            deadline = minOf(deadline, System.currentTimeMillis() + 800L)
-                                        }
+                                        // Se espera por si otro proveedor la trae por palabra o sílaba.
+                                        deadline = minOf(deadline, System.currentTimeMillis() + LINE_WAIT_MS)
                                     }
                                 } else {
                                     if (bestLyrics == LYRICS_NOT_FOUND) {
@@ -429,6 +490,12 @@ constructor(
         private const val PROVIDER_FETCH_TIMEOUT_MS = 3_500L
         // Genius hace dos peticiones (buscar y descargar la página): necesita algo más de tiempo.
         private const val GENIUS_FETCH_TIMEOUT_MS = 5_000L
+        // Cuánto se espera una letra por sílabas cuando ya hay una por palabra.
+        private const val SYLLABLE_WAIT_MS = 1_500L
+        // Cuánto se espera algo mejor cuando lo primero que llega es una letra por línea.
+        private const val LINE_WAIT_MS = 2_000L
+        // En la precarga (sin prisa): cuánto se sigue buscando sílabas tras la primera letra.
+        private const val PRELOAD_SYLLABLE_SEARCH_MS = 8_000L
         // YouLyPlus consulta varios servidores comunitarios y suele tardar más.
         private const val YOULYPLUS_FETCH_TIMEOUT_MS = 4_800L
     }

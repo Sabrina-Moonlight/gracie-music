@@ -7,6 +7,7 @@ package com.music.vivi.constants
 
 /**
  * Offset base (en ms) con el que empieza cada canción. El valor que se guarda por canción es
- * solo la diferencia respecto a este valor, así las canciones ya guardadas parten de 0 ms.
+ * solo la diferencia respecto a este valor. Ahora es 0: no hay retraso universal y el valor
+ * guardado por canción es exactamente el que se ve en el menú.
  */
-const val DefaultLyricsOffsetMs = 100
+const val DefaultLyricsOffsetMs = 0

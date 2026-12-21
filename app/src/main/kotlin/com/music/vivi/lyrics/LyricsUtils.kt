@@ -399,7 +399,35 @@ object LyricsUtils {
         }
     }
 
+    /**
+     * ¿El proveedor ya trae la letra partida en sílabas? Se nota porque hay trozos con su propio
+     * tiempo pegados al siguiente, dentro de una misma palabra (ne|ver). Se mira la letra tal como
+     * llegó, sin el corte automático de [LyricsSyllables].
+     */
+    fun hasProviderSyllables(lyrics: String): Boolean {
+        if (getSyncType(lyrics) != SyncType.WORD) return false
+        var joins = 0
+        for (entry in parseTimedLyrics(lyrics)) {
+            val words = entry.words ?: continue
+            for (i in 0 until words.lastIndex) {
+                if (!words[i].hasTrailingSpace &&
+                    words[i].text.lastOrNull()?.isLetter() == true &&
+                    words[i + 1].text.firstOrNull()?.isLetter() == true
+                ) {
+                    // Con una sola unión podría ser una casualidad del proveedor.
+                    if (++joins >= 2) return true
+                }
+            }
+        }
+        return false
+    }
+
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
+        // Parte en sílabas las palabras que solo traen tiempo por palabra
+        return LyricsSyllables.apply(parseTimedLyrics(lyrics))
+    }
+
+    private fun parseTimedLyrics(lyrics: String): List<LyricsEntry> {
         // Unescape JSON string if needed
         val unescapedLyrics = lyrics
             .trim()
@@ -422,13 +450,11 @@ object LyricsUtils {
             RICH_SYNC_WORD_REGEX.containsMatchIn(line)
         }
         
-        val parsed = if (isRichSync) {
+        return if (isRichSync) {
             parseRichSyncLyrics(lines)
         } else {
             parseStandardLyrics(lines)
         }
-        // Parte en sílabas las palabras que solo traen tiempo por palabra
-        return LyricsSyllables.apply(parsed)
     }
     
     /**

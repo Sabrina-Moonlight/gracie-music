@@ -101,7 +101,7 @@ class LyricsSyllablesTest {
     @Test
     fun songWordsBatch() = check(
         "co-vered", "dis-co-vered", "shi-vered", "near-est", "dear-est", "dark-est", "hard-est", "sweet-est",
-        "clos-est", "near-er", "ne-ver-land", "for-e-ver-more", "daz-zling", "puz-zling", "twin-kling",
+        "clos-est", "near-er", "ne-ver-land", "fo-re-ver-more", "daz-zling", "puz-zling", "twin-kling",
     )
 
     /** Jerga cantada sin apóstrofe (lovin, cryin, runnin) y nombres propios de la tanda 2. */
@@ -110,5 +110,12 @@ class LyricsSyllablesTest {
         "lov-in", "cry-in", "feel-in", "dream-in", "run-nin", "some-thin", "no-thin", "dar-lin", "dar-lin'",
         "be-gin", "ro-bin", "ca-bin", "nash-ville", "brook-lyn", "se-at-tle", "shake-speare", "ein-stein",
         "gon-na", "wan-na", "got-ta",
+    )
+
+    /** Palabras como se cantan: fo-re-ver, dia-mond, lo-yal-ty, to-wer y su familia. */
+    @Test
+    fun sungOpenSyllables() = check(
+        "fo-re-ver", "dia-mond", "dia-monds", "lo-yal", "lo-yal-ty", "ro-yal", "vo-yage", "to-wer", "to-wers",
+        "po-wer", "flo-wer", "flo-wers", "sho-wer", "lo-wer", "co-ward",
     )
 }
