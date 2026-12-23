@@ -410,9 +410,6 @@
 <string name="retry_button">Reintentar</string>
 <string name="top_music_videos">Top vídeos musicales</string>
 <string name="trending">Tendencias</string>
-<string name="weeks">Semanas</string>
-<string name="months">Meses</string>
-<string name="years">Años</string>
 <string name="elements_selected">%1$d elementos seleccionados</string>
 <string name="added_to_play_next">Añadido a reproducir a continuación</string>
 <string name="added_to_queue">Añadido a la cola</string>
@@ -480,7 +477,6 @@
 <string name="integrations">Integraciones</string>
 <string name="lastfm_integration">Integración con Last.fm</string>
 <string name="enable_scrobbling">Habilitar scrobbling</string>
-<string name="lastfm_now_playing">Enviar Reproduciendo ahora</string>
 <string name="scrobbling_configuration">Configuración de scrobbling</string>
 <string name="scrobble_min_track_duration">Scrobble a canciones más largas que</string>
 <string name="scrobble_delay_percent">Porcentaje de retraso de Scrobble</string>
@@ -680,4 +676,8 @@
 <string name="discord_advanced_mode">Modo avanzado</string>
 <string name="discord_advanced_mode_description">Mostrar opciones de personalización adicionales para Rich Presence</string>
 
+    <plurals name="n_apk_found">
+        <item quantity="one">%d APK encontrado</item>
+        <item quantity="other">%d APK encontrados</item>
+    </plurals>
 </resources>

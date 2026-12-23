@@ -769,9 +769,6 @@
 <string name="trending_billboard">Billboard Hot 100</string>
 <string name="top_artists">Top Artists</string>
 <string name="other_results">Other</string>
-<string name="weeks">Weeks</string>
-<string name="months">Months</string>
-<string name="years">Years</string>
 <string name="uploaded_playlist">Uploaded</string>
 <string name="filter_uploaded">Uploaded</string>
 <string name="elements_selected">%1$d elements selected</string>
@@ -915,7 +912,6 @@
 <string name="lastfm_login_info">Sign in with your Last.fm username and password. Your password is only used to sign in. Only a session key is saved on this device.</string>
 <string name="enable_scrobbling">Enable scrobbling</string>
 <string name="lastfm_enable_scrobbling_desc">Send what you play to Last.fm</string>
-<string name="lastfm_now_playing">Send Now Playing</string>
 <string name="lastfm_now_playing_desc">Show your current song on Last.fm</string>
 <string name="last_fm_send_likes">Send Likes/Dislikes</string>
 <string name="last_fm_send_likes_description">Love/Unlove songs in Last.fm when they are Liked/Disliked in vivimusic</string>
@@ -950,7 +946,6 @@
 <string name="listenbrainz_server_url">Server URL (optional)</string>
 <string name="listenbrainz_server_url_desc">Leave blank for official ListenBrainz</string>
 <string name="listenbrainz_login_info">Paste your ListenBrainz user token. Your token is only stored on this device.</string>
-<string name="listenbrainz_get_token">Get user token</string>
 <string name="listenbrainz_create_account">Create account</string>
 <string name="listenbrainz_invalid_server_url">Invalid server URL (must start with http:// or https://)</string>
 <string name="listenbrainz_connect_failed">Could not verify token. Check your token and server URL.</string>
@@ -1188,8 +1183,6 @@
 <string name="discord_activity_name_description">Custom name for the activity (leave empty for default)</string>
 <string name="discord_advanced_mode">Advanced mode</string>
 <string name="discord_advanced_mode_description">Show additional customization options for Rich Presence</string>
-<string name="speed_dial">Speed dial</string>
-<string name="from_the_community">From the community</string>
 <string name="songs_count">%s songs</string>
 <string name="song_info_format_label">Format</string>
 <string name="error_loading_changelog">Error loading changelog</string>
@@ -1356,16 +1349,6 @@
 <string name="relaunch_setup_wizard">Setup wizard</string>
 <string name="relaunch_setup_wizard_desc">Revisit permissions, terms and feature overview</string>
 <string name="repair">Repair</string>
-<string name="setting_repair_desc">Troubleshoot streaming, playback, and cache issues</string>
-<string name="repair_mode_title">Repair mode</string>
-<string name="repair_mode_desc1">Repair mode helps resolve streaming failures, audio buffering, playback errors, and display issues by resetting stale stream URLs, corrupted audio chunks, and temporary caches.</string>
-<string name="repair_mode_desc2">When repair is complete, a log is saved to vivimusic/repairtool for troubleshooting, and the app will return to its normal state.</string>
-<string name="repair_mode_info_note">Your music library, playlists, offline downloads, and account settings are safe and will not be erased. Only broken stream caches, expired playback links, audio format data, image thumbnails, and lyrics are refreshed to fix streaming and playback problems.</string>
-<string name="repair_mode_info_note_extra">After running repair, fresh stream connections, audio data, and artwork will automatically reload smoothly in the background as you listen.</string>
-<string name="repair_enter_btn">Enter repair mode</string>
-<string name="repairing_in_progress">Fixing issues, please wait…</string>
-<string name="repair_complete">Repair completed</string>
-<string name="repair_log_saved">Repair completed. Log saved to vivimusic/repairtool</string>
 <string name="crash_saved_note">The crash report has been automatically saved to vivimusic/crashlog</string>
 <string name="enable_spotify_lyrics">Spotify Lyrics</string>
 <string name="enable_spotify_lyrics_desc">Requires Spotify account login (via sp_dc cookie)</string>
@@ -1413,8 +1396,6 @@
 <string name="update_channel_beta_info">Stable releases are tested for everyday use. Beta releases give early access to new features, though they may contain bugs or unfinished changes.</string>
 <string name="update_preferences_manual">Manual</string>
 <string name="update_preferences_automatic">Automatic</string>
-<string name="search_history_online">Search history online</string>
-<string name="search_history_offline">Search history offline</string>
 <string name="app_icon">App icon</string>
 <string name="app_icon_default">Default</string>
 <string name="app_icon_ios">iOS</string>
@@ -1432,4 +1413,8 @@
 <string name="video_quality_auto_desc">Adjusts automatically based on your network</string>
 <string name="video_streaming_beta_info">Video streaming is in beta. Some tracks may fall back to the song stream or show unavailable if YouTube does not provide a matching video.</string>
 
+    <plurals name="n_apk_found">
+        <item quantity="one">%d APK found</item>
+        <item quantity="other">%d APKs found</item>
+    </plurals>
 </resources>

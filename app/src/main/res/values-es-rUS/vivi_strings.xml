@@ -420,8 +420,6 @@
 <string name="loading_charts">Cargando lista de éxitos…</string>
 <string name="retry_button">Reintentar</string>
 <string name="top_music_videos">Top de vídeos músicales</string>
-<string name="weeks">Semanas</string>
-<string name="years">Años</string>
 <string name="generating_image">Generando imagen</string>
 <string name="share_as_text">Compartir como texto</string>
 <string name="share_as_image">Compartir como imagen</string>
@@ -442,7 +440,6 @@
 <string name="audio_quality_max">Max (BETA)</string>
 <string name="intent_app_language_not_found">No se encontró la configuración de idioma, por favor configúrela manualmente</string>
 <string name="elements_selected">%1$d elementos seleccionados</string>
-<string name="months">Meses</string>
 <string name="added_to_queue">Agregado a la fila</string>
 <string name="open_supported_links">Abrir links soportados por defecto</string>
 <string name="past_year">Año pasado</string>
@@ -481,7 +478,6 @@
 <string name="integrations">Integraciones</string>
 <string name="lastfm_integration">Integración con Last.fm</string>
 <string name="enable_scrobbling">Habilitar scrobbling</string>
-<string name="lastfm_now_playing">Enviar lo que estoy escuchando</string>
 <string name="last_fm_send_likes">Enviar Me gusta/No me gusta</string>
 <string name="last_fm_send_likes_description">Marcar como Me gusta/No me gusta las canciones en Last.fm cuando son marcadas como Me gusta/No me gusta en vivimusic</string>
 <string name="logging_in">Iniciando sesión…</string>
@@ -678,4 +674,8 @@
 <string name="discord_advanced_mode">Modo avanzado</string>
 <string name="discord_advanced_mode_description">Mostrar opciones de personalización adicionales para la Presencia Enriquecida</string>
 
+    <plurals name="n_apk_found">
+        <item quantity="one">%d APK encontrado</item>
+        <item quantity="other">%d APK encontrados</item>
+    </plurals>
 </resources>
