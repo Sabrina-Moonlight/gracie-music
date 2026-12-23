@@ -92,11 +92,15 @@ import com.music.vivi.ui.component.LibraryArtistGridItem
 import com.music.vivi.ui.component.LibraryPlaylistGridItem
 import com.music.vivi.ui.component.LibraryAlbumListItem
 import com.music.vivi.ui.component.LibraryArtistListItem
+import com.music.vivi.ui.component.LibraryCategoryRow
+import com.music.vivi.ui.component.CreatePlaylistDialog
 import com.music.vivi.ui.component.LibraryPlaylistListItem
+import com.music.vivi.ui.component.LibraryQuickAccess
 import com.music.vivi.ui.component.PlaylistListItem
 import com.music.vivi.ui.component.LibrarySearchBar
 import com.music.vivi.ui.component.LocalMenuState
 import com.music.vivi.ui.component.PlaylistGridItem
+import com.music.vivi.ui.menu.ImportLinkDialog
 import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.viewmodels.LibraryMixViewModel
@@ -113,7 +117,7 @@ enum class LibraryFilterType { ALL, ARTIST, ALBUM, PLAYLIST }
 
 @OptIn(
     ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalFoundationApi::class
+    ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class
 )
 @Composable
 fun LibraryMixScreen(
@@ -168,6 +172,19 @@ fun LibraryMixScreen(
     }
 
     val coroutineScope = rememberCoroutineScope()
+
+    var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
+    if (showCreatePlaylist) {
+        CreatePlaylistDialog(onDismiss = { showCreatePlaylist = false })
+    }
+
+    var showImportLink by rememberSaveable { mutableStateOf(false) }
+    if (showImportLink) {
+        ImportLinkDialog(
+            onDismiss = { showImportLink = false },
+            onOpenPlaylist = { navController.navigate("local_playlist/$it") },
+        )
+    }
 
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
@@ -306,8 +323,121 @@ fun LibraryMixScreen(
                             }
                         }
                     
+                    item(
+                        key = "library_actions",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            ) {
+                                androidx.compose.material3.AssistChip(
+                                    onClick = { showCreatePlaylist = true },
+                                    label = { androidx.compose.material3.Text(stringResource(R.string.create_playlist)) },
+                                    leadingIcon = {
+                                        androidx.compose.material3.Icon(
+                                            painter = painterResource(R.drawable.add),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                )
+                                androidx.compose.material3.AssistChip(
+                                    onClick = { showImportLink = true },
+                                    label = { androidx.compose.material3.Text(stringResource(R.string.import_link_chip)) },
+                                    leadingIcon = {
+                                        androidx.compose.material3.Icon(
+                                            painter = painterResource(R.drawable.link),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                )
+                            }
+                    }
+
+                    // Accesos rápidos: solo en "Todo" y "Playlists", y sin búsqueda activa.
+                    if (searchQuery.isEmpty() &&
+                        (activeFilter == LibraryFilterType.ALL || activeFilter == LibraryFilterType.PLAYLIST)
+                    ) {
+                        item(
+                            key = "quick_access",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            LibraryQuickAccess(navController)
+                        }
+                    }
+
+                    // En "Todo" con cuadrícula, cada categoría va en su propia fila.
+                    val showRows = activeFilter == LibraryFilterType.ALL && searchQuery.isEmpty() && isGridView.value
+                    if (showRows) {
+                        val rowWidth = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp
+                        val artists = finalFilteredItems.filterIsInstance<Artist>()
+                        val albums = finalFilteredItems.filterIsInstance<Album>()
+                        val playlists = finalFilteredItems.filterIsInstance<Playlist>()
+
+                        if (playlists.isNotEmpty()) {
+                            item(key = "row_playlists", span = { GridItemSpan(maxLineSpan) }) {
+                                LibraryCategoryRow(
+                                    title = R.string.playlists,
+                                    items = playlists,
+                                    itemWidth = rowWidth,
+                                    key = { it.id },
+                                    onSeeAll = { activeFilter = LibraryFilterType.PLAYLIST },
+                                ) { playlist ->
+                                    LibraryPlaylistGridItem(
+                                        playlist = playlist,
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
+                                    )
+                                }
+                            }
+                        }
+                        if (albums.isNotEmpty()) {
+                            item(key = "row_albums", span = { GridItemSpan(maxLineSpan) }) {
+                                LibraryCategoryRow(
+                                    title = R.string.albums,
+                                    items = albums,
+                                    itemWidth = rowWidth,
+                                    key = { it.id },
+                                    onSeeAll = { activeFilter = LibraryFilterType.ALBUM },
+                                ) { album ->
+                                    LibraryAlbumGridItem(
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
+                                        album = album,
+                                        isActive = album.id == mediaMetadata?.album?.id,
+                                        isPlaying = isPlaying,
+                                    )
+                                }
+                            }
+                        }
+                        if (artists.isNotEmpty()) {
+                            item(key = "row_artists", span = { GridItemSpan(maxLineSpan) }) {
+                                LibraryCategoryRow(
+                                    title = R.string.artists,
+                                    items = artists,
+                                    itemWidth = rowWidth,
+                                    key = { it.id },
+                                    onSeeAll = { activeFilter = LibraryFilterType.ARTIST },
+                                ) { artist ->
+                                    LibraryArtistGridItem(
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
+                                        artist = artist,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     itemsIndexed(
-                        items = finalFilteredItems,
+                        items = if (showRows) emptyList() else finalFilteredItems,
                         key = { _, item ->
                             when (item) {
                                 is Playlist -> item.id

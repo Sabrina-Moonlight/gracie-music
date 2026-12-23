@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="discord_desc">Mostrar en tu perfil lo que escuchas</string>
+    <string name="discord_warning">Aviso: Discord no permite oficialmente que otras apps usen tu cuenta así. Podrían limitarla. Úsalo bajo tu responsabilidad.</string>
+    <string name="discord_show">Mostrar lo que escucho</string>
+    <string name="discord_app_id">ID de aplicación (opcional)</string>
+    <string name="discord_app_id_help">Para que se vea la carátula y un botón, crea una aplicación en discord.com/developers/applications y pega aquí su «Application ID».</string>
+</resources>

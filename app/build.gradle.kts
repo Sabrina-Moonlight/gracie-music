@@ -246,9 +246,13 @@ dependencies {
 
     implementation(project(":innertube"))
     implementation(project(":jiosaavn"))
+    implementation(project(":lastfm"))
+    implementation(project(":kizzy"))
+    implementation(project(":Motionartwork"))
     implementation(project(":lyricsProvider"))
 
-    implementation(libs.innertubex)
+    implementation(libs.tubex)
+    implementation(libs.okhttp)
     implementation(libs.expressivelab)
 
 
@@ -264,6 +268,7 @@ dependencies {
     implementation(libs.smoothCorner)
     implementation(libs.lottie.compose)
     implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.work.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
 

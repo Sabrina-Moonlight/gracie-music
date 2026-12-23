@@ -4,6 +4,12 @@
  */
 package com.music.vivi.ui.player
 
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import com.music.vivi.LocalNavHazeState
+import com.music.vivi.constants.FrostedMiniPlayerKey
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -136,7 +142,10 @@ fun AppleMiniPlayer(
     
     // Memoize colors
     val backgroundColor = if (pureBlack && useDarkTheme) Color.Black else MaterialTheme.colorScheme.surface
-    val isDynamicBackground = miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
+    val frostedMiniPlayer by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
+    val hazeState = LocalNavHazeState.current
+    val isFrosted = frostedMiniPlayer && hazeState != null
+    val isDynamicBackground = !isFrosted && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
     
     val primaryColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.primary
     val outlineColor = if (isDynamicBackground) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
@@ -224,14 +233,29 @@ fun AppleMiniPlayer(
                 .height(64.dp)
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .clip(RoundedCornerShape(8.dp)) // Apple rectangular shape with slightly rounded corners
-                .background(color = backgroundColor)
+                .then(
+                    if (isFrosted) {
+                        val blurStyle = remember(backgroundColor) {
+                            HazeBlurStyle {
+                                blurRadius(18.dp)
+                                backgroundColor(backgroundColor)
+                                colorEffects(listOf(HazeColorEffect.tint(backgroundColor.copy(alpha = 0.65f))))
+                            }
+                        }
+                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState!!), style = blurStyle)
+                    } else {
+                        Modifier.background(backgroundColor)
+                    }
+                )
         ) {
             // Background Layers
-            MiniPlayerBackgroundLayer(
-                style = miniPlayerBackground,
-                mediaMetadata = mediaMetadata,
-                gradientColors = gradientColors,
-            )
+            if (!isFrosted) {
+                MiniPlayerBackgroundLayer(
+                    style = miniPlayerBackground,
+                    mediaMetadata = mediaMetadata,
+                    gradientColors = gradientColors,
+                )
+            }
 
             // Bottom Progress Bar
             Box(

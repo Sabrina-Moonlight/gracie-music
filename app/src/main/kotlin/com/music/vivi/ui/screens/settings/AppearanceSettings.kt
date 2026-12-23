@@ -5,6 +5,9 @@
 
 package com.music.vivi.ui.screens.settings
 
+import androidx.datastore.preferences.core.edit
+import com.dpi.DensityScaler
+import com.music.vivi.utils.dataStore
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -59,6 +62,8 @@ import androidx.navigation.NavController
 import com.music.vivi.LocalPlayerAwareWindowInsets
 import com.music.vivi.R
 
+import com.music.vivi.constants.FrostedBarsKey
+import com.music.vivi.constants.FrostedMiniPlayerKey
 import com.music.vivi.constants.CanvasThumbnailAnimationKey
 import com.music.vivi.constants.ChipSortTypeKey
 import com.music.vivi.constants.CropAlbumArtKey
@@ -106,6 +111,7 @@ import com.music.vivi.constants.ThumbnailCornerRadiusKey
 import com.music.vivi.constants.UseAppleMiniPlayerKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.constants.UseNewPlayerDesignKey
+import com.music.vivi.constants.UsePlayerV3Key
 import com.music.vivi.constants.UseExpressiveAlbumDesignKey
 import com.music.vivi.constants.ExpressiveSongAlbumImageKey
 import com.music.vivi.ui.component.ThumbnailCornerRadiusModal
@@ -201,8 +207,12 @@ fun AppearanceSettings(
         defaultValue = true
     )
     
-    val currentPlayerDesign = remember(useNewPlayerDesign, usePlayerV2) {
+    val (animatedCovers, onAnimatedCoversChange) = rememberPreference(com.music.vivi.constants.AnimatedCoversKey, defaultValue = false)
+    val (musicVideo, onMusicVideoChange) = rememberPreference(com.music.vivi.constants.MusicVideoKey, defaultValue = false)
+    val (usePlayerV3, onUsePlayerV3Change) = rememberPreference(UsePlayerV3Key, defaultValue = false)
+    val currentPlayerDesign = remember(useNewPlayerDesign, usePlayerV2, usePlayerV3) {
         when {
+            usePlayerV2 && usePlayerV3 -> PlayerDesignOption.V3
             usePlayerV2 -> PlayerDesignOption.V2
             useNewPlayerDesign -> PlayerDesignOption.NEW
             else -> PlayerDesignOption.CLASSIC
@@ -330,6 +340,14 @@ fun AppearanceSettings(
         FloatingNavBarKey,
         defaultValue = false
     )
+    val (frostedNavBar, onFrostedNavBarChange) = rememberPreference(
+        FrostedBarsKey,
+        defaultValue = false
+    )
+    val (frostedMiniPlayer, onFrostedMiniPlayerChange) = rememberPreference(
+        FrostedMiniPlayerKey,
+        defaultValue = false
+    )
 
     // Density scale preferences
     val context = activity as Context
@@ -337,17 +355,21 @@ fun AppearanceSettings(
     val prefDensityScale = remember(sharedPreferences) {
         sharedPreferences.getFloat("density_scale_factor", 1.0f)
     }
-    val (densityScale, setDensityScale) = rememberPreference(DensityScaleKey, defaultValue = prefDensityScale)
-    var showRestartDialog by rememberSaveable { mutableStateOf(false) }
+    val (densityScale) = rememberPreference(DensityScaleKey, defaultValue = prefDensityScale)
     var showDensityScaleDialog by rememberSaveable { mutableStateOf(false) }
+    val densityScope = rememberCoroutineScope()
 
     val onDensityScaleChange: (Float) -> Unit = { newScale ->
-        setDensityScale(newScale)
-        // Write to SharedPreferences for DensityScaler to read on next startup
-        sharedPreferences.edit {
-            putFloat("density_scale_factor", newScale)
+        if (newScale != densityScale) {
+            densityScope.launch {
+                // Save first: recreating the screen cancels this scope
+                context.dataStore.edit { it[DensityScaleKey] = newScale }
+                // DensityScaler reads SharedPreferences on startup
+                sharedPreferences.edit { putFloat("density_scale_factor", newScale) }
+                DensityScaler.setScale(context, newScale)
+                (context as? Activity)?.recreate()
+            }
         }
-        showRestartDialog = true
     }
 
     val (swipeToSong, onSwipeToSongChange) = rememberPreference(
@@ -403,14 +425,22 @@ fun AppearanceSettings(
             onSelect = { option ->
                 when (option) {
                     PlayerDesignOption.CLASSIC -> {
+                        onUsePlayerV3Change(false)
                         onUsePlayerV2Change(false)
                         onUseNewPlayerDesignChange(false)
                     }
                     PlayerDesignOption.NEW -> {
+                        onUsePlayerV3Change(false)
                         onUsePlayerV2Change(false)
                         onUseNewPlayerDesignChange(true)
                     }
+                    PlayerDesignOption.V3 -> {
+                        onUsePlayerV3Change(true)
+                        onUsePlayerV2Change(true)
+                        onUseNewPlayerDesignChange(false)
+                    }
                     PlayerDesignOption.V2 -> {
+                        onUsePlayerV3Change(false)
                         onUsePlayerV2Change(true)
                         onUseNewPlayerDesignChange(false)
                     }
@@ -425,6 +455,7 @@ fun AppearanceSettings(
                     PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
                     PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
                     PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
+                    PlayerDesignOption.V3 -> stringResource(R.string.player_v3)
                 }
             }
         )
@@ -772,44 +803,6 @@ fun AppearanceSettings(
                 }
             }
         )
-    }
-
-    if (showRestartDialog) {
-        DefaultDialog(
-            onDismiss = { showRestartDialog = false },
-            buttons = {
-                TextButton(
-                    onClick = { showRestartDialog = false }
-                ) {
-                    Text(text = stringResource(android.R.string.cancel))
-                }
-                TextButton(
-                    onClick = {
-                        showRestartDialog = false
-                        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                        }
-                        context.startActivity(intent)
-                        Runtime.getRuntime().exit(0)
-                    }
-                ) {
-                    Text(text = stringResource(R.string.restart))
-                }
-            }
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.restart_required),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = stringResource(R.string.density_restart_message),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
     }
 
     if (showDensityScaleDialog) {
@@ -1234,6 +1227,29 @@ fun AppearanceSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
+                        title = { Text(stringResource(R.string.frosted_miniplayer)) },
+                        description = { Text(stringResource(R.string.frosted_miniplayer_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = frostedMiniPlayer,
+                                onCheckedChange = onFrostedMiniPlayerChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (frostedMiniPlayer) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onFrostedMiniPlayerChange(!frostedMiniPlayer) }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.palette),
                         title = { Text(stringResource(R.string.miniplayer_background_style)) },
                         description = {
                             Text(
@@ -1247,7 +1263,8 @@ fun AppearanceSettings(
                                 }
                             )
                         },
-                        onClick = { showMiniPlayerBackgroundDialog = true }
+                        enabled = !frostedMiniPlayer,
+                        onClick = if (!frostedMiniPlayer) ({ showMiniPlayerBackgroundDialog = true }) else null
                     )
                 )
             }
@@ -1275,6 +1292,7 @@ fun AppearanceSettings(
                                 PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
                                 PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
                                 PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
+                                PlayerDesignOption.V3 -> stringResource(R.string.player_v3)
                             }
                         )
                     },
@@ -1339,6 +1357,24 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onHidePlayerThumbnailChange(!hidePlayerThumbnail) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.palette),
+                    title = { Text(stringResource(R.string.animated_covers)) },
+                    description = { Text(stringResource(R.string.animated_covers_desc)) },
+                    trailingContent = {
+                        Switch(checked = animatedCovers, onCheckedChange = onAnimatedCoversChange)
+                    },
+                    onClick = { onAnimatedCoversChange(!animatedCovers) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.palette),
+                    title = { Text(stringResource(R.string.music_video)) },
+                    description = { Text(stringResource(R.string.music_video_desc)) },
+                    trailingContent = {
+                        Switch(checked = musicVideo, onCheckedChange = onMusicVideoChange)
+                    },
+                    onClick = { onMusicVideoChange(!musicVideo) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.contrast),
@@ -1991,6 +2027,27 @@ fun AppearanceSettings(
                     onClick = { onFloatingNavBarChange(!floatingNavBar) }
                 ),
                 Material3SettingsItem(
+                    icon = painterResource(R.drawable.nav_bar),
+                    title = { Text(stringResource(R.string.frosted_navbar)) },
+                    description = { Text(stringResource(R.string.frosted_navbar_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = frostedNavBar,
+                            onCheckedChange = onFrostedNavBarChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (frostedNavBar) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onFrostedNavBarChange(!frostedNavBar) }
+                ),
+                Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.grid_cell_size)) },
                     description = {
@@ -2148,7 +2205,8 @@ enum class PlayerTextAlignment {
 enum class PlayerDesignOption {
     CLASSIC
     ,NEW
-    ,V2
+    ,V2,
+    V3
 }
 
 enum class MiniPlayerDesignOption {

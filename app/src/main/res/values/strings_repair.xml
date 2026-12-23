@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_mode_title">Repair mode</string>
+    <string name="setting_repair_desc">Fix playback, streaming and cache problems</string>
+    <string name="repair_mode_desc1">Repair mode helps with songs that will not load, playback errors and image glitches by resetting saved links and temporary caches.</string>
+    <string name="repair_mode_desc2">When it finishes, a report is saved to Download/graciemusic/repairtool.</string>
+    <string name="repair_mode_info_note">Your library, playlists, downloads, lyrics, search history and account are not erased. Only cached songs, links, audio data and images are refreshed.</string>
+    <string name="repair_mode_info_note_extra">Songs and artwork load again as you listen.</string>
+    <string name="repair_enter_btn">Start repair</string>
+    <string name="repairing_in_progress">Fixing, please wait…</string>
+    <string name="repair_complete">Repair completed</string>
+    <string name="repair_log_saved">Repair completed. Report saved in Download/graciemusic/repairtool</string>
+</resources>

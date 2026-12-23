@@ -372,4 +372,26 @@
     <string name="enable_genius_lyrics_desc">Letra sin sincronizar, solo si ningún proveedor sincronizado la encuentra</string>
     <string name="enable_youtube_lyrics">YouTube Music</string>
     <string name="enable_youtube_lyrics_desc">Letra oficial de YouTube Music (sincronizada cuando está disponible)</string>
+    <string name="enable_lyricsify">Lyricsify</string>
+    <string name="enable_lyricsify_desc">Letras sincronizadas (pide verificación: toca la i)</string>
+    <string name="lyricsify_verify_title">Verificación de Lyricsify</string>
+    <string name="lyricsify_verify_verified_desc">Verificado. Solo repite si caduca.</string>
+    <string name="lyricsify_verify_success">Verificación de Lyricsify guardada</string>
+    <string name="lyricsify_verify_hint">Completa las comprobaciones que salgan y toca OK cuando veas resultados.</string>
+    <string name="import_link_chip">Importar enlace</string>
+    <string name="import_link_title">Importar playlist por enlace</string>
+    <string name="import_link_hint">Enlace de YouTube Music, Spotify o Apple Music</string>
+    <string name="import_link_start">Importar</string>
+    <string name="import_link_open">Abrir</string>
+    <string name="import_link_close">Cerrar</string>
+    <string name="import_link_done">Se importaron %1$d de %2$d canciones</string>
+    <string name="import_link_invalid">Ese enlace no es de YouTube Music, Spotify ni Apple Music</string>
+    <string name="import_link_failed">No se pudo importar. Revisa que la playlist sea pública y tu conexión</string>
+    <string name="settings_search_hint">Buscar en Ajustes</string>
+    <string name="settings_search_empty">No se encontró ningún ajuste</string>
+    <string name="frosted_navbar">Barra inferior desenfocada</string>
+    <string name="frosted_navbar_desc">Deja ver el contenido difuminado detrás de la barra (no la flotante)</string>
+    <string name="frosted_miniplayer">Mini reproductor desenfocado</string>
+    <string name="frosted_miniplayer_desc">Difumina el contenido detrás del mini reproductor (sustituye a su estilo de fondo)</string>
+    <string name="player_v3">Apple player v3 (experimental)</string>
 </resources>

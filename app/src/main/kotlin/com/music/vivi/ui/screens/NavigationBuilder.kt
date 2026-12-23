@@ -339,6 +339,30 @@ fun NavGraphBuilder.navigationBuilder(
         SponsorBlockSettings(navController, scrollBehavior)
     }
 
+    composable("stats") {
+        com.music.vivi.ui.screens.StatsScreen(navController)
+    }
+
+    composable("history") {
+        com.music.vivi.ui.screens.HistoryScreen(navController)
+    }
+
+    composable("settings/lastfm") {
+        com.music.vivi.ui.screens.settings.LastFmSettings(navController)
+    }
+    composable("settings/listenbrainz") {
+        com.music.vivi.ui.screens.settings.ListenBrainzSettings(navController)
+    }
+    composable("settings/discord") {
+        com.music.vivi.ui.screens.settings.DiscordSettings(navController)
+    }
+    composable("settings/discord/login") {
+        com.music.vivi.ui.screens.settings.DiscordLoginScreen(navController)
+    }
+    composable("settings/repair") {
+        com.music.vivi.ui.screens.settings.RepairScreen(navController, scrollBehavior)
+    }
+
     composable("settings/storage") {
         StorageSettings(navController, scrollBehavior)
     }

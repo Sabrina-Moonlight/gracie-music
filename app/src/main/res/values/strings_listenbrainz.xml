@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listenbrainz_title" translatable="false">ListenBrainz</string>
+    <string name="listenbrainz_help">To connect, paste your User token. You can find it in your ListenBrainz account settings.</string>
+    <string name="listenbrainz_get_token">Show my token</string>
+    <string name="listenbrainz_token">User token</string>
+</resources>

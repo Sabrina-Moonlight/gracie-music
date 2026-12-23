@@ -55,6 +55,8 @@ enum class DensityScale(val value: Float, val label: String) {
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val FloatingNavBarKey = booleanPreferencesKey("floatingNavBar")
+val FrostedBarsKey = booleanPreferencesKey("frostedBars")
+val FrostedMiniPlayerKey = booleanPreferencesKey("frostedMiniPlayer")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
 val SquigglySliderKey = booleanPreferencesKey("squigglySlider")
@@ -62,6 +64,8 @@ val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("SwipeToRemoveSong")
 val UseNewPlayerDesignKey= booleanPreferencesKey("useNewPlayerDesign")
 val UsePlayerV2Key = booleanPreferencesKey("usePlayerV2")
+// Variante "Apple player v3"; solo cuenta si UsePlayerV2Key también está activa
+val UsePlayerV3Key = booleanPreferencesKey("usePlayerV3")
 val UseExpressiveAlbumDesignKey = booleanPreferencesKey("useExpressiveAlbumDesign")
 val ExpressiveSongAlbumImageKey = booleanPreferencesKey("expressiveSongAlbumImage")
 val UseNewMiniPlayerDesignKey = booleanPreferencesKey("useNewMiniPlayerDesign")
@@ -105,6 +109,8 @@ val EnablePaxsenixKey = booleanPreferencesKey("enablePaxsenix")
 val EnableUnisonKey = booleanPreferencesKey("enableUnison")
 val EnableBiniLyricsKey = booleanPreferencesKey("enableBiniLyrics")
 val EnableLrcCxKey = booleanPreferencesKey("enableLrcCx")
+val EnableLyricsifyKey = booleanPreferencesKey("enableLyricsify")
+val LyricsifySessionKey = stringPreferencesKey("lyricsifySession")
 val EnableBetterLyricsPortatoKey = booleanPreferencesKey("enableBetterLyricsPortato")
 val EnableGeniusLyricsKey = booleanPreferencesKey("enableGeniusLyrics")
 val EnableYouTubeLyricsKey = booleanPreferencesKey("enableYouTubeLyrics")
@@ -683,3 +689,31 @@ val SuggestionRegionSlugToName =
         "ae" to "United Arab Emirates",
         "il" to "Israel"
     )
+
+// Last.fm
+val LastFMApiKeyKey = stringPreferencesKey("lastfmApiKey")
+val LastFMSecretKey = stringPreferencesKey("lastfmSecret")
+val LastFMSessionKey = stringPreferencesKey("lastfmSession")
+val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
+val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
+val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
+val LastFMUseSendLikes = booleanPreferencesKey("lastfmUseSendLikes")
+
+// Discord
+val DiscordTokenKey = stringPreferencesKey("discordToken")
+val DiscordNameKey = stringPreferencesKey("discordName")
+val DiscordAppIdKey = stringPreferencesKey("discordAppId")
+val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
+
+// Portadas animadas
+val DataSaverBackupAnimatedCoversKey = booleanPreferencesKey("dataSaverBackupAnimatedCovers")
+val AnimatedCoversKey = booleanPreferencesKey("animatedCovers")
+val MusicVideoKey = booleanPreferencesKey("musicVideo")
+val DataSaverBackupMusicVideoKey = booleanPreferencesKey("dataSaverBackupMusicVideo")
+
+// ListenBrainz
+val ListenBrainzTokenKey = stringPreferencesKey("listenbrainzToken")
+val ListenBrainzUsernameKey = stringPreferencesKey("listenbrainzUsername")
+val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenbrainzScrobblingEnable")
+val ListenBrainzUseNowPlayingKey = booleanPreferencesKey("listenbrainzUseNowPlaying")
+val ListenBrainzUseSendLikesKey = booleanPreferencesKey("listenbrainzUseSendLikes")

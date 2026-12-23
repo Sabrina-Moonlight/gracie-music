@@ -5,6 +5,9 @@
 
 package com.music.vivi.ui.screens.settings
 
+import com.music.vivi.lyrics.LyricsifyLyricsProvider
+import com.music.vivi.constants.LyricsifySessionKey
+import com.music.vivi.constants.EnableLyricsifyKey
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -159,6 +162,12 @@ fun ContentSettings(
                     prefs[DataSaverBackupArtistVideoKey]   = prefs[ShowArtistVideoKey] ?: true
                     prefs[DataSaverBackupArtistBgVideoKey] = prefs[ShowArtistBackgroundVideoKey] ?: true
                     prefs[DataSaverBackupAlbumCanvasKey]   = prefs[AlbumCanvasEnabledKey] ?: false
+                    prefs[com.music.vivi.constants.DataSaverBackupAnimatedCoversKey] =
+                        prefs[com.music.vivi.constants.AnimatedCoversKey] ?: false
+                    prefs[com.music.vivi.constants.AnimatedCoversKey] = false
+                    prefs[com.music.vivi.constants.DataSaverBackupMusicVideoKey] =
+                        prefs[com.music.vivi.constants.MusicVideoKey] ?: false
+                    prefs[com.music.vivi.constants.MusicVideoKey] = false
                     
                     prefs[CanvasThumbnailAnimationKey]  = false
                     prefs[ShowArtistVideoKey]           = false
@@ -170,6 +179,10 @@ fun ContentSettings(
                     prefs[ShowArtistVideoKey]           = prefs[DataSaverBackupArtistVideoKey] ?: true
                     prefs[ShowArtistBackgroundVideoKey] = prefs[DataSaverBackupArtistBgVideoKey] ?: true
                     prefs[AlbumCanvasEnabledKey]        = prefs[DataSaverBackupAlbumCanvasKey] ?: false
+                    prefs[com.music.vivi.constants.AnimatedCoversKey] =
+                        prefs[com.music.vivi.constants.DataSaverBackupAnimatedCoversKey] ?: false
+                    prefs[com.music.vivi.constants.MusicVideoKey] =
+                        prefs[com.music.vivi.constants.DataSaverBackupMusicVideoKey] ?: false
                     prefs[DataSaverKey]                 = false
                 }
             }
@@ -204,6 +217,11 @@ fun ContentSettings(
     val (enablePaxsenix, onEnablePaxsenixChange) = rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
     val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
     val (enableBiniLyrics, onEnableBiniLyricsChange) = rememberPreference(key = EnableBiniLyricsKey, defaultValue = true)
+    val (enableLyricsify, onEnableLyricsifyChange) = rememberPreference(key = EnableLyricsifyKey, defaultValue = false)
+    val (lyricsifySessionJson, onLyricsifySessionJsonChange) = rememberPreference(key = LyricsifySessionKey, defaultValue = "")
+    val lyricsifySession = LyricsifyLyricsProvider.parseSession(lyricsifySessionJson)
+    val needsLyricsifyVerification = lyricsifySession.expired || lyricsifySession.cookie.isBlank()
+    var showLyricsifyVerifyDialog by rememberSaveable { mutableStateOf(false) }
     val (enableLrcCx, onEnableLrcCxChange) = rememberPreference(key = EnableLrcCxKey, defaultValue = true)
     val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) = rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
     val (enableGenius, onEnableGeniusChange) = rememberPreference(key = EnableGeniusLyricsKey, defaultValue = true)
@@ -418,10 +436,17 @@ fun ContentSettings(
 
     var showProviderPriorityDialog by rememberSaveable { mutableStateOf(false) }
 
+    if (showLyricsifyVerifyDialog) {
+        LyricsifyVerifySheet(
+            onSessionChange = onLyricsifySessionJsonChange,
+            onDismiss = { showLyricsifyVerifyDialog = false },
+        )
+    }
+
     if (showProviderPriorityDialog) {
         val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
         // User-toggleable provider names (YouTube Subtitle is the only always-on provider)
-        val userToggleable = setOf("YouTubeMusic", "YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyricsPortato", "LrcLib", "LrcRed", "LrcCx", "Kugou", "Unison", "BiniLyrics", "Genius")
+        val userToggleable = setOf("YouTubeMusic", "YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyricsPortato", "LrcLib", "LrcRed", "LrcCx", "Lyricsify", "Kugou", "Unison", "BiniLyrics", "Genius")
         val enabledProviders = setOfNotNull(
             "YouLyPlus".takeIf { enableYouLyPlus },
             "LrcLib".takeIf { enableLrclib },
@@ -432,6 +457,7 @@ fun ContentSettings(
             "Unison".takeIf { enableUnison },
             "BiniLyrics".takeIf { enableBiniLyrics },
             "LrcCx".takeIf { enableLrcCx },
+            "Lyricsify".takeIf { enableLyricsify },
             "BetterLyricsPortato".takeIf { enableBetterLyricsPortato },
             "Genius".takeIf { enableGenius },
             "YouTubeMusic".takeIf { enableYouTubeLyrics },
@@ -1128,6 +1154,44 @@ fun ContentSettings(
                         )
                     },
                     onClick = { onEnableLrcRedChange(!enableLrcRed) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.enable_lyricsify)) },
+                    description = {
+                        Text(
+                            stringResource(
+                                if (needsLyricsifyVerification) R.string.enable_lyricsify_desc
+                                else R.string.lyricsify_verify_verified_desc
+                            )
+                        )
+                    },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.IconButton(onClick = { showLyricsifyVerifyDialog = true }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.info),
+                                    contentDescription = stringResource(R.string.lyricsify_verify_title),
+                                    tint = if (needsLyricsifyVerification) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = enableLyricsify,
+                                onCheckedChange = onEnableLyricsifyChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (enableLyricsify) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    onClick = { onEnableLyricsifyChange(!enableLyricsify) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),

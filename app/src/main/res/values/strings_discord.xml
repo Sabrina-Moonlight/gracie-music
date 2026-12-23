@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="discord_title" translatable="false">Discord</string>
+    <string name="discord_desc">Show what you listen to on your profile</string>
+    <string name="discord_warning">Warning: Discord does not officially allow other apps to use your account this way. It could be restricted. Use at your own risk.</string>
+    <string name="discord_show">Show what I’m listening to</string>
+    <string name="discord_app_id">Application ID (optional)</string>
+    <string name="discord_app_id_help">To show cover art and a button, create an application at discord.com/developers/applications and paste its Application ID here.</string>
+</resources>

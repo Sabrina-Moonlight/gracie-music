@@ -114,8 +114,6 @@
     <string name="tertiary_color_style">Tertiary color</string>
     <string name="display_density">Display density</string>
     <string name="restart">Restart</string>
-    <string name="restart_required">Restart required</string>
-    <string name="density_restart_message">The display density change will take effect after restarting the app. Do you want to restart now?</string>
     <string name="wavy">Wavy</string>
     <string name="expressive_wavy">Expressive Wavy</string>
     <string name="enable_swipe_thumbnail">Enable swipe to change song</string>
@@ -731,4 +729,26 @@
     <string name="enable_genius_lyrics_desc">Fallback plain-text scraper when all synced lyrics providers miss</string>
     <string name="enable_youtube_lyrics">YouTube Music</string>
     <string name="enable_youtube_lyrics_desc">Fetch official lyrics from YouTube Music (synced when available)</string>
+    <string name="enable_lyricsify">Lyricsify</string>
+    <string name="enable_lyricsify_desc">Synced lyrics (needs verification: tap i)</string>
+    <string name="lyricsify_verify_title">Lyricsify Verification</string>
+    <string name="lyricsify_verify_verified_desc">Verified. Only repeat if it expires.</string>
+    <string name="lyricsify_verify_success">Lyricsify verification saved</string>
+    <string name="lyricsify_verify_hint">Complete any checks shown, then tap OK once search results appear.</string>
+    <string name="import_link_chip">Import link</string>
+    <string name="import_link_title">Import playlist from link</string>
+    <string name="import_link_hint">YouTube Music, Spotify or Apple Music link</string>
+    <string name="import_link_start">Import</string>
+    <string name="import_link_open">Open</string>
+    <string name="import_link_close">Close</string>
+    <string name="import_link_done">Imported %1$d of %2$d songs</string>
+    <string name="import_link_invalid">That link is not from YouTube Music, Spotify or Apple Music</string>
+    <string name="import_link_failed">Could not import. Check that the playlist is public and your connection</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No settings found</string>
+    <string name="frosted_navbar">Blurred navigation bar</string>
+    <string name="frosted_navbar_desc">Show content blurred behind the bottom bar (not the floating one)</string>
+    <string name="frosted_miniplayer">Blurred mini player</string>
+    <string name="frosted_miniplayer_desc">Show content blurred behind the mini player (replaces its background style)</string>
+    <string name="player_v3">Apple player v3 (experimental)</string>
 </resources>

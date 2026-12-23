@@ -5,6 +5,12 @@
 
 package com.music.vivi.ui.screens.artist
 
+import com.music.vivi.ui.player.LoopingVideo
+import com.music.vivi.ui.player.rememberIsStarted
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -196,105 +202,23 @@ fun ArtistScreen(
         showLocal = libraryArtist?.artist?.isLocal == true
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-        ) {
-            if (artistPage == null && !showLocal) {
-                item(key = "shimmer") {
-                    ShimmerHost (
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(x = 0, y = headerOffset)
-                            }
-                    ) {
-                        // Artist Image Placeholder
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(with(density) {
-                                    (LocalResources.current.displayMetrics.heightPixels * 0.40f).toDp()
-                                }),
-                        ) {
-                            Spacer(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .shimmer()
-                                    .background(MaterialTheme.colorScheme.onSurface)
-                                    .fadingEdge(
-                                        top = systemBarsTopPadding + AppBarHeight,
-                                        bottom = 200.dp,
-                                    ),
-                            )
-                        }
-                        // Artist Name and Controls Section
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            // Artist Name Placeholder
-                            TextPlaceholder(
-                                height = 36.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.7f)
-                                    .padding(bottom = 16.dp)
-                            )
+    // Horizontal (teléfono o tablet): artista a la izquierda, canciones y álbumes a la derecha.
+    val configuration = LocalConfiguration.current
+    val twoPane = configuration.screenWidthDp >= 600 &&
+        configuration.screenWidthDp > configuration.screenHeightDp &&
+        (artistPage != null || showLocal)
 
-                            // Buttons Row Placeholder
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Subscribe Button Placeholder
-                                ButtonPlaceholder(
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .height(52.dp)
-                                )
-
-                                Spacer(modifier = Modifier.weight(1f))
-
-                                // Right side buttons
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Radio Button Placeholder
-                                    ButtonPlaceholder(
-                                        modifier = Modifier
-                                            .width(100.dp)
-                                            .height(52.dp)
-                                    )
-
-                                    // Shuffle Button Placeholder
-                                    Box(
-                                        modifier = Modifier
-                                            .size(52.dp)
-                                            .shimmer()
-                                            .background(
-                                                MaterialTheme.colorScheme.onSurface,
-                                                RoundedCornerShape(26.dp)
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                        // Songs List Placeholder
-                        repeat(6) {
-                            ListItemPlaceHolder()
-                        }
-                    }
-                }
-            } else {
-                item(key = "header") {
+    val artistHeader: @Composable () -> Unit = {
                     val thumbnail = artistPage?.artist?.thumbnail ?: libraryArtist?.artist?.thumbnailUrl
                     val artistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name
 
-                    var backgroundVideoUrl by remember { mutableStateOf<String?>(null) }
+                    var backgroundVideoUrl by remember(artistName) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(artistName, showArtistBackgroundVideo, showLocal) {
+                        backgroundVideoUrl = null
+                        if (artistName != null && showArtistBackgroundVideo && !showLocal) {
+                            backgroundVideoUrl = findArtistVideo(artistName)
+                        }
+                    }
                     Box {
                         // Artist Image with offset
                         if (thumbnail != null || backgroundVideoUrl != null) {
@@ -322,6 +246,10 @@ fun ArtistScreen(
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                         )
+                                    }
+                                    val videoUrl = backgroundVideoUrl
+                                    if (videoUrl != null && rememberIsStarted()) {
+                                        LoopingVideo(videoUrl, true, Modifier.fillMaxSize())
                                     }
                                 }
                             }
@@ -621,8 +549,127 @@ fun ArtistScreen(
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
-                }
+    }
 
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+        if (twoPane) {
+            Column(
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        LocalPlayerAwareWindowInsets.current
+                            .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                            .asPaddingValues()
+                    ),
+            ) {
+                artistHeader()
+            }
+        }
+
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier.weight(if (twoPane) 0.58f else 1f),
+            contentPadding = if (twoPane) {
+                LocalPlayerAwareWindowInsets.current
+                    .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+                    .asPaddingValues()
+            } else {
+                LocalPlayerAwareWindowInsets.current.asPaddingValues()
+            },
+        ) {
+            if (artistPage == null && !showLocal) {
+                item(key = "shimmer") {
+                    ShimmerHost (
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(x = 0, y = headerOffset)
+                            }
+                    ) {
+                        // Artist Image Placeholder
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(with(density) {
+                                    (LocalResources.current.displayMetrics.heightPixels * 0.40f).toDp()
+                                }),
+                        ) {
+                            Spacer(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .shimmer()
+                                    .background(MaterialTheme.colorScheme.onSurface)
+                                    .fadingEdge(
+                                        top = systemBarsTopPadding + AppBarHeight,
+                                        bottom = 200.dp,
+                                    ),
+                            )
+                        }
+                        // Artist Name and Controls Section
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
+                            // Artist Name Placeholder
+                            TextPlaceholder(
+                                height = 36.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.7f)
+                                    .padding(bottom = 16.dp)
+                            )
+
+                            // Buttons Row Placeholder
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Subscribe Button Placeholder
+                                ButtonPlaceholder(
+                                    modifier = Modifier
+                                        .width(120.dp)
+                                        .height(52.dp)
+                                )
+
+                                Spacer(modifier = Modifier.weight(1f))
+
+                                // Right side buttons
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Radio Button Placeholder
+                                    ButtonPlaceholder(
+                                        modifier = Modifier
+                                            .width(100.dp)
+                                            .height(52.dp)
+                                    )
+
+                                    // Shuffle Button Placeholder
+                                    Box(
+                                        modifier = Modifier
+                                            .size(52.dp)
+                                            .shimmer()
+                                            .background(
+                                                MaterialTheme.colorScheme.onSurface,
+                                                RoundedCornerShape(26.dp)
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                        // Songs List Placeholder
+                        repeat(6) {
+                            ListItemPlaceHolder()
+                        }
+                    }
+                }
+            } else {
+                if (!twoPane) item(key = "header") { artistHeader() }
 
                 if (showLocal) {
                     if (librarySongs.isNotEmpty()) {
@@ -906,6 +953,7 @@ fun ArtistScreen(
                 }
             }
         }
+        } // Row
 
         val isScrollingUp = lazyListState.isScrollingUp()
         val showLocalFab = librarySongs.isNotEmpty() && libraryArtist?.artist?.isLocal != true
@@ -1085,3 +1133,15 @@ fun ArtistScreen(
         }
     )
 }
+
+private suspend fun findArtistVideo(artistName: String): String? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            com.music.vivi.Motionartwork.apple.AppleMusicArtistBackgroundProvider.getByArtistName(artistName)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            timber.log.Timber.w(e, "Artist video lookup failed")
+            null
+        }
+    }

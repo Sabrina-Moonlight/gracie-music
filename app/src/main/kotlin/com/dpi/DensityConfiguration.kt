@@ -18,10 +18,11 @@ import kotlin.math.roundToInt
  * Applies density scaling to the entire application and maintains it across activity lifecycle events.
  */
 internal class DensityConfiguration(
-    private val densityScale: Float
+    private var densityScale: Float
 ) : ActivityLifecycleManager() {
 
-    private var originalDensityDpi: Int = 0
+    // Stays false at 100% until the user changes the scale, so the system density is left alone.
+    private var isActive = densityScale != 1.0f
 
     /**
      * Applies the density scaling to the application context.
@@ -29,24 +30,32 @@ internal class DensityConfiguration(
      */
     @SuppressLint("LogNotTimber")
     fun applyDensityScaling(context: Context) {
-        if (densityScale == 1.0f) return
-
         try {
             onCreate()
-            val resources = context.resources
-            val config = Configuration(resources.configuration)
-            originalDensityDpi = config.densityDpi
-            updateDensityDpi(config, resources)
+            applyTo(context.resources)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to apply configuration", e)
         }
     }
 
+    fun setScale(context: Context, scale: Float) {
+        densityScale = scale
+        isActive = true
+        try {
+            applyTo(context.resources)
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "Failed to change density")
+        }
+    }
+
     /**
      * Updates the density DPI in the configuration and applies it to resources.
+     * The base value is read from the system, which is not affected by our override.
      */
-    private fun updateDensityDpi(config: Configuration, resources: Resources) {
-        val newDensityDpi = (originalDensityDpi * densityScale).roundToInt()
+    private fun applyTo(resources: Resources) {
+        if (!isActive) return
+        val newDensityDpi = (Resources.getSystem().displayMetrics.densityDpi * densityScale).roundToInt()
+        val config = Configuration(resources.configuration)
         config.densityDpi = newDensityDpi
         Timber.tag(TAG).i("Updated densityDpi to: $newDensityDpi")
         @Suppress("DEPRECATION")
@@ -79,7 +88,7 @@ internal class DensityConfiguration(
      */
     private fun applyDensityToActivity(activity: Activity) {
         try {
-            updateDensityDpi(activity.resources.configuration, activity.resources)
+            applyTo(activity.resources)
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Failed to update density for activity")
         }

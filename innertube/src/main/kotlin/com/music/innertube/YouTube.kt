@@ -74,6 +74,9 @@ import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -1524,6 +1527,51 @@ object YouTube {
 
     suspend fun registerPlayback(playlistId: String? = null, playbackTracking: String) =
         registerPlayback(url = playbackTracking, playlistId = playlistId)
+
+    /** Id del videoclip oficial que YouTube enlaza con la canción, o null. */
+    suspend fun musicVideoCounterpart(videoId: String): Result<String?> = runCatching {
+        val response = innerTube.next(
+            client = WEB_REMIX,
+            videoId = videoId,
+            playlistId = "RDAMVM$videoId",
+            playlistSetVideoId = null,
+            index = null,
+            params = null,
+        ).body<JsonObject>()
+
+        fun findCounterpart(element: JsonElement): String? = when (element) {
+            is JsonObject -> {
+                val wrapper = element["playlistPanelVideoWrapperRenderer"] as? JsonObject
+                if (wrapper != null) {
+                    val primaryId = ((wrapper["primaryRenderer"] as? JsonObject)
+                        ?.get("playlistPanelVideoRenderer") as? JsonObject)
+                        ?.get("videoId")?.let { it as? JsonPrimitive }?.contentOrNull
+                    val counterparts = wrapper["counterpart"] as? JsonArray
+                    if (counterparts != null) {
+                        for (entry in counterparts) {
+                            val counterpartId = (((entry as? JsonObject)
+                                ?.get("counterpartRenderer") as? JsonObject)
+                                ?.get("playlistPanelVideoRenderer") as? JsonObject)
+                                ?.get("videoId")?.let { it as? JsonPrimitive }?.contentOrNull
+                            if (!counterpartId.isNullOrBlank()) {
+                                val targetId = when (videoId) {
+                                    primaryId -> counterpartId
+                                    counterpartId -> primaryId
+                                    else -> null
+                                }
+                                if (!targetId.isNullOrBlank() && targetId != videoId) return targetId
+                            }
+                        }
+                    }
+                }
+                element.values.firstNotNullOfOrNull(::findCounterpart)
+            }
+            is JsonArray -> element.firstNotNullOfOrNull(::findCounterpart)
+            else -> null
+        }
+
+        findCounterpart(response)
+    }
 
     suspend fun next(endpoint: WatchEndpoint, continuation: String? = null): Result<NextResult> = runCatching {
         val response = innerTube.next(

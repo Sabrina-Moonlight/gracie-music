@@ -24,6 +24,7 @@ object LyricsProviderRegistry {
         "BiniLyrics"      to BiniLyricsProvider,
         "LrcRed"          to LrcRedLyricsProvider,
         "LrcCx"           to LrcCxLyricsProvider,
+        "Lyricsify"       to LyricsifyLyricsProvider,
         "YouTubeSubtitle" to YouTubeSubtitleLyricsProvider,
         "YouTubeMusic"    to YouTubeLyricsProvider,
         "Genius"          to GeniusLyricsProvider,
@@ -52,6 +53,7 @@ object LyricsProviderRegistry {
         "BiniLyrics",
         "LrcRed",
         "LrcCx",
+        "Lyricsify",
         "YouTubeSubtitle",
         "YouTubeMusic",
         "Genius",
@@ -86,6 +88,7 @@ object LyricsProviderRegistry {
         "BiniLyrics"      -> "Bini Lyrics"
         "LrcRed"          -> "lrc.red"
         "LrcCx"           -> "LrcAPI"
+        "Lyricsify"       -> "Lyricsify"
         "BetterLyricsPortato" -> "Better Lyrics (Portato)"
         "Genius"          -> "Genius"
         "YouTubeSubtitle" -> "YouTube Subtitle"

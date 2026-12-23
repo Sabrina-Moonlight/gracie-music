@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listenbrainz_help">Para conectar pega tu «User token». Lo ves en los ajustes de tu cuenta de ListenBrainz.</string>
+    <string name="listenbrainz_get_token">Ver mi token</string>
+    <string name="listenbrainz_token">User token</string>
+</resources>

@@ -26,6 +26,15 @@ class CrashHandler private constructor(
         try {
             val crashLog = buildCrashLog(throwable)
             Timber.e(throwable, "App crashed")
+
+            // Keep a copy in Download/graciemusic/repairtool; never block the crash screen
+            runCatching {
+                DiagnosticLogCollector.saveToGracieFolder(
+                    context = applicationContext,
+                    fileName = "crashlog-${System.currentTimeMillis()}.txt",
+                    content = crashLog
+                )
+            }
             
             // Launch crash activity
             val intent = Intent(applicationContext, CrashActivity::class.java).apply {

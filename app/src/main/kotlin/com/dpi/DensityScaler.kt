@@ -23,11 +23,20 @@ class DensityScaler : BaseLifecycleContentProvider() {
     override fun onCreate(): Boolean {
         val context = context ?: return false
         val scaleFactor = getScaleFactorFromPreferences(context)
-        DensityConfiguration(scaleFactor).applyDensityScaling(context)
+        configuration = DensityConfiguration(scaleFactor).also { it.applyDensityScaling(context) }
         return true
     }
 
     companion object {
+        private var configuration: DensityConfiguration? = null
+
+        /**
+         * Changes the scale while the app is running. The caller must recreate the activity.
+         */
+        fun setScale(context: Context, scale: Float) {
+            configuration?.setScale(context.applicationContext, scale)
+        }
+
         private const val PREFS_NAME = "vivimusic_settings"
         private const val KEY_DENSITY_SCALE = "density_scale_factor"
         private const val DEFAULT_SCALE_FACTOR = 1.0f

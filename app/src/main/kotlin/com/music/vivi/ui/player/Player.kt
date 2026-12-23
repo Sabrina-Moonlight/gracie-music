@@ -181,6 +181,7 @@ import com.music.vivi.constants.SquigglySliderKey
 import com.music.vivi.constants.SwipeLyricsKey
 import com.music.vivi.constants.ThumbnailCornerRadius
 import com.music.vivi.constants.UsePlayerV2Key
+import com.music.vivi.constants.UsePlayerV3Key
 import com.music.vivi.constants.ShowAudioQualityBadgeKey
 import com.music.vivi.db.entities.LyricsEntity
 import com.music.vivi.extensions.SwipeGesture
@@ -270,6 +271,7 @@ fun BottomSheetPlayer(
     val useDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val usePlayerV2 by rememberPreference(UsePlayerV2Key, true)
+    val usePlayerV3 by rememberPreference(UsePlayerV3Key, false)
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val swipeLyrics by rememberPreference(SwipeLyricsKey, false)
@@ -1203,7 +1205,8 @@ fun BottomSheetPlayer(
         },
     ) {
         if (usePlayerV2) {
-             PlayerV2(state, navController, modifier)
+             if (usePlayerV3) PlayerV3(state, navController, modifier)
+             else PlayerV2(state, navController, modifier)
         } else {
             val controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit = { mediaMetadata ->
             val playPauseRoundness by animateDpAsState(

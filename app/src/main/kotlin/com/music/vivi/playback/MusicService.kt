@@ -197,6 +197,13 @@ import com.music.vivi.utils.NetworkConnectivityObserver
 import com.music.vivi.utils.SyncUtils
 import com.music.vivi.utils.YTPlayerUtils
 import com.music.vivi.utils.dataStore
+import com.music.vivi.utils.ScrobbleManager
+import com.music.vivi.utils.DiscordPresence
+import com.music.vivi.constants.DiscordAppIdKey
+import com.music.vivi.constants.DiscordTokenKey
+import com.music.vivi.constants.EnableDiscordRPCKey
+import com.music.vivi.utils.flushLastFmPending
+import com.music.vivi.utils.restoreLastFmSession
 import com.music.vivi.utils.get
 import com.music.vivi.utils.reportException
 import com.music.vivi.widget.vivimusicWidgetManager
@@ -326,6 +333,9 @@ class MusicService :
 
     private lateinit var connectivityManager: ConnectivityManager
     lateinit var connectivityObserver: NetworkConnectivityObserver
+
+    private var scrobbleManager: ScrobbleManager? = null
+    private var discordPresence: DiscordPresence? = null
     val waitingForNetworkConnection = MutableStateFlow(false)
     private val isNetworkConnected = MutableStateFlow(false)
 
@@ -631,6 +641,15 @@ class MusicService :
         controllerFuture.addListener({ controllerFuture.get() }, MoreExecutors.directExecutor())
 
         connectivityManager = getSystemService()!!
+        restoreLastFmSession(this)
+        scrobbleManager = ScrobbleManager(this, scope)
+        discordPresence = DiscordPresence(this, scope) { player }
+        scope.launch {
+            dataStore.data
+                .map { Triple(it[DiscordTokenKey], it[EnableDiscordRPCKey], it[DiscordAppIdKey]) }
+                .distinctUntilChanged()
+                .collect { discordPresence?.refresh() }
+        }
         connectivityObserver = NetworkConnectivityObserver(this)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
@@ -665,6 +684,10 @@ class MusicService :
         scope.launch {
             connectivityObserver.networkStatus.collect { isConnected ->
                 isNetworkConnected.value = isConnected
+                // La red cambió: se vuelve a medir si conviene IPv4 o IPv6.
+                if (isConnected) com.music.innertube.SmartDns.reset()
+                if (isConnected) launch { flushLastFmPending(this@MusicService) }
+                if (isConnected) discordPresence?.refresh()
                 if (isConnected && waitingForNetworkConnection.value) {
                     triggerRetry()
                 }
@@ -1728,6 +1751,11 @@ class MusicService :
                     initialStatus.mediaItemIndex.coerceIn(0, initialStatus.items.size)
                 }
 
+                // Quita restos de la cola anterior antes de rodear la canción elegida
+                if (player.mediaItemCount > 1) {
+                    player.removeMediaItems(1, player.mediaItemCount)
+                }
+
                 if (targetIndex < initialStatus.items.size) {
                     player.addMediaItems(
                         0,
@@ -2522,10 +2550,20 @@ class MusicService :
 
     private var previousMediaItemIndex = C.INDEX_UNSET
 
+    private fun updateScrobble() {
+        scrobbleManager?.update(player.currentMetadata, player.duration, player.isPlaying)
+    }
+
     override fun onMediaItemTransition(
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        // Repetir la misma canción cuenta como una escucha nueva
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+            reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        ) {
+            scrobbleManager?.reset()
+        }
         // Force Repeat One if the player ignored it and auto-advanced
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
             if (previousMediaItemIndex != C.INDEX_UNSET && previousMediaItemIndex < player.mediaItemCount) {
@@ -2789,6 +2827,26 @@ class MusicService :
             currentMediaMetadata.value = player.currentMetadata
         }
 
+        if (events.containsAny(
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+            )
+        ) {
+            updateScrobble()
+        }
+
+        if (events.containsAny(
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+            )
+        ) {
+            discordPresence?.refresh()
+        }
+
         // Widget updates
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             updateWidgetUI(player.isPlaying)
@@ -2796,6 +2854,25 @@ class MusicService :
                 startWidgetUpdates()
             } else {
                 stopWidgetUpdates()
+            }
+        }
+    }
+
+    /** Al quitar el aleatorio, lo ya oído queda delante y lo no oído sigue pendiente. */
+    private fun reorderQueueAfterShuffleDisable() {
+        val shuffleOrder = getCurrentShuffleOrderIndices(player) ?: return
+        val currentIndex = player.currentMediaItemIndex
+        val currentPosInShuffle = shuffleOrder.indexOf(currentIndex)
+        if (currentPosInShuffle <= 0) return
+
+        val playedAndCurrent = shuffleOrder.sliceArray(0..currentPosInShuffle)
+        val tracking = MutableList(player.mediaItemCount) { it }
+        for (dest in playedAndCurrent.indices) {
+            val originalIdx = playedAndCurrent[dest]
+            val currentPos = tracking.indexOf(originalIdx)
+            if (currentPos != -1 && currentPos != dest) {
+                player.moveMediaItem(currentPos, dest)
+                tracking.add(dest, tracking.removeAt(currentPos))
             }
         }
     }
@@ -2811,6 +2888,8 @@ class MusicService :
             val totalCount = player.mediaItemCount
 
             applyShuffleOrder(currentIndex, totalCount, shufflePlaylistFirst)
+        } else if (player.mediaItemCount > 1) {
+            reorderQueueAfterShuffleDisable()
         }
 
         // Save shuffle mode to preferences
@@ -3429,7 +3508,7 @@ class MusicService :
                                             return when (this@MusicService.ipVersion) {
                                                 IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
                                                 IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                                                IpVersion.AUTO -> addresses
+                                                IpVersion.AUTO -> com.music.innertube.SmartDns.resolveAuto(hostname, addresses)
                                             }
                                         }
                                     })
@@ -3913,6 +3992,8 @@ class MusicService :
             saveQueueToDisk()
         }
         connectivityObserver.unregister()
+        scrobbleManager?.reset()
+        discordPresence?.destroy()
         abandonAudioFocus()
         releaseLoudnessEnhancer()
         releaseSecondaryLoudnessEnhancer()
@@ -3982,6 +4063,22 @@ class MusicService :
         }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
+
+    // Actualizar la notificación en segundo plano también puede ser rechazado por Android 12+.
+    override fun onUpdateNotification(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ) {
+        try {
+            super.onUpdateNotification(session, startInForegroundRequired)
+        } catch (e: IllegalStateException) {
+            Timber.tag(TAG).w(e, "Notificación en primer plano rechazada por Android")
+            if (startInForegroundRequired) {
+                runCatching { super.onUpdateNotification(session, false) }
+                    .onFailure { Timber.tag(TAG).w(it, "Falló la notificación de respaldo") }
+            }
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -4636,6 +4733,9 @@ class MusicService :
 
         updateNotification()
         updateWidgetUI(player.isPlaying)
+        scrobbleManager?.reset()
+        updateScrobble()
+        discordPresence?.refresh()
 
         scheduleCrossfade()
         maybeLoadMore(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)

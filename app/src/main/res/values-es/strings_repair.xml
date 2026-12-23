@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_mode_title">Modo reparación</string>
+    <string name="setting_repair_desc">Arregla problemas de reproducción, conexión y caché</string>
+    <string name="repair_mode_desc1">El modo reparación ayuda cuando las canciones no cargan, hay errores al reproducir o las imágenes se ven mal: renueva los enlaces guardados y la caché temporal.</string>
+    <string name="repair_mode_desc2">Al terminar se guarda un informe en Descargas/graciemusic/repairtool.</string>
+    <string name="repair_mode_info_note">No se borran tu biblioteca, tus listas, tus descargas, tus letras, tu historial de búsqueda ni tu cuenta. Solo se renuevan las canciones en caché, los enlaces, los datos de audio y las imágenes.</string>
+    <string name="repair_mode_info_note_extra">Las canciones y carátulas se vuelven a cargar mientras escuchas.</string>
+    <string name="repair_enter_btn">Iniciar reparación</string>
+    <string name="repairing_in_progress">Arreglando, espera…</string>
+    <string name="repair_complete">Reparación terminada</string>
+    <string name="repair_log_saved">Reparación terminada. Informe guardado en Descargas/graciemusic/repairtool</string>
+</resources>

@@ -525,7 +525,12 @@ interface DatabaseDao {
 
     @Transaction
     @Query("SELECT * FROM song WHERE id IN (:songIds)")
-    suspend fun getSongsByIds(songIds: List<String>): List<Song>
+    suspend fun getSongsByIdsRaw(songIds: List<String>): List<Song>
+
+    // Por bloques: Android 11 o menos admite como máximo 999 valores por consulta.
+    @Transaction
+    suspend fun getSongsByIds(songIds: List<String>): List<Song> =
+        songIds.chunked(900).flatMap { getSongsByIdsRaw(it) }
 
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
@@ -878,10 +883,17 @@ interface DatabaseDao {
     fun playlistByBrowseId(browseId: String): Flow<Playlist?>
 
     @Query("SELECT songId from playlist_song_map WHERE playlistId = :playlistId AND songId IN (:songIds)")
-    fun playlistDuplicates(
+    fun playlistDuplicatesRaw(
         playlistId: String,
         songIds: List<String>,
     ): List<String>
+
+    @Transaction
+    fun playlistDuplicates(
+        playlistId: String,
+        songIds: List<String>,
+    ): List<String> =
+        songIds.chunked(900).flatMap { playlistDuplicatesRaw(playlistId, it) }
 
     @Transaction
     fun addSongToPlaylist(playlist: Playlist, songIds: List<String>) {

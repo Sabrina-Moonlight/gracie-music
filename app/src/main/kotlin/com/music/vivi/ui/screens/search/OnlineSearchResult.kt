@@ -5,6 +5,9 @@
 
 package com.music.vivi.ui.screens.search
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -99,7 +102,6 @@ import com.music.vivi.utils.rememberPreference
 import com.music.vivi.viewmodels.OnlineSearchViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.net.URLDecoder
 import java.net.URLEncoder
 import androidx.compose.ui.platform.LocalContext
 import com.music.vivi.utils.dataStore
@@ -144,15 +146,12 @@ fun OnlineSearchResult(
         label = "SearchBarVerticalPadding"
     )
 
-    // Extract query from navigation arguments
-    val encodedQuery = navController.currentBackStackEntry?.arguments?.getString("query") ?: ""
-    val decodedQuery = remember(encodedQuery) {
-        try {
-            URLDecoder.decode(encodedQuery, "UTF-8")
-        } catch (e: Exception) {
-            encodedQuery
-        }
-    }
+    // El texto sale del ViewModel: no cambia mientras la pantalla se está cerrando.
+    val decodedQuery = viewModel.query
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var lastSubmittedQuery by remember { mutableStateOf("") }
+    var lastSubmittedAtMs by remember { mutableStateOf(0L) }
 
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(decodedQuery, TextRange(decodedQuery.length)))
@@ -160,8 +159,15 @@ fun OnlineSearchResult(
 
     val onSearch: (String) -> Unit = remember {
         { searchQuery ->
-            if (searchQuery.isNotEmpty()) {
+            // El teclado y el botón pueden enviar la misma búsqueda dos veces seguidas.
+            val now = SystemClock.uptimeMillis()
+            val isDuplicate = searchQuery == lastSubmittedQuery && now - lastSubmittedAtMs < 400L
+            if (searchQuery.isNotEmpty() && !isDuplicate) {
+                lastSubmittedQuery = searchQuery
+                lastSubmittedAtMs = now
                 searchActive = false
+                keyboardController?.hide()
+                focusManager.clearFocus()
                 navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}") {
                     popUpTo("search/${URLEncoder.encode(decodedQuery, "UTF-8")}") {
                         inclusive = true
@@ -182,6 +188,9 @@ fun OnlineSearchResult(
     // Sync query text when navigating to a new search result
     LaunchedEffect(decodedQuery) {
         query = TextFieldValue(decodedQuery, TextRange(decodedQuery.length))
+        // Los resultados abren sin teclado (en Android 11 podía reabrirse solo).
+        keyboardController?.hide()
+        focusManager.clearFocus()
     }
 
     // Hardware back when suggestions overlay is open — dismiss it first

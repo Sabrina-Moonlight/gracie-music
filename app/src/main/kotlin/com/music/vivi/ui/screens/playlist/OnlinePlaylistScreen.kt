@@ -5,6 +5,10 @@
 
 package com.music.vivi.ui.screens.playlist
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -227,10 +231,53 @@ fun OnlinePlaylistScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
+    // Horizontal (teléfono o tablet): cabecera a la izquierda, canciones a la derecha.
+    val configuration = LocalConfiguration.current
+    val twoPane = configuration.screenWidthDp >= 600 &&
+        configuration.screenWidthDp > configuration.screenHeightDp &&
+        !isSearching && playlist != null && songs.isNotEmpty()
+
+    val playlistHeader: @Composable () -> Unit = {
+        playlist?.let { playlist ->
+                            OnlinePlaylistHeader(
+                                playlist = playlist,
+                                songs = songs,
+                                dbPlaylist = dbPlaylist,
+                                navController = navController,
+                                coroutineScope = coroutineScope,
+                                continuation = viewModel.continuation
+                            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize()) {
+        if (twoPane) {
+            Column(
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        LocalPlayerAwareWindowInsets.current
+                            .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                            .asPaddingValues()
+                    ),
+            ) {
+                playlistHeader()
+            }
+        }
+
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
+            modifier = Modifier.weight(if (twoPane) 0.58f else 1f),
+            contentPadding = if (twoPane) {
+                LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime)
+                    .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+                    .asPaddingValues()
+            } else {
+                LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues()
+            },
         ) {
             if (playlist == null || songs.isEmpty()) {
                 if (isLoading) {
@@ -248,16 +295,7 @@ fun OnlinePlaylistScreen(
             } else {
                 playlist?.let { playlist ->
                     if (!isSearching) {
-                        item(key = "playlist_header") {
-                            OnlinePlaylistHeader(
-                                playlist = playlist,
-                                songs = songs,
-                                dbPlaylist = dbPlaylist,
-                                navController = navController,
-                                coroutineScope = coroutineScope,
-                                continuation = viewModel.continuation
-                            )
-                        }
+                        if (!twoPane) item(key = "playlist_header") { playlistHeader() }
                     }
 
                     itemsIndexed(filteredSongs) { index, (_, songItem) ->
@@ -425,6 +463,7 @@ fun OnlinePlaylistScreen(
                 }
             }
         }
+        } // Row
 
         val isFloating = true // botones siempre con fondo suave y borde
         val buttonContainerColor by animateColorAsState(

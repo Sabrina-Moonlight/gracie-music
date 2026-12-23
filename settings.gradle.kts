@@ -29,6 +29,9 @@ include(":app")
 // Previous canvas included below
 include(":innertube")
 include(":jiosaavn")
+include(":lastfm")
+include(":kizzy")
+include(":Motionartwork")
 include(":lyricsProvider")
 
 // Use a local copy of NewPipe Extractor by uncommenting the lines below.

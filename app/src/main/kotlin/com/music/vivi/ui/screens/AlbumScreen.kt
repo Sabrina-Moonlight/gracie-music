@@ -5,6 +5,10 @@
 
 package com.music.vivi.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -239,13 +243,14 @@ fun AlbumScreen(
         }
     }
 
-    LazyColumn(
-        state = lazyListState,
-        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-    ) {
-        val albumWithSongs = albumWithSongs
-        if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
-             item(key = "album_header") {
+    // Horizontal (teléfono o tablet): carátula y datos a la izquierda, canciones a la derecha.
+    val configuration = LocalConfiguration.current
+    val twoPane = configuration.screenWidthDp >= 600 &&
+        configuration.screenWidthDp > configuration.screenHeightDp &&
+        albumWithSongs?.songs?.isNotEmpty() == true
+
+    val albumHeader: @Composable () -> Unit = {
+        val albumWithSongs = checkNotNull(albumWithSongs)
                 val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
                 val density = LocalDensity.current
                 val headerOffset = with(density) {
@@ -712,7 +717,39 @@ fun AlbumScreen(
                     }
                     }
                 }
-            }
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+    if (twoPane) {
+        Column(
+            modifier = Modifier
+                .weight(0.42f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    LocalPlayerAwareWindowInsets.current
+                        .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                        .asPaddingValues()
+                ),
+        ) {
+            albumHeader()
+        }
+    }
+
+    LazyColumn(
+        state = lazyListState,
+        modifier = Modifier.weight(if (twoPane) 0.58f else 1f),
+        contentPadding = if (twoPane) {
+            LocalPlayerAwareWindowInsets.current
+                .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+                .asPaddingValues()
+        } else {
+            LocalPlayerAwareWindowInsets.current.asPaddingValues()
+        },
+    ) {
+        val albumWithSongs = albumWithSongs
+        if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
+             if (!twoPane) item(key = "album_header") { albumHeader() }
 
             if (filteredSongs.isNotEmpty()) {
                 item(key = "songs_title") {
@@ -976,6 +1013,7 @@ fun AlbumScreen(
             }
         }
     }
+    } // Row
 
     TopAppBar(
         title = {

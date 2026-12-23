@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lastfm_desc">Registrar lo que escuchas</string>
+    <string name="lastfm_help">Necesitas una clave gratuita de Last.fm (solo una vez). Créala con el botón y pega aquí la «API key» y el «Shared secret».</string>
+    <string name="lastfm_get_key">Crear mi clave</string>
+    <string name="lastfm_api_key">API key</string>
+    <string name="lastfm_secret">Shared secret</string>
+    <string name="lastfm_user">Usuario</string>
+    <string name="lastfm_password">Contraseña</string>
+    <string name="lastfm_login">Iniciar sesión</string>
+    <string name="lastfm_connecting">Conectando…</string>
+    <string name="lastfm_logout">Cerrar sesión</string>
+    <string name="lastfm_connected_as">Conectado como %1$s</string>
+    <string name="lastfm_scrobble">Registrar canciones escuchadas</string>
+    <string name="lastfm_now_playing">Mostrar «sonando ahora»</string>
+    <string name="lastfm_likes">Enviar mis me gusta</string>
+    <string name="lastfm_error">No se pudo conectar. Revisa tu internet y los datos.</string>
+</resources>

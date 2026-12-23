@@ -5,6 +5,11 @@
 
 package com.music.vivi.ui.component
 
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Spacer
@@ -151,7 +156,8 @@ fun AppNavigationBar(
     slimNav: Boolean = false,
     onSearchLongClick: (() -> Unit)? = null,
     floatingNav: Boolean = false,
-    bottomInset: Dp = 0.dp
+    bottomInset: Dp = 0.dp,
+    hazeState: HazeState? = null
 ) {
     if (floatingNav) {
         FloatingNavigationBar(
@@ -165,13 +171,26 @@ fun AppNavigationBar(
             bottomInset = bottomInset
         )
     } else {
-        val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+        val baseColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+        val containerColor = if (hazeState != null) Color.Transparent else baseColor
+        val navModifier = if (hazeState != null) {
+            val blurStyle = remember(baseColor) {
+                HazeBlurStyle {
+                    blurRadius(18.dp)
+                    backgroundColor(baseColor)
+                    colorEffects(listOf(HazeColorEffect.tint(baseColor.copy(alpha = 0.65f))))
+                }
+            }
+            modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = blurStyle)
+        } else {
+            modifier
+        }
         val contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
         val haptics = LocalHapticFeedback.current
         val viewConfiguration = LocalViewConfiguration.current
         
         NavigationBar(
-            modifier = modifier,
+            modifier = navModifier,
             containerColor = containerColor,
             contentColor = contentColor
         ) {

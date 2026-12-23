@@ -149,11 +149,14 @@
 -keepclassmembers class com.music.innertube.** { *; }
 
 ##──────────────────────────────────────────────────────────────────────────────
-## 20. InnerTubeX Network Engine
+## 20. TubeX Stream Extractor & WebView JS Interfaces
 ##──────────────────────────────────────────────────────────────────────────────
--keep class com.metrolist.innertubex.** { *; }
--keepclassmembers class com.metrolist.innertubex.** { *; }
--dontwarn com.metrolist.innertubex.**
+-keep class com.vivimusic.tubex.** { *; }
+-keepclassmembers class com.vivimusic.tubex.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-dontwarn com.vivimusic.tubex.**
 
 ##──────────────────────────────────────────────────────────────────────────────
 ## 21. Rhino / Java Scripting API

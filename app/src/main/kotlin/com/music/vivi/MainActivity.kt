@@ -169,6 +169,11 @@ import com.music.vivi.constants.SelectedThemeColorKey
 import com.music.vivi.constants.SlimNavBarHeight
 import com.music.vivi.constants.SlimNavBarKey
 import com.music.vivi.constants.FloatingNavBarKey
+import com.music.vivi.constants.FrostedBarsKey
+import com.music.vivi.constants.FrostedMiniPlayerKey
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.music.vivi.constants.StopMusicOnTaskClearKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.constants.UseAppleMiniPlayerKey
@@ -330,9 +335,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     /** true solo en un arranque nuevo de la actividad (no al girar la pantalla): restaura el reproductor abierto. */
     private var restorePlayerOnStart = false
+    private var handleLaunchIntent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         restorePlayerOnStart = savedInstanceState == null
+        handleLaunchIntent = savedInstanceState == null
         if (restorePlayerOnStart) com.music.vivi.ui.player.PlayerRestore.internalStateConsumed = false
         val splashScreen = installSplashScreen()
         var isStartupTimeoutReached by mutableStateOf(false)
@@ -611,6 +618,13 @@ class MainActivity : ComponentActivity() {
 
                 val showRail = isLandscape && !inSearchScreen
 
+                // Desenfoque de la barra inferior (solo la barra normal, no la flotante ni el riel)
+                val (frostedNavBar) = rememberPreference(FrostedBarsKey, defaultValue = false)
+                val frostedBar = frostedNavBar && !floatingNav && !showRail
+                val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
+                val navHazeState = if (frostedBar || frostedMiniPlayer) rememberHazeState() else null
+                val barsHazeState = if (frostedBar) navHazeState else null
+
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
                 } else {
@@ -790,9 +804,10 @@ class MainActivity : ComponentActivity() {
                     if (pendingIntent != null) {
                         handleDeepLinkIntent(pendingIntent!!, navController)
                         pendingIntent = null
-                    } else {
+                    } else if (handleLaunchIntent) {
                         handleDeepLinkIntent(intent, navController)
                     }
+                    handleLaunchIntent = false
                 }
 
                 DisposableEffect(Unit) {
@@ -838,6 +853,7 @@ class MainActivity : ComponentActivity() {
                     LocalShimmerTheme provides ShimmerTheme,
                     LocalSyncUtils provides syncUtils,
                     LocalSnackbarHostState provides snackbarHostState,
+                    LocalNavHazeState provides navHazeState,
                 ) {
                     // Degradado de arriba (colores del tema) en Home, Library, Downloads y playlists.
                     // En esas pantallas el fondo y la barra de arriba son transparentes para que se vea.
@@ -1025,6 +1041,7 @@ class MainActivity : ComponentActivity() {
                                         onSearchLongClick = onSearchLongClick,
                                         floatingNav = floatingNav,
                                         bottomInset = bottomInset,
+                                        hazeState = barsHazeState,
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .height(bottomInset + navPadding)
@@ -1054,7 +1071,7 @@ class MainActivity : ComponentActivity() {
                                             // Use graphicsLayer for background color changes
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress
-                                                alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav) 0f else 1f
+                                                alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav || barsHazeState != null) 0f else 1f
                                             }
                                             .background(baseBg)
                                     )
@@ -1140,7 +1157,7 @@ class MainActivity : ComponentActivity() {
                                     onSearchLongClick = onRailSearchLongClick
                                 )
                             }
-                            Box(Modifier.weight(1f)) {
+                            Box(Modifier.weight(1f).let { if (navHazeState != null) it.hazeSource(navHazeState) else it }) {
                                 // NavHost with animations (Material 3 Expressive style)
                                 NavHost(
                                     navController = navController,
@@ -1365,3 +1382,4 @@ val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No 
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalIsPlayerExpanded = compositionLocalOf { false }
+val LocalNavHazeState = compositionLocalOf<HazeState?> { null }

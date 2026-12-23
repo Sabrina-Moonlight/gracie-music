@@ -5,6 +5,12 @@
 
 package com.music.vivi.ui.screens.playlist
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -414,7 +420,11 @@ fun LocalPlaylistScreen(
         )
     }
 
-    val headerItems = 2
+    // Filas que van antes de las canciones: cabecera y controles (en dos columnas, solo controles).
+    val listConfiguration = LocalConfiguration.current
+    val headerItems = if (listConfiguration.screenWidthDp >= 600 &&
+        listConfiguration.screenWidthDp > listConfiguration.screenHeightDp && !isSearching
+    ) 1 else 2
     val lazyListState = rememberLazyListState()
     var dragInfo by remember {
         mutableStateOf<Pair<Int, Int>?>(null)
@@ -464,12 +474,57 @@ fun LocalPlaylistScreen(
         }
     }
 
+    // Horizontal (teléfono o tablet): cabecera a la izquierda, canciones a la derecha.
+    val configuration = LocalConfiguration.current
+    val twoPane = configuration.screenWidthDp >= 600 &&
+        configuration.screenWidthDp > configuration.screenHeightDp &&
+        !isSearching && playlist?.let { it.songCount != 0 || it.playlist.remoteSongCount != 0 } == true
+
+    val playlistHeader: @Composable (Modifier) -> Unit = { headerModifier ->
+        playlist?.let { playlist ->
+                            LocalPlaylistHeader(
+                                playlist = playlist,
+                                songs = songs,
+                                onShowEditDialog = { showEditDialog = true },
+                                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
+                                onshowDeletePlaylistDialog = { showDeletePlaylistDialog = true },
+                                onStartSearch = { isSearching = true },
+                                snackbarHostState = snackbarHostState,
+                                modifier = headerModifier
+                            )
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+        if (twoPane) {
+            Column(
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        LocalPlayerAwareWindowInsets.current
+                            .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+                            .asPaddingValues()
+                    ),
+            ) {
+                playlistHeader(Modifier)
+            }
+        }
+
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
+            modifier = Modifier.weight(if (twoPane) 0.58f else 1f),
+            contentPadding = if (twoPane) {
+                LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime)
+                    .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+                    .asPaddingValues()
+            } else {
+                LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues()
+            },
         ) {
             playlist?.let { playlist ->
                 if (playlist.songCount == 0 && playlist.playlist.remoteSongCount == 0) {
@@ -482,18 +537,7 @@ fun LocalPlaylistScreen(
                     }
                 } else {
                     if (!isSearching) {
-                        item(key = "playlist_header") {
-                            LocalPlaylistHeader(
-                                playlist = playlist,
-                                songs = songs,
-                                onShowEditDialog = { showEditDialog = true },
-                                onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
-                                onshowDeletePlaylistDialog = { showDeletePlaylistDialog = true },
-                                onStartSearch = { isSearching = true },
-                                snackbarHostState = snackbarHostState,
-                                modifier = Modifier.animateItem()
-                            )
-                        }
+                        if (!twoPane) item(key = "playlist_header") { playlistHeader(Modifier.animateItem()) }
                     }
 
                     item(key = "controls_row") {
@@ -709,6 +753,7 @@ fun LocalPlaylistScreen(
                 Spacer(Modifier.height(50.dp))
             }
         }
+        } // Row
 
         DraggableScrollbar(
             modifier = Modifier
@@ -718,7 +763,7 @@ fun LocalPlaylistScreen(
                 )
                 .align(Alignment.CenterEnd),
             scrollState = lazyListState,
-            headerItems = 2
+            headerItems = headerItems
         )
 
         TopAppBar(

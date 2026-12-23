@@ -43,6 +43,7 @@ import com.music.vivi.utils.get
 import com.music.vivi.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,6 +57,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.random.Random
@@ -357,25 +359,26 @@ class HomeViewModel @Inject constructor(
 
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
 
-        // DB-only — no network, publishes quickPicks instantly
-        getQuickPicksLocal()
-        android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() returned at ${System.currentTimeMillis() - t0}ms — quickPicks=${quickPicks.value?.size} items")
+        // Solo base de datos. Las tres lecturas van a la vez y cada sección se muestra en cuanto está lista.
+        coroutineScope {
+            launch { getQuickPicksLocal() }
 
-        val tForgotten = System.currentTimeMillis()
-        forgottenFavorites.value = database.forgottenFavorites().first()
-            .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-        android.util.Log.d("QP_TIMING", "[Phase1] forgottenFavorites loaded in ${System.currentTimeMillis() - tForgotten}ms")
+            launch {
+                forgottenFavorites.value = database.forgottenFavorites().first()
+                    .filterVideoSongs(hideVideoSongs).shuffled().take(20)
+            }
 
-        val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
-        val tKeep = System.currentTimeMillis()
-        val keepListeningSongs = database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first()
-            .filterVideoSongs(hideVideoSongs).shuffled().take(10)
-        val keepListeningAlbums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
-            .filter { it.album.thumbnailUrl != null }.shuffled().take(5)
-        val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first()
-            .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
-        keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
-        android.util.Log.d("QP_TIMING", "[Phase1] keepListening loaded in ${System.currentTimeMillis() - tKeep}ms")
+            launch {
+                val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
+                val keepListeningSongs = database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first()
+                    .filterVideoSongs(hideVideoSongs).shuffled().take(10)
+                val keepListeningAlbums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
+                    .filter { it.album.thumbnailUrl != null }.shuffled().take(5)
+                val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first()
+                    .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
+                keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
+            }
+        }
 
         allLocalItems.value = (quickPicks.value.orEmpty() + forgottenFavorites.value.orEmpty() + keepListening.value.orEmpty())
             .filter { it is Song || it is Album }
@@ -454,11 +457,8 @@ class HomeViewModel @Inject constructor(
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
         coroutineScope {
-            // Enrich Quick Picks with network-similar songs in background
-            // (local picks are already visible from Phase 1)
-            launch(Dispatchers.IO) { enrichQuickPicksFromNetwork() }
-            launch(Dispatchers.IO) { getDailyDiscover() }
-            launch(Dispatchers.IO) { loadSimilarRecommendations() }
+            // La página de inicio va primero para que no compita con las recomendaciones.
+            val homeReady = CompletableDeferred<Unit>()
             launch(Dispatchers.IO) {
                 YouTube.home().onSuccess { initialPage ->
                     val initialCnrSection = initialPage.sections.find { it.title.contains("cover", true) && it.title.contains("remix", true) }
@@ -474,6 +474,7 @@ class HomeViewModel @Inject constructor(
                             if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
                         }
                     )
+                    homeReady.complete(Unit)
                     
                     // Asynchronously fetch continuations if "Quick picks" is missing 
                     // This way it won't block the rest of the home sections from rendering!
@@ -502,7 +503,16 @@ class HomeViewModel @Inject constructor(
                         }
                     }
                 }.onFailure { reportException(it) }
+                homeReady.complete(Unit) // también si falló
             }
+            // Si la red va lenta, el resto no espera más de 2 segundos.
+            withTimeoutOrNull(2000) { homeReady.await() }
+
+            // Enrich Quick Picks with network-similar songs in background
+            // (local picks are already visible from Phase 1)
+            launch(Dispatchers.IO) { enrichQuickPicksFromNetwork() }
+            launch(Dispatchers.IO) { getDailyDiscover() }
+            launch(Dispatchers.IO) { loadSimilarRecommendations() }
             launch(Dispatchers.IO) {
                 YouTube.explore().onSuccess { page ->
                     explorePage.value = page.copy(

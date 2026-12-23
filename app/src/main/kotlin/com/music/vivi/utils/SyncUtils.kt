@@ -9,6 +9,11 @@ package com.music.vivi.utils
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import com.music.innertube.YouTube
+import com.music.lastfm.LastFM
+import com.music.listenbrainz.ListenBrainz
+import com.music.vivi.constants.ListenBrainzUseSendLikesKey
+import com.music.lastfm.models.PendingFavorite
+import com.music.vivi.constants.LastFMUseSendLikes
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -386,7 +391,28 @@ class SyncUtils @Inject constructor(
         }
     }
 
+    private suspend fun sendLastFmLike(s: SongEntity) {
+        if (!context.dataStore.get(LastFMUseSendLikes, false) || LastFM.sessionKey == null) return
+        val artist = database.song(s.id).firstOrNull()?.artists?.joinToString { it.name }.orEmpty()
+        if (artist.isEmpty()) return
+        if (LastFM.setLoveStatus(artist, s.title, s.liked).isFailure) {
+            FavoriteCache.save(context, PendingFavorite(artist, s.title, s.liked))
+        }
+    }
+
+    private suspend fun sendListenBrainzLike(s: SongEntity) {
+        if (!context.dataStore.get(ListenBrainzUseSendLikesKey, false) || ListenBrainz.token == null) return
+        val artist = database.song(s.id).firstOrNull()?.artists?.joinToString { it.name }.orEmpty()
+        if (artist.isEmpty()) return
+        ListenBrainz.setLoveStatus(artist, s.title, s.liked)
+            .onFailure { Timber.w(it, "ListenBrainz like failed") }
+    }
+
     private suspend fun executeLikeSong(s: SongEntity) = withContext(Dispatchers.IO) {
+        // Aparte de YouTube: también funciona sin sesión de YouTube
+        syncScope.launch { sendLastFmLike(s) }
+        syncScope.launch { sendListenBrainzLike(s) }
+
         if (!isLoggedIn()) {
             Timber.w("Skipping likeSong - user not logged in")
             return@withContext
