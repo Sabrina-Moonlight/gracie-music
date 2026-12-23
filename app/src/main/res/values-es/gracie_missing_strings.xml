@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">Acerca de</string>
+    <string name="action_login">Iniciar sesión</string>
+    <string name="clear_downloaded_updates">Borrar actualizaciones descargadas</string>
+    <string name="discord_integration">Discord</string>
+    <string name="enable_discord_rpc">Activar Rich Presence</string>
+    <string name="license">Licencia GNU 3.0</string>
+    <string name="listen_together_smart_resync">Resync inteligente de red</string>
+    <string name="listen_together_smart_resync_desc">Ponerse al día automáticamente con el anfitrión tras una caída de conexión</string>
+    <string name="listening_summary">Resumen de escucha</string>
+    <string name="not_logged_in">No has iniciado sesión</string>
+    <string name="ok">OK</string>
+    <string name="setting_listening_summary_desc">Consulta tus tendencias diarias de escucha y el historial de reproducción.</string>
+</resources>

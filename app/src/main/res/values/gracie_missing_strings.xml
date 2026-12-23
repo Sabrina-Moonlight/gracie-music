@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">About</string>
+    <string name="action_login">Log in</string>
+    <string name="clear_downloaded_updates">Clear downloaded updates</string>
+    <string name="discord_integration">Discord</string>
+    <string name="enable_discord_rpc">Enable Rich Presence</string>
+    <string name="license">GNU License 3.0</string>
+    <string name="listen_together_smart_resync">Smart Network Resync</string>
+    <string name="listen_together_smart_resync_desc">Automatically catch up with the host after a connection drop</string>
+    <string name="listening_summary">Listening summary</string>
+    <string name="not_logged_in">Not logged in</string>
+    <string name="ok">OK</string>
+    <string name="setting_listening_summary_desc">View your daily listening trends and historical playback analytics.</string>
+</resources>
