@@ -71,7 +71,7 @@ open class DiscordWebSocket(
     private var resumeGatewayUrl: String? = null
     private var heartbeatJob: Job? = null
     private var connected = false
-    private var ready = false
+    private var isReady = false
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
@@ -100,7 +100,7 @@ open class DiscordWebSocket(
             scopeJob = SupervisorJob()
         }
         reconnectionJob?.cancel()
-        ready = false
+        isReady = false
         reconnectionJob = launch {
             try {
                 val url = resumeGatewayUrl ?: gatewayUrl
@@ -162,7 +162,7 @@ open class DiscordWebSocket(
     private suspend fun handleClose() {
         heartbeatJob?.cancel()
         connected = false
-        ready = false
+        isReady = false
         val close = try {
             websocket?.closeReason?.await()
         } catch (e: Exception) {
@@ -199,13 +199,13 @@ open class DiscordWebSocket(
                 resumeGatewayUrl = ready.resumeGatewayUrl + "/?v=9&encoding=json"
                 logger.info("Gateway READY: resume_gateway_url updated to $resumeGatewayUrl, session_id updated to $sessionId")
                 connected = true
-                ready = true
+                isReady = true
                 return
             }
 
             "RESUMED" -> {
                 logger.info("Gateway: Session Resumed")
-                ready = true
+                isReady = true
             }
 
             else -> {}
@@ -291,7 +291,7 @@ open class DiscordWebSocket(
     }
 
     private fun isSocketConnectedToAccount(): Boolean {
-        return ready && connected && websocket?.isActive == true
+        return isReady && connected && websocket?.isActive == true
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -327,7 +327,7 @@ open class DiscordWebSocket(
         resumeGatewayUrl = null
         sessionId = null
         connected = false
-        ready = false
+        isReady = false
         scopeJob.cancelChildren()
         try {
             runBlocking {
