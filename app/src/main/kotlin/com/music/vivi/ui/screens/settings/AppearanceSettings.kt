@@ -5,15 +5,10 @@
 
 package com.music.vivi.ui.screens.settings
 
-import androidx.datastore.preferences.core.edit
-import com.dpi.DensityScaler
-import com.music.vivi.utils.dataStore
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.border
-import androidx.core.content.edit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +57,6 @@ import androidx.navigation.NavController
 import com.music.vivi.LocalPlayerAwareWindowInsets
 import com.music.vivi.R
 
-import com.music.vivi.constants.FrostedBarsKey
-import com.music.vivi.constants.FrostedMiniPlayerKey
 import com.music.vivi.constants.CanvasThumbnailAnimationKey
 import com.music.vivi.constants.ChipSortTypeKey
 import com.music.vivi.constants.CropAlbumArtKey
@@ -73,17 +66,20 @@ import com.music.vivi.constants.DensityScaleKey
 import com.music.vivi.constants.DynamicThemeKey
 import com.music.vivi.constants.EnableDynamicIconKey
 import com.music.vivi.constants.EnableHighRefreshRateKey
+import com.music.vivi.constants.EnableLandscapeScalingKey
 import com.music.vivi.constants.EnableLyricsThumbnailPlayPauseKey
 import com.music.vivi.constants.GridItemSize
 import com.music.vivi.constants.GridItemsSizeKey
+import com.music.vivi.constants.HidePlayerStatusBarKey
 import com.music.vivi.constants.HidePlayerThumbnailKey
 import com.music.vivi.constants.ShowPlayerThumbnailShadowKey
 import com.music.vivi.constants.PlayerThumbnailShadowElevationKey
 import com.music.vivi.constants.LibraryFilter
-import com.music.vivi.ui.component.lyrics.words.LyricsAnimationStyle
+import com.music.vivi.constants.ListenTogetherInTopBarKey
+import com.music.vivi.constants.LyricsAnimationStyle
 import com.music.vivi.constants.LyricsAnimationStyleKey
 import com.music.vivi.constants.LyricsTextPositionKey
-import com.music.vivi.constants.LyricsTextSizeKey
+import com.music.vivi.constants.AppleMusicFitImageKey
 import com.music.vivi.constants.PlayerBackgroundStyle
 import com.music.vivi.constants.PlayerBackgroundStyleKey
 import com.music.vivi.constants.PlayerButtonsStyle
@@ -100,6 +96,8 @@ import com.music.vivi.constants.ShowTopPlaylistKey
 import com.music.vivi.constants.SliderStyle
 import com.music.vivi.constants.SliderStyleKey
 import com.music.vivi.constants.FloatingNavBarKey
+import com.music.vivi.constants.FrostedBarsKey
+import com.music.vivi.constants.FrostedMiniPlayerKey
 import com.music.vivi.constants.SlimNavBarKey
 import com.music.vivi.constants.SquigglySliderKey
 import com.music.vivi.constants.SwipeSensitivityKey
@@ -111,7 +109,7 @@ import com.music.vivi.constants.ThumbnailCornerRadiusKey
 import com.music.vivi.constants.UseAppleMiniPlayerKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.constants.UseNewPlayerDesignKey
-import com.music.vivi.constants.UsePlayerV3Key
+import com.music.vivi.constants.HideOldPlayerVolumeSliderKey
 import com.music.vivi.constants.UseExpressiveAlbumDesignKey
 import com.music.vivi.constants.ExpressiveSongAlbumImageKey
 import com.music.vivi.ui.component.ThumbnailCornerRadiusModal
@@ -122,8 +120,8 @@ import com.music.vivi.ui.component.ExpressiveSettingGroup
 import com.music.vivi.ui.component.Material3SettingsItem
 import com.music.vivi.ui.component.PlayerSliderTrack
 import com.music.vivi.ui.component.SquigglySlider
+import com.music.vivi.ui.component.ThinSlider
 import com.music.vivi.ui.component.WavySlider
-import com.ermohdamaan.justforpixel.justforpixelexpressivelab.core.components.sliders.ExpressiveWavySlider
 import com.music.vivi.ui.theme.DefaultThemeColor
 import com.music.vivi.ui.theme.PlayerSliderColors
 import com.music.vivi.ui.utils.backToMain
@@ -133,11 +131,8 @@ import com.music.vivi.utils.rememberPreference
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.music.vivi.constants.LyricsClickKey
-import com.music.vivi.constants.AppleMusicLyricsBlurKey
-import com.music.vivi.constants.LyricsLineSpacingKey
 import com.music.vivi.constants.LyricsScrollKey
 import com.music.vivi.constants.MiniPlayerBackgroundStyleKey
-import com.music.vivi.constants.ShowAudioQualityBadgeKey
 import com.music.vivi.constants.ShowCommentButtonKey
 import com.music.vivi.constants.EnableSettingsPopupKey
 
@@ -152,7 +147,7 @@ fun AppearanceSettings(
 
     val (selectedFontValue) = rememberPreference(
         SelectedFontKey,
-        defaultValue = AppFont.SYSTEM.value
+        defaultValue = AppFont.POPPINS.value
     )
     val (enableDynamicIcon, onEnableDynamicIconChange) = rememberPreference(
         EnableDynamicIconKey,
@@ -165,10 +160,6 @@ fun AppearanceSettings(
     val (enableHighRefreshRate, onEnableHighRefreshRateChange) = rememberPreference(
         EnableHighRefreshRateKey,
         defaultValue = true
-    )
-    val (showAudioQualityBadge, onShowAudioQualityBadgeChange) = rememberPreference(
-        ShowAudioQualityBadgeKey,
-        defaultValue = false
     )
     val (selectedThemeColorInt) = rememberPreference(
         SelectedThemeColorKey,
@@ -202,21 +193,13 @@ fun AppearanceSettings(
         UseNewPlayerDesignKey,
         defaultValue = false
     )
-    val (usePlayerV2, onUsePlayerV2Change) = rememberPreference(
-        com.music.vivi.constants.UsePlayerV2Key,
-        defaultValue = true
+    val (hideOldPlayerVolumeSlider, onHideOldPlayerVolumeSliderChange) = rememberPreference(
+        HideOldPlayerVolumeSliderKey,
+        defaultValue = false
     )
     
-    val (animatedCovers, onAnimatedCoversChange) = rememberPreference(com.music.vivi.constants.AnimatedCoversKey, defaultValue = false)
-    val (musicVideo, onMusicVideoChange) = rememberPreference(com.music.vivi.constants.MusicVideoKey, defaultValue = false)
-    val (usePlayerV3, onUsePlayerV3Change) = rememberPreference(UsePlayerV3Key, defaultValue = false)
-    val currentPlayerDesign = remember(useNewPlayerDesign, usePlayerV2, usePlayerV3) {
-        when {
-            usePlayerV2 && usePlayerV3 -> PlayerDesignOption.V3
-            usePlayerV2 -> PlayerDesignOption.V2
-            useNewPlayerDesign -> PlayerDesignOption.NEW
-            else -> PlayerDesignOption.CLASSIC
-        }
+    val currentPlayerDesign = remember(useNewPlayerDesign) {
+        if (useNewPlayerDesign) PlayerDesignOption.NEW else PlayerDesignOption.CLASSIC
     }
     var showPlayerDesignDialog by rememberSaveable { mutableStateOf(false) }
     
@@ -248,6 +231,10 @@ fun AppearanceSettings(
         HidePlayerThumbnailKey,
         defaultValue = false
     )
+    val (hidePlayerStatusBar, onHidePlayerStatusBarChange) = rememberPreference(
+        HidePlayerStatusBarKey,
+        defaultValue = false
+    )
     val (showPlayerThumbnailShadow, onShowPlayerThumbnailShadowChange) = rememberPreference(
         ShowPlayerThumbnailShadowKey,
         defaultValue = false
@@ -265,6 +252,10 @@ fun AppearanceSettings(
             PlayerBackgroundStyleKey,
             defaultValue = PlayerBackgroundStyle.LIVE_MESH,
         )
+    val (appleMusicFitImage, onAppleMusicFitImageChange) = rememberPreference(
+        AppleMusicFitImageKey,
+        defaultValue = false,
+    )
     val (miniPlayerBackground, onMiniPlayerBackgroundChange) =
         rememberEnumPreference(
             MiniPlayerBackgroundStyleKey,
@@ -288,21 +279,10 @@ fun AppearanceSettings(
         LyricsScrollKey,
         defaultValue = true
     )
-    val (lyricsAnimationStyleName, onLyricsAnimationStyleNameChange) = rememberPreference(
+    val (lyricsAnimationStyle, onLyricsAnimationStyleChange) = rememberEnumPreference(
         LyricsAnimationStyleKey,
-        defaultValue = LyricsAnimationStyle.Default.name
+        defaultValue = LyricsAnimationStyle.VIVIMUSIC_1
     )
-    // fromString convierte tambien los valores viejos guardados (FADE, GLOW, METRO_LYRICS...).
-    val lyricsAnimationStyle = LyricsAnimationStyle.fromString(lyricsAnimationStyleName)
-    val onLyricsAnimationStyleChange: (LyricsAnimationStyle) -> Unit = { onLyricsAnimationStyleNameChange(it.name) }
-    val (lyricsTextSize, onLyricsTextSizeChange) = rememberPreference(LyricsTextSizeKey, defaultValue = 24f)
-    val (lyricsLineSpacing, onLyricsLineSpacingChange) = rememberPreference(LyricsLineSpacingKey, defaultValue = 1.3f)
-    val (appleMusicLyricsBlur, onAppleMusicLyricsBlurChange) = rememberPreference(AppleMusicLyricsBlurKey, defaultValue = true)
-    val (lyricsRealTiming, onLyricsRealTimingChange) = rememberPreference(com.music.vivi.constants.LyricsActiveByRealTimingKey, defaultValue = true)
-    val (lyricsProgressiveBlur, onLyricsProgressiveBlurChange) = rememberPreference(com.music.vivi.constants.LyricsProgressiveBlurKey, defaultValue = false)
-    val (lyricsPlusLighter, onLyricsPlusLighterChange) = rememberPreference(com.music.vivi.constants.LyricsPlusLighterKey, defaultValue = false)
-    val (lyricsAutoSyllables, onLyricsAutoSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAutoSyllablesKey, defaultValue = true)
-    val (lyricsAudioSyllables, onLyricsAudioSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, defaultValue = true)
     val (swipeLyrics, onSwipeLyricsChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)
     val (enableLyricsThumbnailPlayPause, onEnableLyricsThumbnailPlayPauseChange) = rememberPreference(EnableLyricsThumbnailPlayPauseKey, defaultValue = false)
 
@@ -342,7 +322,7 @@ fun AppearanceSettings(
     )
     val (frostedNavBar, onFrostedNavBarChange) = rememberPreference(
         FrostedBarsKey,
-        defaultValue = false
+        defaultValue = true
     )
     val (frostedMiniPlayer, onFrostedMiniPlayerChange) = rememberPreference(
         FrostedMiniPlayerKey,
@@ -350,27 +330,17 @@ fun AppearanceSettings(
     )
 
     // Density scale preferences
-    val context = activity as Context
-    val sharedPreferences = remember { context.getSharedPreferences("vivimusic_settings", Context.MODE_PRIVATE) }
-    val prefDensityScale = remember(sharedPreferences) {
-        sharedPreferences.getFloat("density_scale_factor", 1.0f)
-    }
-    val (densityScale) = rememberPreference(DensityScaleKey, defaultValue = prefDensityScale)
+    val (densityScale, onDensityScaleChange) = rememberPreference(DensityScaleKey, defaultValue = 1.0f)
+    val (enableLandscapeScaling, onEnableLandscapeScalingChange) = rememberPreference(
+        EnableLandscapeScalingKey,
+        defaultValue = true
+    )
     var showDensityScaleDialog by rememberSaveable { mutableStateOf(false) }
-    val densityScope = rememberCoroutineScope()
 
-    val onDensityScaleChange: (Float) -> Unit = { newScale ->
-        if (newScale != densityScale) {
-            densityScope.launch {
-                // Save first: recreating the screen cancels this scope
-                context.dataStore.edit { it[DensityScaleKey] = newScale }
-                // DensityScaler reads SharedPreferences on startup
-                sharedPreferences.edit { putFloat("density_scale_factor", newScale) }
-                DensityScaler.setScale(context, newScale)
-                (context as? Activity)?.recreate()
-            }
-        }
-    }
+    val (listenTogetherInTopBar, onListenTogetherInTopBarChange) = rememberPreference(
+        ListenTogetherInTopBarKey,
+        defaultValue = true
+    )
 
     val (swipeToSong, onSwipeToSongChange) = rememberPreference(
         SwipeToSongKey,
@@ -403,9 +373,7 @@ fun AppearanceSettings(
         defaultValue = true
     )
 
-    val availableBackgroundStyles = PlayerBackgroundStyle.entries.filter {
-        it != PlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    }
+    val availableBackgroundStyles = PlayerBackgroundStyle.entries
 
     val availableMiniPlayerBackgroundStyles = availableBackgroundStyles.filter { 
         it != PlayerBackgroundStyle.APPLE_MUSIC 
@@ -425,24 +393,10 @@ fun AppearanceSettings(
             onSelect = { option ->
                 when (option) {
                     PlayerDesignOption.CLASSIC -> {
-                        onUsePlayerV3Change(false)
-                        onUsePlayerV2Change(false)
                         onUseNewPlayerDesignChange(false)
                     }
                     PlayerDesignOption.NEW -> {
-                        onUsePlayerV3Change(false)
-                        onUsePlayerV2Change(false)
                         onUseNewPlayerDesignChange(true)
-                    }
-                    PlayerDesignOption.V3 -> {
-                        onUsePlayerV3Change(true)
-                        onUsePlayerV2Change(true)
-                        onUseNewPlayerDesignChange(false)
-                    }
-                    PlayerDesignOption.V2 -> {
-                        onUsePlayerV3Change(false)
-                        onUsePlayerV2Change(true)
-                        onUseNewPlayerDesignChange(false)
                     }
                 }
                 showPlayerDesignDialog = false
@@ -454,8 +408,6 @@ fun AppearanceSettings(
                 when (it) {
                     PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
                     PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
-                    PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
-                    PlayerDesignOption.V3 -> stringResource(R.string.player_v3)
                 }
             }
         )
@@ -516,14 +468,6 @@ fun AppearanceSettings(
         mutableStateOf(false)
     }
 
-    var showLyricsTextSizeDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    var showLyricsLineSpacingDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     if (showLyricsPositionDialog) {
         EnumDialog(
             onDismiss = { showLyricsPositionDialog = false },
@@ -555,137 +499,13 @@ fun AppearanceSettings(
             current = lyricsAnimationStyle,
             values = LyricsAnimationStyle.values().toList(),
             valueText = {
-                lyricsAnimationStyleLabel(it)
+                when (it) {
+                    LyricsAnimationStyle.NONE -> stringResource(R.string.none)
+                    LyricsAnimationStyle.VIVIMUSIC_1 -> stringResource(R.string.vivimusic_1)
+                    LyricsAnimationStyle.METRO_LYRICS -> stringResource(R.string.lyrics_animation_metro)
+                }
             }
         )
-    }
-
-    if (showLyricsTextSizeDialog) {
-        var tempTextSize by remember { mutableFloatStateOf(lyricsTextSize) }
-        
-        DefaultDialog(
-            onDismiss = { 
-                tempTextSize = lyricsTextSize
-                showLyricsTextSizeDialog = false 
-            },
-            buttons = {
-                TextButton(
-                    onClick = { 
-                        tempTextSize = 24f
-                    }
-                ) {
-                    Text(stringResource(R.string.reset))
-                }
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                TextButton(
-                    onClick = { 
-                        tempTextSize = lyricsTextSize
-                        showLyricsTextSizeDialog = false 
-                    }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-                TextButton(
-                    onClick = { 
-                        onLyricsTextSizeChange(tempTextSize)
-                        showLyricsTextSizeDialog = false 
-                    }
-                ) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            }
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.lyrics_text_size),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Text(
-                    text = "${tempTextSize.roundToInt()} sp",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Slider(
-                    value = tempTextSize,
-                    onValueChange = { tempTextSize = it },
-                    valueRange = 16f..36f,
-                    steps = 19,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-
-    if (showLyricsLineSpacingDialog) {
-        var tempLineSpacing by remember { mutableFloatStateOf(lyricsLineSpacing) }
-        
-        DefaultDialog(
-            onDismiss = { 
-                tempLineSpacing = lyricsLineSpacing
-                showLyricsLineSpacingDialog = false 
-            },
-            buttons = {
-                TextButton(
-                    onClick = { 
-                        tempLineSpacing = 1.3f
-                    }
-                ) {
-                    Text(stringResource(R.string.reset))
-                }
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                TextButton(
-                    onClick = { 
-                        tempLineSpacing = lyricsLineSpacing
-                        showLyricsLineSpacingDialog = false 
-                    }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-                TextButton(
-                    onClick = { 
-                        onLyricsLineSpacingChange(tempLineSpacing)
-                        showLyricsLineSpacingDialog = false 
-                    }
-                ) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            }
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.lyrics_line_spacing),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Text(
-                    text = "${String.format("%.1f", tempLineSpacing)}x",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Slider(
-                    value = tempLineSpacing,
-                    onValueChange = { tempLineSpacing = it },
-                    valueRange = 1.0f..4.0f,
-                    steps = 59,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
     }
 
     if (showPlayerButtonsStyleDialog) {
@@ -774,7 +594,6 @@ fun AppearanceSettings(
                     NavigationTab.HOME -> stringResource(R.string.home)
                     NavigationTab.SEARCH -> stringResource(R.string.search)
                     NavigationTab.LIBRARY -> stringResource(R.string.filter_library)
-                    NavigationTab.LOCAL -> stringResource(R.string.local_music)
                 }
             }
         )
@@ -829,7 +648,7 @@ fun AppearanceSettings(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = scale.label,
+                            text = stringResource(densityScaleLabelRes(scale)),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (densityScale == scale.value) {
                                 MaterialTheme.colorScheme.primary
@@ -1035,31 +854,29 @@ fun AppearanceSettings(
                             .clip(RoundedCornerShape(16.dp))
                             .border(
                                 1.dp,
-                                if (sliderStyle == SliderStyle.EXPRESSIVE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                if (sliderStyle == SliderStyle.THIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                 RoundedCornerShape(16.dp)
                             )
                             .clickable {
-                                onSliderStyleChange(SliderStyle.EXPRESSIVE)
+                                onSliderStyleChange(SliderStyle.THIN)
                                 onSquigglySliderChange(false)
                                 showSliderOptionDialog = false
                             }
                             .padding(12.dp)
                     ) {
                         val sliderValue = 0.5f
-                        ExpressiveWavySlider(
-                            value = { sliderValue },
+                        ThinSlider(
+                            value = sliderValue,
                             valueRange = 0f..1f,
                             onValueChange = { /* preview only */ },
-                            modifier = Modifier.weight(1f),
+                            colors = sliderPreviewColors,
                             enabled = false,
-                            isPlaying = true,
-                            activeTrackColor = sliderPreviewColors.activeTrackColor,
-                            thumbColor = sliderPreviewColors.thumbColor,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = stringResource(R.string.expressive_wavy),
+                            text = stringResource(R.string.thin_slider),
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1071,8 +888,8 @@ fun AppearanceSettings(
 
     Column(
         Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
             .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
             .padding(horizontal = 16.dp),
     ) {
         ExpressiveSettingGroup(
@@ -1104,6 +921,7 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
                         title = { Text(stringResource(R.string.theme)) },
+                        searchKey = R.string.theme,
                         onClick = { navController.navigate("settings/appearance/theme") }
                     )
                 )
@@ -1111,10 +929,11 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.alphabet_cyrillic),
                         title = { Text(stringResource(R.string.app_font)) },
+                        searchKey = R.string.app_font,
                         description = {
                             val fontLabel = when (AppFont.fromValue(selectedFontValue)) {
+                                AppFont.POPPINS -> stringResource(R.string.font_poppins)
                                 AppFont.SYSTEM -> stringResource(R.string.font_system)
-                                AppFont.SF_PRO -> stringResource(R.string.font_sf_pro)
                                 AppFont.OUTFIT -> stringResource(R.string.font_outfit)
                                 AppFont.PLUS_JAKARTA_SANS -> stringResource(R.string.font_plus_jakarta_sans)
                                 AppFont.CUSTOM -> stringResource(R.string.font_custom)
@@ -1128,6 +947,7 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.speed),
                         title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
+                        searchKey = R.string.enable_high_refresh_rate,
                         description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
                         trailingContent = {
                             Switch(
@@ -1151,8 +971,9 @@ fun AppearanceSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.settings), // Or tuning/setting generic icon
-                        title = { Text("Enable Settings Dropdown") },
-                        description = { Text("Show a Material 3 dropdown menu when clicking the settings icon on the home screen") },
+                        title = { Text(stringResource(R.string.enable_settings_dropdown)) },
+                        searchKey = R.string.enable_settings_dropdown,
+                        description = { Text(stringResource(R.string.enable_settings_dropdown_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = enableSettingsPopup,
@@ -1190,6 +1011,7 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.nav_bar),
                         title = { Text(stringResource(R.string.mini_player)) },
+                        searchKey = R.string.mini_player,
                         description = {
                             Text(
                                 text = when (currentMiniPlayerDesign) {
@@ -1206,6 +1028,7 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.contrast),
                         title = { Text(stringResource(R.string.pure_black_mini_player)) },
+                        searchKey = R.string.pure_black_mini_player,
                         trailingContent = {
                             Switch(
                                 checked = pureBlackMiniPlayer,
@@ -1227,7 +1050,29 @@ fun AppearanceSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
+                        title = { Text(stringResource(R.string.miniplayer_background_style)) },
+                        searchKey = R.string.miniplayer_background_style,
+                        description = {
+                            Text(
+                                when (miniPlayerBackground) {
+                                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
+                                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                                    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
+                                    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
+                                    else -> stringResource(R.string.follow_theme)
+                                }
+                            )
+                        },
+                        enabled = !frostedMiniPlayer,
+                        onClick = if (!frostedMiniPlayer) ({ showMiniPlayerBackgroundDialog = true }) else null
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.blur_on),
                         title = { Text(stringResource(R.string.frosted_miniplayer)) },
+                        searchKey = R.string.frosted_miniplayer,
                         description = { Text(stringResource(R.string.frosted_miniplayer_desc)) },
                         trailingContent = {
                             Switch(
@@ -1245,26 +1090,6 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onFrostedMiniPlayerChange(!frostedMiniPlayer) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text(stringResource(R.string.miniplayer_background_style)) },
-                        description = {
-                            Text(
-                                when (miniPlayerBackground) {
-                                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                                    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-                                    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
-                                    else -> stringResource(R.string.follow_theme)
-                                }
-                            )
-                        },
-                        enabled = !frostedMiniPlayer,
-                        onClick = if (!frostedMiniPlayer) ({ showMiniPlayerBackgroundDialog = true }) else null
                     )
                 )
             }
@@ -1286,13 +1111,12 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.palette),
                     title = { Text(stringResource(R.string.player_design)) },
+                    searchKey = R.string.player_design,
                     description = {
                         Text(
                             when (currentPlayerDesign) {
                                 PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
                                 PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
-                                PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
-                                PlayerDesignOption.V3 -> stringResource(R.string.player_v3)
                             }
                         )
                     },
@@ -1301,6 +1125,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.gradient),
                     title = { Text(stringResource(R.string.player_background_style)) },
+                    searchKey = R.string.player_background_style,
                     description = {
                         Text(
                             when (playerBackground) {
@@ -1315,31 +1140,62 @@ fun AppearanceSettings(
                     },
                     onClick = { showPlayerBackgroundDialog = true }
                 ),
-                if (!useNewPlayerDesign && !usePlayerV2) {
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.tune),
-                        title = { Text(stringResource(R.string.show_audio_quality_badge)) },
-                        trailingContent = {
-                            Switch(
-                                checked = showAudioQualityBadge,
-                                onCheckedChange = onShowAudioQualityBadgeChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (showAudioQualityBadge) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onShowAudioQualityBadgeChange(!showAudioQualityBadge) }
-                    )
-                } else null,
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.volume_off),
+                    title = { Text(stringResource(R.string.hide_old_player_volume_slider)) },
+                    searchKey = R.string.hide_old_player_volume_slider,
+                    description = { Text(stringResource(R.string.hide_old_player_volume_slider_desc)) },
+                    enabled = !useNewPlayerDesign,
+                    trailingContent = {
+                        Switch(
+                            checked = hideOldPlayerVolumeSlider,
+                            onCheckedChange = onHideOldPlayerVolumeSliderChange,
+                            enabled = !useNewPlayerDesign,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (hideOldPlayerVolumeSlider) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = if (!useNewPlayerDesign) {
+                        { onHideOldPlayerVolumeSliderChange(!hideOldPlayerVolumeSlider) }
+                    } else null
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.image),
+                    title = { Text(stringResource(R.string.apple_music_fit_image)) },
+                    searchKey = R.string.apple_music_fit_image,
+                    description = { Text(stringResource(R.string.apple_music_fit_image_desc)) },
+                    enabled = !useNewPlayerDesign && playerBackground == PlayerBackgroundStyle.APPLE_MUSIC,
+                    trailingContent = {
+                        Switch(
+                            checked = appleMusicFitImage,
+                            onCheckedChange = onAppleMusicFitImageChange,
+                            enabled = !useNewPlayerDesign && playerBackground == PlayerBackgroundStyle.APPLE_MUSIC,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (appleMusicFitImage) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = if (!useNewPlayerDesign && playerBackground == PlayerBackgroundStyle.APPLE_MUSIC) {
+                        { onAppleMusicFitImageChange(!appleMusicFitImage) }
+                    } else null
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.hide_image),
                     title = { Text(stringResource(R.string.hide_player_thumbnail)) },
+                    searchKey = R.string.hide_player_thumbnail,
                     description = { Text(stringResource(R.string.hide_player_thumbnail_desc)) },
                     trailingContent = {
                         Switch(
@@ -1359,26 +1215,31 @@ fun AppearanceSettings(
                     onClick = { onHidePlayerThumbnailChange(!hidePlayerThumbnail) }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.palette),
-                    title = { Text(stringResource(R.string.animated_covers)) },
-                    description = { Text(stringResource(R.string.animated_covers_desc)) },
+                    icon = painterResource(R.drawable.hide_image),
+                    title = { Text(stringResource(R.string.hide_player_status_bar)) },
+                    searchKey = R.string.hide_player_status_bar,
+                    description = { Text(stringResource(R.string.hide_player_status_bar_desc)) },
                     trailingContent = {
-                        Switch(checked = animatedCovers, onCheckedChange = onAnimatedCoversChange)
+                        Switch(
+                            checked = hidePlayerStatusBar,
+                            onCheckedChange = onHidePlayerStatusBarChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (hidePlayerStatusBar) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
                     },
-                    onClick = { onAnimatedCoversChange(!animatedCovers) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.palette),
-                    title = { Text(stringResource(R.string.music_video)) },
-                    description = { Text(stringResource(R.string.music_video_desc)) },
-                    trailingContent = {
-                        Switch(checked = musicVideo, onCheckedChange = onMusicVideoChange)
-                    },
-                    onClick = { onMusicVideoChange(!musicVideo) }
+                    onClick = { onHidePlayerStatusBarChange(!hidePlayerStatusBar) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.contrast),
                     title = { Text(stringResource(R.string.show_player_thumbnail_shadow)) },
+                    searchKey = R.string.show_player_thumbnail_shadow,
                     description = { Text(stringResource(R.string.show_player_thumbnail_shadow_desc)) },
                     trailingContent = {
                         Switch(
@@ -1401,10 +1262,11 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.sliders),
                         title = { Text(stringResource(R.string.player_thumbnail_shadow_depth)) },
+                        searchKey = R.string.player_thumbnail_shadow_depth,
                         description = {
                             Column {
                                 Text(stringResource(R.string.player_thumbnail_shadow_depth_desc))
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Text("${playerThumbnailShadowElevation.roundToInt()}dp")
                                 Slider(
                                     value = playerThumbnailShadowElevation,
                                     onValueChange = onPlayerThumbnailShadowElevationChange,
@@ -1412,19 +1274,13 @@ fun AppearanceSettings(
                                     steps = 10
                                 )
                             }
-                        },
-                        trailingContent = {
-                            Text(
-                                text = "${playerThumbnailShadowElevation.roundToInt()}dp",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     )
                 } else null,
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.image),
                     title = { Text(stringResource(R.string.thumbnail_corner_radius)) },
+                    searchKey = R.string.thumbnail_corner_radius,
                     description = { Text(stringResource(R.string.thumbnail_corner_radius_desc)) },
                     trailingContent = {
                         Text(
@@ -1438,6 +1294,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.crop),
                     title = { Text(stringResource(R.string.crop_album_art)) },
+                    searchKey = R.string.crop_album_art,
                     description = { Text(stringResource(R.string.crop_album_art_desc)) },
                     trailingContent = {
                         Switch(
@@ -1459,6 +1316,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.palette),
                     title = { Text(stringResource(R.string.player_buttons_style)) },
+                    searchKey = R.string.player_buttons_style,
                     description = {
                         Text(
                             when (playerButtonsStyle) {
@@ -1473,23 +1331,30 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.sliders),
                     title = { Text(stringResource(R.string.player_slider_style)) },
+                    searchKey = R.string.player_slider_style,
                     description = {
                         Text(
-                            when (sliderStyle) {
-                                SliderStyle.DEFAULT -> stringResource(R.string.default_)
-                                SliderStyle.WAVY -> if (squigglySlider) stringResource(R.string.squiggly) else stringResource(
-                                    R.string.wavy
-                                )
-                                SliderStyle.SLIM -> stringResource(R.string.slim)
-                                SliderStyle.EXPRESSIVE -> stringResource(R.string.expressive_wavy)
+                            if (useNewPlayerDesign) {
+                                when (sliderStyle) {
+                                    SliderStyle.DEFAULT -> stringResource(R.string.default_)
+                                    SliderStyle.WAVY -> if (squigglySlider) stringResource(R.string.squiggly) else stringResource(
+                                        R.string.wavy
+                                    )
+                                    SliderStyle.SLIM -> stringResource(R.string.slim)
+                                    SliderStyle.THIN -> stringResource(R.string.thin_slider)
+                                }
+                            } else {
+                                stringResource(R.string.thin_slider)
                             }
                         )
                     },
-                    onClick = { showSliderOptionDialog = true }
+                    enabled = useNewPlayerDesign,
+                    onClick = if (useNewPlayerDesign) ({ showSliderOptionDialog = true }) else null
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.swipe),
                     title = { Text(stringResource(R.string.enable_swipe_thumbnail)) },
+                    searchKey = R.string.enable_swipe_thumbnail,
                     trailingContent = {
                         Switch(
                             checked = swipeThumbnail,
@@ -1508,30 +1373,34 @@ fun AppearanceSettings(
                     onClick = { onSwipeThumbnailChange(!swipeThumbnail) }
                 ),
 
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.image),
-                    title = { Text(stringResource(R.string.rotating_thumbnail)) },
-                    description = { Text(stringResource(R.string.rotating_thumbnail_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = rotatingThumbnail,
-                            onCheckedChange = onRotatingThumbnailChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (rotatingThumbnail) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onRotatingThumbnailChange(!rotatingThumbnail) }
-                ),
+                if (useNewPlayerDesign) {
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.image),
+                        title = { Text(stringResource(R.string.rotating_thumbnail)) },
+                        searchKey = R.string.rotating_thumbnail,
+                        description = { Text(stringResource(R.string.rotating_thumbnail_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = rotatingThumbnail,
+                                onCheckedChange = onRotatingThumbnailChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (rotatingThumbnail) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onRotatingThumbnailChange(!rotatingThumbnail) }
+                    )
+                } else null,
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.chat_msg),
                     title = { Text(stringResource(R.string.show_comment_button)) },
+                    searchKey = R.string.show_comment_button,
                     description = { Text(stringResource(R.string.show_comment_button_description)) },
                     trailingContent = {
                         Switch(
@@ -1554,6 +1423,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.tune),
                     title = { Text(stringResource(R.string.swipe_sensitivity)) },
+                    searchKey = R.string.swipe_sensitivity,
                     description = {
                         Text(
                             stringResource(
@@ -1653,6 +1523,7 @@ fun AppearanceSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.album),
                         title = { Text(stringResource(R.string.use_expressive_album_design)) },
+                        searchKey = R.string.use_expressive_album_design,
                         description = { Text(stringResource(R.string.use_expressive_album_design_desc)) },
                         trailingContent = {
                             Switch(
@@ -1677,6 +1548,7 @@ fun AppearanceSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.image),
                             title = { Text(stringResource(R.string.show_song_thumbnail_in_list)) },
+                            searchKey = R.string.show_song_thumbnail_in_list,
                             description = { Text(stringResource(R.string.show_song_thumbnail_in_list_desc)) },
                             trailingContent = {
                                 Checkbox(
@@ -1699,6 +1571,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_text_position)) },
+                    searchKey = R.string.lyrics_text_position,
                     description = {
                         Text(
                             when (lyricsPosition) {
@@ -1713,135 +1586,22 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_animation_style)) },
+                    searchKey = R.string.lyrics_animation_style,
                     description = {
                         Text(
-                            lyricsAnimationStyleLabel(lyricsAnimationStyle)
+                            when (lyricsAnimationStyle) {
+                                LyricsAnimationStyle.NONE -> stringResource(R.string.none)
+                                LyricsAnimationStyle.VIVIMUSIC_1 -> stringResource(R.string.vivimusic_1)
+                                LyricsAnimationStyle.METRO_LYRICS -> stringResource(R.string.lyrics_animation_metro)
+                            }
                         )
                     },
                     onClick = { showLyricsAnimationStyleDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_real_timing)) },
-                    description = { Text(stringResource(R.string.lyrics_real_timing_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsRealTiming,
-                            onCheckedChange = onLyricsRealTimingChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRealTiming) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onLyricsRealTimingChange(!lyricsRealTiming) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_auto_syllables)) },
-                    description = { Text(stringResource(R.string.lyrics_auto_syllables_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsAutoSyllables,
-                            onCheckedChange = onLyricsAutoSyllablesChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsAutoSyllables) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onLyricsAutoSyllablesChange(!lyricsAutoSyllables) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_audio_syllables)) },
-                    description = { Text(stringResource(R.string.lyrics_audio_syllables_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsAudioSyllables,
-                            onCheckedChange = onLyricsAudioSyllablesChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsAudioSyllables) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onLyricsAudioSyllablesChange(!lyricsAudioSyllables) }
-                ),
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    Material3SettingsItem(
-                        icon = painterResource(R.drawable.lyrics),
-                        title = { Text(stringResource(R.string.lyrics_progressive_blur)) },
-                        description = { Text(stringResource(R.string.lyrics_progressive_blur_desc)) },
-                        trailingContent = {
-                            Switch(
-                                checked = lyricsProgressiveBlur,
-                                onCheckedChange = onLyricsProgressiveBlurChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (lyricsProgressiveBlur) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onLyricsProgressiveBlurChange(!lyricsProgressiveBlur) }
-                    )
-                } else null,
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_plus_lighter)) },
-                    description = { Text(stringResource(R.string.lyrics_plus_lighter_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsPlusLighter,
-                            onCheckedChange = onLyricsPlusLighterChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsPlusLighter) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onLyricsPlusLighterChange(!lyricsPlusLighter) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_text_size)) },
-                    description = { Text("${lyricsTextSize.roundToInt()} sp") },
-                    onClick = { showLyricsTextSizeDialog = true }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_line_spacing)) },
-                    description = { Text("${String.format("%.1f", lyricsLineSpacing)}x") },
-                    onClick = { showLyricsLineSpacingDialog = true }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_click_change)) },
+                    searchKey = R.string.lyrics_click_change,
                     trailingContent = {
                         Switch(
                             checked = lyricsClick,
@@ -1862,6 +1622,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_auto_scroll)) },
+                    searchKey = R.string.lyrics_auto_scroll,
                     trailingContent = {
                         Switch(
                             checked = lyricsScroll,
@@ -1882,6 +1643,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.swipe),
                     title = { Text(stringResource(R.string.lyrics_swipe_to_change_song)) },
+                    searchKey = R.string.lyrics_swipe_to_change_song,
                     description = { Text(stringResource(R.string.lyrics_swipe_to_change_song_desc)) },
                     trailingContent = {
                         Switch(
@@ -1903,6 +1665,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.play),
                     title = { Text(stringResource(R.string.lyrics_thumbnail_play_pause)) },
+                    searchKey = R.string.lyrics_thumbnail_play_pause,
                     description = { Text(stringResource(R.string.lyrics_thumbnail_play_pause_desc)) },
                     trailingContent = {
                         Switch(
@@ -1932,13 +1695,13 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.nav_bar),
                     title = { Text(stringResource(R.string.default_open_tab)) },
+                    searchKey = R.string.default_open_tab,
                     description = {
                         Text(
                             when (defaultOpenTab) {
                                 NavigationTab.HOME -> stringResource(R.string.home)
                                 NavigationTab.SEARCH -> stringResource(R.string.search)
                                 NavigationTab.LIBRARY -> stringResource(R.string.filter_library)
-                                NavigationTab.LOCAL -> stringResource(R.string.local_music)
                             }
                         )
                     },
@@ -1948,6 +1711,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.swipe),
                     title = { Text(stringResource(R.string.swipe_song_to_add)) },
+                    searchKey = R.string.swipe_song_to_add,
                     trailingContent = {
                         Switch(
                             checked = swipeToSong,
@@ -1968,6 +1732,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.swipe),
                     title = { Text(stringResource(R.string.swipe_song_to_remove)) },
+                    searchKey = R.string.swipe_song_to_remove,
                     trailingContent = {
                         Switch(
                             checked = swipeToRemoveSong,
@@ -1988,6 +1753,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.nav_bar),
                     title = { Text(stringResource(R.string.slim_navbar)) },
+                    searchKey = R.string.slim_navbar,
                     trailingContent = {
                         Switch(
                             checked = slimNav,
@@ -2008,6 +1774,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.nav_bar),
                     title = { Text(stringResource(R.string.floating_navbar)) },
+                    searchKey = R.string.floating_navbar,
                     description = { Text(stringResource(R.string.floating_navbar_desc)) },
                     trailingContent = {
                         Switch(
@@ -2027,8 +1794,9 @@ fun AppearanceSettings(
                     onClick = { onFloatingNavBarChange(!floatingNavBar) }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = painterResource(R.drawable.blur_on),
                     title = { Text(stringResource(R.string.frosted_navbar)) },
+                    searchKey = R.string.frosted_navbar,
                     description = { Text(stringResource(R.string.frosted_navbar_desc)) },
                     trailingContent = {
                         Switch(
@@ -2048,8 +1816,37 @@ fun AppearanceSettings(
                     onClick = { onFrostedNavBarChange(!frostedNavBar) }
                 ),
                 Material3SettingsItem(
+                    icon = painterResource(R.drawable.group_outlined),
+                    title = { Text(stringResource(R.string.listen_together_in_top_bar)) },
+                    searchKey = R.string.listen_together_in_top_bar,
+                    description = { Text(stringResource(R.string.listen_together_in_top_bar_desc)) },
+                    trailingContent = {
+                        val effectiveChecked = listenTogetherInTopBar && !floatingNavBar
+                        Switch(
+                            checked = effectiveChecked,
+                            enabled = !floatingNavBar,
+                            onCheckedChange = onListenTogetherInTopBarChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (effectiveChecked) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = {
+                        if (!floatingNavBar) {
+                            onListenTogetherInTopBarChange(!listenTogetherInTopBar)
+                        }
+                    }
+                ),
+                Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.grid_cell_size)) },
+                    searchKey = R.string.grid_cell_size,
                     description = {
                         Text(
                             when (gridItemSize) {
@@ -2063,10 +1860,33 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.display_density)) },
+                    searchKey = R.string.display_density,
                     description = {
-                        Text(DensityScale.fromValue(densityScale).label)
+                        Text(stringResource(densityScaleLabelRes(DensityScale.fromValue(densityScale))))
                     },
                     onClick = { showDensityScaleDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.grid_view),
+                    title = { Text(stringResource(R.string.enable_landscape_scaling)) },
+                    searchKey = R.string.enable_landscape_scaling,
+                    description = { Text(stringResource(R.string.enable_landscape_scaling_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableLandscapeScaling,
+                            onCheckedChange = onEnableLandscapeScalingChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableLandscapeScaling) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableLandscapeScalingChange(!enableLandscapeScaling) }
                 )
             )
         )
@@ -2079,6 +1899,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.favorite),
                     title = { Text(stringResource(R.string.show_liked_playlist)) },
+                    searchKey = R.string.show_liked_playlist,
                     trailingContent = {
                         Switch(
                             checked = showLikedPlaylist,
@@ -2099,6 +1920,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.offline),
                     title = { Text(stringResource(R.string.show_downloaded_playlist)) },
+                    searchKey = R.string.show_downloaded_playlist,
                     trailingContent = {
                         Switch(
                             checked = showDownloadedPlaylist,
@@ -2119,6 +1941,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.trending_up),
                     title = { Text(stringResource(R.string.show_top_playlist)) },
+                    searchKey = R.string.show_top_playlist,
                     trailingContent = {
                         Switch(
                             checked = showTopPlaylist,
@@ -2139,6 +1962,7 @@ fun AppearanceSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cached),
                     title = { Text(stringResource(R.string.show_cached_playlist)) },
+                    searchKey = R.string.show_cached_playlist,
                     trailingContent = {
                         Switch(
                             checked = showCachedPlaylist,
@@ -2187,7 +2011,6 @@ enum class NavigationTab {
     HOME,
     SEARCH,
     LIBRARY,
-    LOCAL,
 }
 
 enum class LyricsPosition {
@@ -2203,10 +2026,8 @@ enum class PlayerTextAlignment {
 
 
 enum class PlayerDesignOption {
-    CLASSIC
-    ,NEW
-    ,V2,
-    V3
+    CLASSIC,
+    NEW
 }
 
 enum class MiniPlayerDesignOption {
@@ -2215,11 +2036,14 @@ enum class MiniPlayerDesignOption {
     APPLE
 }
 
-@Composable
-private fun lyricsAnimationStyleLabel(style: LyricsAnimationStyle): String = when (style) {
-    LyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_style_apple)
-    LyricsAnimationStyle.BRACCATO -> stringResource(R.string.lyrics_style_braccato)
-    LyricsAnimationStyle.EXPRESSIVE -> stringResource(R.string.lyrics_style_expressive)
-    LyricsAnimationStyle.SIMPLE -> stringResource(R.string.lyrics_style_simple)
-    LyricsAnimationStyle.NONE -> stringResource(R.string.none)
-}
+private fun densityScaleLabelRes(scale: DensityScale): Int =
+    when (scale) {
+        DensityScale.EXTRA_LARGE -> R.string.density_extra_large
+        DensityScale.LARGE -> R.string.density_large
+        DensityScale.SLIGHTLY_LARGE -> R.string.density_slightly_large
+        DensityScale.NATIVE -> R.string.density_native
+        DensityScale.SLIGHTLY_COMPACT -> R.string.density_slightly_compact
+        DensityScale.COMPACT -> R.string.density_compact
+        DensityScale.VERY_COMPACT -> R.string.density_very_compact
+        DensityScale.ULTRA_COMPACT -> R.string.density_ultra_compact
+    }

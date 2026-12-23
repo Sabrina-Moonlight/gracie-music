@@ -245,6 +245,11 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(project(":innertube"))
+    implementation(project(":spotify"))
+    implementation(project(":shazamkit"))
+    implementation(project(":artistvideo"))
+    implementation(libs.protobuf.javalite)
+    implementation(libs.protobuf.kotlin.lite)
     implementation(project(":jiosaavn"))
     implementation(project(":lastfm"))
     implementation(project(":kizzy"))

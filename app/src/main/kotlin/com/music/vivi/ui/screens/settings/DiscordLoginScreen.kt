@@ -117,7 +117,7 @@ fun DiscordLoginScreen(navController: NavController) {
     )
 
     TopAppBar(
-        title = { Text(stringResource(R.string.lastfm_login)) },
+        title = { Text(stringResource(R.string.action_login)) },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,

@@ -14,20 +14,21 @@ import com.music.vivi.constants.PreferredLyricsProvider
  */
 object LyricsProviderRegistry {
     private val providerMap = mapOf(
-        "YouLyPlus"       to YouLyPlusLyricsProvider,
-        "Paxsenix"        to PaxSenixLyricsProvider,
-        "BetterLyrics"    to BetterLyricsProvider,
-        "BetterLyricsPortato" to BetterLyricsPortatoLyricsProvider,
+        "LrcRed"          to LrcRedLyricsProvider,
+        "LrcCx"           to LrcCxLyricsProvider,
         "LrcLib"          to LrcLibLyricsProvider,
+        "BetterLyrics"    to BetterLyricsProvider,
         "Kugou"           to KuGouLyricsProvider,
         "Unison"          to UnisonLyricsProvider,
         "BiniLyrics"      to BiniLyricsProvider,
-        "LrcRed"          to LrcRedLyricsProvider,
-        "LrcCx"           to LrcCxLyricsProvider,
         "Lyricsify"       to LyricsifyLyricsProvider,
+        "Spotify"         to SpotifyLyricsProvider,
+        "Paxsenix"        to PaxSenixLyricsProvider,
+        "BetterLyricsPortato" to BetterLyricsPortatoLyricsProvider,
         "YouTubeSubtitle" to YouTubeSubtitleLyricsProvider,
         "YouTubeMusic"    to YouTubeLyricsProvider,
         "Genius"          to GeniusLyricsProvider,
+        "YouLyPlus"       to YouLyPlusLyricsProvider,
     )
 
     val providerNames = providerMap.keys.toList()
@@ -43,20 +44,21 @@ object LyricsProviderRegistry {
         providers.filter { it in providerNames }.joinToString(",")
 
     fun getDefaultProviderOrder(): List<String> = listOf(
-        "YouLyPlus",
-        "Paxsenix",
-        "BetterLyrics",
-        "BetterLyricsPortato",
+        "LrcRed",
+        "LrcCx",
         "LrcLib",
+        "BetterLyrics",
         "Kugou",
         "Unison",
         "BiniLyrics",
-        "LrcRed",
-        "LrcCx",
         "Lyricsify",
+        "Spotify",
+        "Paxsenix",
+        "BetterLyricsPortato",
         "YouTubeSubtitle",
         "YouTubeMusic",
         "Genius",
+        "YouLyPlus",
     )
 
     fun getOrderedProviders(orderString: String): List<LyricsProvider> =
@@ -67,12 +69,13 @@ object LyricsProviderRegistry {
         PreferredLyricsProvider.LRCLIB           -> "LrcLib"
         PreferredLyricsProvider.KUGOU            -> "Kugou"
         PreferredLyricsProvider.BETTER_LYRICS    -> "BetterLyrics"
+        PreferredLyricsProvider.YOULYPLUS        -> "YouLyPlus"
         PreferredLyricsProvider.PAXSENIX         -> "Paxsenix"
         PreferredLyricsProvider.UNISON           -> "Unison"
-        PreferredLyricsProvider.SPOTIFY          -> "LrcLib"
+        PreferredLyricsProvider.SPOTIFY          -> "Spotify"
         PreferredLyricsProvider.BINI_LYRICS      -> "BiniLyrics"
+        PreferredLyricsProvider.LYRICSIFY        -> "Lyricsify"
         PreferredLyricsProvider.LRC_RED          -> "LrcRed"
-        PreferredLyricsProvider.YOULYPLUS        -> "YouLyPlus"
         PreferredLyricsProvider.YOUTUBE_SUBTITLE -> "YouTubeSubtitle"
         PreferredLyricsProvider.YOUTUBE_MUSIC    -> "YouTubeMusic"
     }
@@ -86,13 +89,14 @@ object LyricsProviderRegistry {
         "Kugou"           -> "KuGou"
         "Unison"          -> "Unison"
         "BiniLyrics"      -> "Bini Lyrics"
+        "Lyricsify"       -> "Lyricsify"
+        "Spotify"         -> "Spotify"
         "LrcRed"          -> "lrc.red"
         "LrcCx"           -> "LrcAPI"
-        "Lyricsify"       -> "Lyricsify"
-        "BetterLyricsPortato" -> "Better Lyrics (Portato)"
-        "Genius"          -> "Genius"
         "YouTubeSubtitle" -> "YouTube Subtitle"
         "YouTubeMusic"    -> "YouTube Music"
+        "BetterLyricsPortato" -> "Better Lyrics (Portato)"
+        "Genius"          -> "Genius"
         else              -> name
     }
 }

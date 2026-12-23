@@ -35,9 +35,11 @@ fun ImportLinkDialog(
     val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var progress by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<Int?>(null) }
-    var result by remember { mutableStateOf<PlaylistLinkImporter.Imported?>(null) }
+    var resultPlaylistId by remember { mutableStateOf<String?>(null) }
+    var resultAdded by remember { mutableStateOf(0) }
+    var resultTotal by remember { mutableStateOf(0) }
     val running = job != null
 
     fun cancel() {
@@ -46,16 +48,27 @@ fun ImportLinkDialog(
     }
 
     fun start() {
-        val url = PlaylistLinkImporter.extractLink(link)
-        if (url == null) {
+        val trimmed = link.trim()
+        if (trimmed.isEmpty()) {
             error = R.string.import_link_invalid
             return
         }
         error = null
         progress = null
+        resultPlaylistId = null
         job = scope.launch {
             try {
-                result = PlaylistLinkImporter.importPlaylist(database, url) { done, total -> progress = done to total }
+                val preview = PlaylistLinkImporter.fetchFromUrl(trimmed).getOrElse { e ->
+                    reportException(e)
+                    error = R.string.import_link_invalid
+                    return@launch
+                }
+                resultTotal = preview.songs.size
+                val playlistId = PlaylistLinkImporter.importPreview(database, preview) { percent ->
+                    progress = percent
+                }
+                resultPlaylistId = playlistId
+                resultAdded = preview.songs.size
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -68,14 +81,15 @@ fun ImportLinkDialog(
     }
 
     AlertDialog(
-        // Tocar fuera no cancela una importación en curso.
-        onDismissRequest = { if (!running) onDismiss() },
+        onDismissRequest = {
+            if (!running) onDismiss()
+        },
         title = { Text(stringResource(R.string.import_link_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val done = result
-                if (done != null) {
-                    Text(stringResource(R.string.import_link_done, done.added, done.total))
+                val doneId = resultPlaylistId
+                if (doneId != null) {
+                    Text(stringResource(R.string.import_link_done, resultAdded, resultTotal))
                 } else {
                     OutlinedTextField(
                         value = link,
@@ -89,15 +103,15 @@ fun ImportLinkDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (running) {
-                        val current = progress
-                        if (current == null) {
+                        val p = progress
+                        if (p == null) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         } else {
                             LinearProgressIndicator(
-                                progress = { current.first.toFloat() / current.second },
+                                progress = { p.coerceIn(0, 100) / 100f },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Text("${current.first} / ${current.second}")
+                            Text("$p%")
                         }
                     }
                     error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
@@ -105,11 +119,11 @@ fun ImportLinkDialog(
             }
         },
         confirmButton = {
-            val done = result
-            if (done != null) {
+            val doneId = resultPlaylistId
+            if (doneId != null) {
                 TextButton(onClick = {
                     onDismiss()
-                    onOpenPlaylist(done.playlistId)
+                    onOpenPlaylist(doneId)
                 }) { Text(stringResource(R.string.import_link_open)) }
             } else {
                 TextButton(onClick = { start() }, enabled = !running && link.isNotBlank()) {
@@ -119,7 +133,7 @@ fun ImportLinkDialog(
         },
         dismissButton = {
             TextButton(onClick = { cancel() }) {
-                Text(stringResource(if (result != null) R.string.import_link_close else R.string.cancel))
+                Text(stringResource(if (resultPlaylistId != null) R.string.import_link_close else R.string.cancel))
             }
         },
     )

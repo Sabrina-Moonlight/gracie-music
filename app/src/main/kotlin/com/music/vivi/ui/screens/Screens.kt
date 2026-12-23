@@ -45,7 +45,15 @@ sealed class Screens(
         route = "library"
     )
 
+    object ListenTogether : Screens(
+        titleId = R.string.together,
+        iconIdInactive = R.drawable.group_outlined,
+        iconIdActive = R.drawable.group_filled,
+        route = "listen_together"
+    )
+
     companion object {
+        // Gracie: Local en barra; ListenTogether por ruta (no fuerza barra)
         val MainScreens = listOf(Home, Search, Library, Local)
     }
 }

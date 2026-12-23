@@ -52,6 +52,8 @@ import com.music.vivi.models.toMediaMetadata
 import com.music.vivi.playback.queues.ListQueue
 import com.music.vivi.playback.queues.YouTubeQueue
 import com.music.vivi.ui.component.ChoiceChipsRow
+import com.music.vivi.ui.component.ExpressiveConnectedButtonGroup
+import com.music.vivi.ui.component.ExpressiveConnectedButtonItem
 import com.music.vivi.ui.component.HideOnScrollFAB
 import com.music.vivi.ui.component.IconButton
 import com.music.vivi.ui.component.LocalAlbumsGrid
@@ -432,6 +434,33 @@ fun StatsScreen(
                         contentDescription = null,
                     )
                 }
+            },
+            actions = {
+                ExpressiveConnectedButtonGroup(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .width(88.dp),
+                    items = listOf(
+                        ExpressiveConnectedButtonItem(
+                            onClick = { navController.navigate("settings/listening_summary") },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.history),
+                                contentDescription = stringResource(R.string.listening_summary),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        ExpressiveConnectedButtonItem(
+                            onClick = { navController.navigate("wrapped") },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.sparks),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    ),
+                )
             }
         )
     }

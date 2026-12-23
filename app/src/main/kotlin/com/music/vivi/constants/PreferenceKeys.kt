@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -25,6 +27,11 @@ val PureBlackKey = booleanPreferencesKey("pureBlack")
 val PureBlackMiniPlayerKey = booleanPreferencesKey("pureBlackMiniPlayer")
 val SelectedFontKey = stringPreferencesKey("selected_font")
 val CustomFontPathKey = stringPreferencesKey("custom_font_path")
+val CustomFontLightPathKey = stringPreferencesKey("custom_font_light_path")
+val CustomFontMediumPathKey = stringPreferencesKey("custom_font_medium_path")
+val CustomFontSemiBoldPathKey = stringPreferencesKey("custom_font_semibold_path")
+val CustomFontBoldPathKey = stringPreferencesKey("custom_font_bold_path")
+val CustomFontExtraBoldPathKey = stringPreferencesKey("custom_font_extrabold_path")
 
 enum class AppFont(val value: String) {
     SYSTEM("system"),
@@ -374,6 +381,45 @@ enum class PlayerBackgroundStyle {
 }
 
 val TopSize = stringPreferencesKey("topSize")
+
+enum class MyTopFilter {
+    ALL_TIME,
+    DAY,
+    WEEK,
+    MONTH,
+    YEAR,
+    ;
+
+    fun toTimeMillis(): Long =
+        when (this) {
+            DAY ->
+                LocalDateTime
+                    .now()
+                    .minusDays(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            WEEK ->
+                LocalDateTime
+                    .now()
+                    .minusWeeks(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            MONTH ->
+                LocalDateTime
+                    .now()
+                    .minusMonths(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            YEAR ->
+                LocalDateTime
+                    .now()
+                    .minusYears(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            ALL_TIME -> 0L
+        }
+}
+
 val HistoryDuration = floatPreferencesKey("historyDuration")
 
 val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")
@@ -708,6 +754,21 @@ val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
 // Portadas animadas
 val DataSaverBackupAnimatedCoversKey = booleanPreferencesKey("dataSaverBackupAnimatedCovers")
 val AnimatedCoversKey = booleanPreferencesKey("animatedCovers")
+val MaxMotionArtworkCacheSizeKey = intPreferencesKey("maxMotionArtworkCacheSize")
+val HidePlayerStatusBarKey = booleanPreferencesKey("hidePlayerStatusBar")
+val AppleMusicFitImageKey = booleanPreferencesKey("appleMusicFitImage")
+val HideOldPlayerVolumeSliderKey = booleanPreferencesKey("hideOldPlayerVolumeSlider")
+val VideoModeKey = booleanPreferencesKey("videoMode")
+val EnableVideoStreamingKey = booleanPreferencesKey("enableVideoStreaming")
+val CanvasLoadOnlyWifiKey = booleanPreferencesKey("canvasLoadOnlyWifi")
+val SpotifyCanvasEnabledKey = booleanPreferencesKey("spotifyCanvasEnabled")
+
+enum class MotionArtworkSource {
+    AUTO, APPLE, TIDAL, VIVI, OFF
+}
+val MotionArtworkSourceKey = stringPreferencesKey("motionArtworkSource")
+
+
 val MusicVideoKey = booleanPreferencesKey("musicVideo")
 val DataSaverBackupMusicVideoKey = booleanPreferencesKey("dataSaverBackupMusicVideo")
 
@@ -717,3 +778,19 @@ val ListenBrainzUsernameKey = stringPreferencesKey("listenbrainzUsername")
 val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenbrainzScrobblingEnable")
 val ListenBrainzUseNowPlayingKey = booleanPreferencesKey("listenbrainzUseNowPlaying")
 val ListenBrainzUseSendLikesKey = booleanPreferencesKey("listenbrainzUseSendLikes")
+
+val AdaptiveNetworkStreamingKey = booleanPreferencesKey("adaptiveNetworkStreaming")
+val MaxMusicVideoCacheSizeKey = intPreferencesKey("maxMusicVideoCacheSize")
+val DiscordUseDetailsKey = booleanPreferencesKey("discordUseDetails")
+val DiscordStatusKey = stringPreferencesKey("discordStatus")
+val DiscordButton1TextKey = stringPreferencesKey("discordButton1Text")
+val DiscordButton1VisibleKey = booleanPreferencesKey("discordButton1Visible")
+val DiscordButton2TextKey = stringPreferencesKey("discordButton2Text")
+val DiscordButton2VisibleKey = booleanPreferencesKey("discordButton2Visible")
+val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")
+val DiscordActivityNameKey = stringPreferencesKey("discordActivityName")
+val DiscordAdvancedModeKey = booleanPreferencesKey("discordAdvancedMode")
+val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
+val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
+val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
+val MaxSpotifyCanvasCacheSizeKey = intPreferencesKey("maxSpotifyCanvasCacheSize")

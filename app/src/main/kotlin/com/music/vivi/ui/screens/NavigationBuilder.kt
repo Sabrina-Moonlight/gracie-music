@@ -39,6 +39,11 @@ import com.music.vivi.ui.screens.playlist.OnlinePlaylistScreen
 import com.music.vivi.ui.screens.playlist.TopPlaylistScreen
 import com.music.vivi.ui.screens.search.OnlineSearchResult
 import com.music.vivi.ui.screens.search.SearchScreen
+import com.music.vivi.ui.screens.ListenTogetherScreen
+import com.music.vivi.ui.screens.ChartsScreen
+import com.music.vivi.ui.screens.recognition.RecognitionScreen
+import com.music.vivi.ui.screens.recognition.RecognitionHistoryScreen
+import com.music.vivi.ui.screens.DetailedListeningHistoryScreen
 import com.music.vivi.ui.screens.settings.AppearanceSettings
 import com.music.vivi.ui.screens.settings.FontSelectionScreen
 import com.music.vivi.ui.screens.settings.BackupAndRestore
@@ -47,6 +52,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.music.vivi.ui.screens.settings.ContentSettings
 import com.music.vivi.ui.screens.settings.DarkMode
 import com.music.vivi.ui.screens.settings.PlayerSettings
+import com.music.vivi.ui.screens.settings.integrations.ListenTogetherSettings
+import com.music.vivi.ui.screens.settings.VideoSettings
+import com.music.vivi.ui.screens.settings.MotionartworkSelection
+import com.music.vivi.ui.screens.settings.UpdateSettings
+import com.music.vivi.ui.screens.settings.AboutScreen
+import com.music.vivi.ui.screens.settings.AiSettings
+import com.music.vivi.ui.screens.settings.SpotifyScreen
+import com.music.vivi.ui.screens.settings.SpotifyLoginScreen
+import com.music.vivi.ui.screens.settings.SpotifyPlaylistScreen
+import com.music.vivi.ui.screens.settings.integrations.DiscordSettings
+import com.music.vivi.ui.screens.settings.integrations.LastFMSettings
+import com.music.vivi.ui.screens.settings.integrations.ListenBrainzSettings
+import com.music.vivi.ui.screens.settings.integrations.IntegrationScreen
 import com.music.vivi.ui.screens.settings.JioSettings
 import com.music.vivi.ui.screens.settings.SponsorBlockSettings
 import com.music.vivi.ui.screens.settings.PrivacySettings
@@ -103,6 +121,16 @@ fun NavGraphBuilder.navigationBuilder(
         LocalMusicScreen(navController)
     }
 
+    composable(Screens.ListenTogether.route) {
+        ListenTogetherScreen(navController, showTopBar = false)
+    }
+    composable(
+        route = "listen_together_from_topbar",
+    ) {
+        ListenTogetherScreen(navController, showTopBar = true)
+    }
+
+
     composable("mood_and_genres") {
         MoodAndGenresScreen(navController, scrollBehavior)
     }
@@ -114,6 +142,11 @@ fun NavGraphBuilder.navigationBuilder(
     composable("new_release") {
         NewReleaseScreen(navController, scrollBehavior)
     }
+
+    composable("charts_screen") {
+        ChartsScreen(navController)
+    }
+
 
     composable(
         route = "browse/{browseId}",
@@ -296,7 +329,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("settings") {
-        SettingsScreen(navController, scrollBehavior)
+        SettingsScreen(navController, scrollBehavior, homeViewModel)
     }
 
 
@@ -348,13 +381,28 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("settings/lastfm") {
-        com.music.vivi.ui.screens.settings.LastFmSettings(navController)
+        LastFMSettings(navController)
     }
     composable("settings/listenbrainz") {
-        com.music.vivi.ui.screens.settings.ListenBrainzSettings(navController)
+        ListenBrainzSettings(navController)
+    }
+    composable("settings/integrations/lastfm") {
+        LastFMSettings(navController)
+    }
+    composable("settings/integrations/listenbrainz") {
+        ListenBrainzSettings(navController)
+    }
+    composable("settings/integrations/discord") {
+        DiscordSettings(navController)
+    }
+    composable("settings/integrations") {
+        IntegrationScreen(navController)
+    }
+    composable("settings/integrations/listen_together") {
+        ListenTogetherSettings(navController)
     }
     composable("settings/discord") {
-        com.music.vivi.ui.screens.settings.DiscordSettings(navController)
+        DiscordSettings(navController)
     }
     composable("settings/discord/login") {
         com.music.vivi.ui.screens.settings.DiscordLoginScreen(navController)
@@ -392,6 +440,46 @@ fun NavGraphBuilder.navigationBuilder(
 
 
 
+
+
+    composable("settings/player/motionartwork") {
+        MotionartworkSelection(navController)
+    }
+    composable("settings/player/video") {
+        VideoSettings(navController)
+    }
+    composable("settings/ai") {
+        AiSettings(navController)
+    }
+    composable("settings/update") {
+        UpdateSettings(navController)
+    }
+    composable("settings/listening_summary") {
+        DetailedListeningHistoryScreen(navController)
+    }
+    composable("settings/about") {
+        AboutScreen(navController)
+    }
+    composable("settings/spotify") {
+        SpotifyScreen(navController)
+    }
+    composable("settings/integrations/spotify") {
+        SpotifyScreen(navController)
+    }
+    composable("settings/integrations/spotify/login") {
+        SpotifyLoginScreen(navController)
+    }
+    composable("settings/integrations/spotify/playlists") {
+        SpotifyPlaylistScreen(navController)
+    }
+
+
+    composable("recognition") {
+        RecognitionScreen(navController)
+    }
+    composable("recognition/history") {
+        RecognitionHistoryScreen(navController)
+    }
 
     composable("login") {
         LoginScreen(navController)

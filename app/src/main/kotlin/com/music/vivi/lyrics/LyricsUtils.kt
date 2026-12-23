@@ -6,21 +6,19 @@
 package com.music.vivi.lyrics
 
 import android.text.format.DateUtils
-import com.atilika.kuromoji.ipadic.Tokenizer
-import com.github.promeg.pinyinhelper.Pinyin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Suppress("RegExpRedundantEscape")
 object LyricsUtils {
-    val LINE_REGEX = "((\\[\\d\\d:\\d\\d\\.\\d{2,3}\\] ?)+)(.+)".toRegex()
-    val TIME_REGEX = "\\[(\\d\\d):(\\d\\d)\\.(\\d{2,3})\\]".toRegex()
+    val LINE_REGEX = "((\\[\\d{1,2}:\\d\\d\\.\\d{2,3}\\] ?)+)(.*?)".toRegex()
+    val TIME_REGEX = "\\[(\\d{1,2}):(\\d\\d)\\.(\\d{2,3})\\]".toRegex()
     
     // Regex for rich sync format: [MM:SS.mm]<MM:SS.mm> word <MM:SS.mm> word ...
-    private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.+)".toRegex()
-    // El texto de cada trozo conserva sus espacios (los de delante y los de detrás): dicen dónde acaba la palabra
-    private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>([^<]*)".toRegex()
+    private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.*?)".toRegex()
+    private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>\\s*([^<]+)".toRegex()
+    private val TRAILING_TIMESTAMP_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>\\s*$".toRegex()
     
     // Regex for agent and background markers
     private val AGENT_REGEX = "\\{agent:([^}]+)\\}".toRegex()
@@ -105,28 +103,6 @@ object LyricsUtils {
             "ᇂ" to "t", "ᇂᄋ" to "h", "ᇂᄂ" to "nn", "ᇂᄅ" to "nn", "ᇂᄆ" to "mm", "ᇂᄒ" to "t",
             "ᇂᄀ" to "k"
         )
-    )
-
-    private val DEVANAGARI_ROMAJI_MAP: Map<String, String> = mapOf(
-        "अ" to "a", "आ" to "aa", "इ" to "i", "ई" to "ee", "उ" to "u", "ऊ" to "oo",
-        "ऋ" to "ri", "ए" to "e", "ऐ" to "ai", "ओ" to "o", "औ" to "au",
-        "क" to "k", "ख" to "kh", "ग" to "g", "घ" to "gh", "ङ" to "ng",
-        "च" to "ch", "छ" to "chh", "ज" to "j", "झ" to "jh", "ञ" to "ny",
-        "ट" to "t", "ठ" to "th", "ड" to "d", "ढ" to "dh", "ण" to "n",
-        "त" to "t", "थ" to "th", "द" to "d", "ध" to "dh", "न" to "n",
-        "प" to "p", "फ" to "ph", "ब" to "b", "भ" to "bh", "म" to "m",
-        "य" to "y", "र" to "r", "ल" to "l", "व" to "v",
-        "श" to "sh", "ष" to "sh", "स" to "s", "ह" to "h",
-        "क्ष" to "ksh", "त्र" to "tr", "ज्ञ" to "gy", "श्र" to "shr",
-        "ा" to "aa", "ि" to "i", "ी" to "ee", "ु" to "u", "ू" to "oo",
-        "ृ" to "ri", "े" to "e", "ै" to "ai", "ो" to "o", "ौ" to "au",
-        "ं" to "n", "ः" to "h", "ँ" to "n", "़" to "", "्" to "",
-        "०" to "0", "१" to "1", "२" to "2", "३" to "3", "४" to "4",
-        "५" to "5", "६" to "6", "७" to "7", "८" to "8", "९" to "9",
-        "ॐ" to "Om", "ऽ" to "",
-        "क़" to "q", "ख़" to "kh", "ग़" to "g", "ज़" to "z", "ड़" to "r", "ढ़" to "rh", "फ़" to "f", "य़" to "y",
-        // Decomposed characters with Nukta
-        "क\u093C" to "q", "ख\u093C" to "kh", "ग\u093C" to "g", "ज\u093C" to "z", "ड\u093C" to "r", "ढ\u093C" to "rh", "फ\u093C" to "f", "य\u093C" to "y"
     )
 
     private val GURMUKHI_ROMAJI_MAP: Map<String, String> = mapOf(
@@ -316,11 +292,6 @@ object LyricsUtils {
         "Ѓ", "ѓ", "Ѕ", "ѕ", "Ќ", "ќ"
     )
 
-    // Lazy initialized Tokenizer
-    private val kuromojiTokenizer: Tokenizer by lazy {
-        Tokenizer()
-    }
-
     private val HEX_ENTITY_REGEX = "&#x([0-9a-fA-F]+);".toRegex()
     private val DEC_ENTITY_REGEX = "&#(\\d+);".toRegex()
 
@@ -354,6 +325,7 @@ object LyricsUtils {
 
         val unescapedLyrics = lyrics
             .trim()
+            .replace("\uFEFF", "")
             .removePrefix("\"")
             .removeSuffix("\"")
             .replace("\\\\", "\\")
@@ -399,38 +371,11 @@ object LyricsUtils {
         }
     }
 
-    /**
-     * ¿El proveedor ya trae la letra partida en sílabas? Se nota porque hay trozos con su propio
-     * tiempo pegados al siguiente, dentro de una misma palabra (ne|ver). Se mira la letra tal como
-     * llegó, sin el corte automático de [LyricsSyllables].
-     */
-    fun hasProviderSyllables(lyrics: String): Boolean {
-        if (getSyncType(lyrics) != SyncType.WORD) return false
-        var joins = 0
-        for (entry in parseTimedLyrics(lyrics)) {
-            val words = entry.words ?: continue
-            for (i in 0 until words.lastIndex) {
-                if (!words[i].hasTrailingSpace &&
-                    words[i].text.lastOrNull()?.isLetter() == true &&
-                    words[i + 1].text.firstOrNull()?.isLetter() == true
-                ) {
-                    // Con una sola unión podría ser una casualidad del proveedor.
-                    if (++joins >= 2) return true
-                }
-            }
-        }
-        return false
-    }
-
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
-        // Parte en sílabas las palabras que solo traen tiempo por palabra
-        return LyricsSyllables.apply(parseTimedLyrics(lyrics))
-    }
-
-    private fun parseTimedLyrics(lyrics: String): List<LyricsEntry> {
         // Unescape JSON string if needed
         val unescapedLyrics = lyrics
             .trim()
+            .replace("\uFEFF", "")
             .removePrefix("\"")
             .removeSuffix("\"")
             .replace("\\\\", "\\")
@@ -494,7 +439,7 @@ object LyricsUtils {
                 val wordTimings = parseRichSyncWords(content, index, lines)
                 
                 // Extract plain text (remove all <MM:SS.mm> tags)
-                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>"), "").replace(Regex("\\s{2,}"), " ").trim()
+                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>\\s*"), "").trim()
                 
                 if (plainText.isNotBlank()) {
                     result.add(LyricsEntry(lineTimeMs, plainText, wordTimings, agent = agent, isBackground = isBackground))
@@ -525,8 +470,7 @@ object LyricsUtils {
             val fractionPart = if (match.groupValues[3].length == 3) fraction / 1000.0 else fraction / 100.0
             val startTimeSeconds = minutes * 60.0 + seconds + fractionPart
             
-            val rawText = match.groupValues[4]
-            val wordText = rawText.trim()
+            val wordText = match.groupValues[4].trim()
             
             // Calculate end time: use next word's start time, or estimate from next line
             val endTimeSeconds = if (index < wordMatches.size - 1) {
@@ -535,89 +479,54 @@ object LyricsUtils {
                 val nextSeconds = nextMatch.groupValues[2].toLongOrNull() ?: 0L
                 val nextFraction = nextMatch.groupValues[3].toLongOrNull() ?: 0L
                 val nextFractionPart = if (nextMatch.groupValues[3].length == 3) nextFraction / 1000.0 else nextFraction / 100.0
-                val nextStartSeconds = nextMinutes * 60.0 + nextSeconds + nextFractionPart
-                // Este formato no trae el fin de la palabra: si la siguiente empieza mucho después,
-                // la pausa quedaría dentro de esta palabra y se vería como si siguiera cantándose.
-                // Solo se recorta cuando esta palabra termina aquí (no a mitad de una palabra partida)
-                // y la que sigue es una palabra; si hay un trozo en blanco con tiempo, ese ya es el fin real.
-                val endsHere = wordText.isNotBlank() &&
-                    (rawText.last().isWhitespace() || nextMatch.groupValues[4].firstOrNull()?.isWhitespace() == true)
-                if (endsHere && nextMatch.groupValues[4].isNotBlank()) {
-                    trimPausedWordEnd(startTimeSeconds, nextStartSeconds, wordText)
-                } else {
-                    nextStartSeconds
-                }
+                nextMinutes * 60.0 + nextSeconds + nextFractionPart
             } else {
-                // Última palabra SIN marca de cierre de línea (con marca, el cierre ya se toma arriba).
-                // Si la línea siguiente empieza pronto, la palabra dura hasta ella; si hay un hueco
-                // largo, dura solo lo que pide su largo, para que la pausa se vea como pausa.
-                val nextLineTime = getNextLineStartTime(currentIndex, allLines)
-                if (nextLineTime != null && (nextLineTime - startTimeSeconds) < 4.0) {
-                    nextLineTime
+                val trailingTag = TRAILING_TIMESTAMP_REGEX.find(content)
+                val explicitEnd = trailingTag?.let { tMatch ->
+                    val m = tMatch.groupValues[1].toLongOrNull() ?: 0L
+                    val s = tMatch.groupValues[2].toLongOrNull() ?: 0L
+                    val f = tMatch.groupValues[3].toLongOrNull() ?: 0L
+                    val fPart = if (tMatch.groupValues[3].length == 3) f / 1000.0 else f / 100.0
+                    m * 60.0 + s + fPart
+                }
+
+                if (explicitEnd != null && explicitEnd > startTimeSeconds) {
+                    explicitEnd
                 } else {
-                    startTimeSeconds + lastWordHoldSeconds(wordText)
+                    val nextLineTime = getNextLineStartTime(currentIndex, allLines)
+                    if (nextLineTime != null && (nextLineTime - startTimeSeconds) < 4.0) {
+                        nextLineTime
+                    } else {
+                        startTimeSeconds + (wordText.length * 0.15).coerceIn(0.6, 2.5)
+                    }
                 }
             }
             
             if (wordText.isNotBlank()) {
-                // La palabra sigue (hay espacio) si el trozo termina en espacio o el siguiente empieza con espacio.
-                // Un trozo pegado al siguiente (ne|ver) es una sílaba de la misma palabra. El último trozo cierra la palabra.
-                val nextRaw = if (index < wordMatches.size - 1) wordMatches[index + 1].groupValues[4] else ""
-                val closesWord = (index + 1 until wordMatches.size).none { wordMatches[it].groupValues[4].isNotBlank() } ||
-                    rawText.last().isWhitespace() ||
-                    nextRaw.firstOrNull()?.isWhitespace() == true
-                wordTimings.add(WordTimestamp(wordText, startTimeSeconds, endTimeSeconds, hasTrailingSpace = closesWord))
-            } else if (rawText.isNotEmpty() && wordTimings.isNotEmpty()) {
-                // Un trozo que es solo un espacio cierra la palabra anterior
-                wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(hasTrailingSpace = true)
+                // Clamp: ensure endTime is always at least 50ms after startTime (P1-7)
+                val clampedEnd = maxOf(startTimeSeconds + 0.05, endTimeSeconds)
+                wordTimings.add(WordTimestamp(wordText, startTimeSeconds, clampedEnd))
             }
         }
         
-        // Una sola pieza con varias palabras = el proveedor solo da el tiempo de la línea entera:
-        // no es tiempo por palabra, así que la línea se trata como "por línea" (sin animación por palabra).
-        if (wordTimings.size == 1 && wordTimings[0].text.any { it.isWhitespace() }) return null
         return if (wordTimings.isNotEmpty()) wordTimings else null
     }
     
-    // Pausa dentro de una palabra: si dura más de PAUSE_TRIM_MIN_SECONDS, se recorta a lo que pide
-    // su largo (entre FLOOR y CEIL). Una nota sostenida y una pausa se ven igual en este formato;
-    // estos números son un compromiso y se pueden ajustar aquí.
-    private const val PAUSE_TRIM_MIN_SECONDS = 1.8
-    private const val PAUSE_TRIM_FLOOR_SECONDS = 0.9
-    private const val PAUSE_TRIM_CEIL_SECONDS = 1.5
-    private const val PAUSE_TRIM_PER_LETTER = 0.25
-
-    /** Fin de una palabra cuyo fin sería el inicio de la siguiente: recorta la pausa si es larga. */
-    internal fun trimPausedWordEnd(start: Double, end: Double, text: String): Double {
-        if (end - start <= PAUSE_TRIM_MIN_SECONDS) return end
-        val letters = text.count { it.isLetter() }
-        val hold = (letters * PAUSE_TRIM_PER_LETTER).coerceIn(PAUSE_TRIM_FLOOR_SECONDS, PAUSE_TRIM_CEIL_SECONDS)
-        return minOf(end, start + hold)
-    }
-
-    /**
-     * Cuánto dura la última palabra de una línea cuando no se sabe su fin y la línea siguiente está
-     * lejos. Las últimas palabras suelen sostenerse, por eso es más generoso que en medio de la línea
-     * (antes 0,6 a 2,5 s: la línea se apagaba antes de terminar de cantarse).
-     */
-    internal fun lastWordHoldSeconds(text: String): Double =
-        (text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
-
     /**
      * Get the start time of the next line for calculating the last word's end time
      */
     private fun getNextLineStartTime(currentIndex: Int, allLines: List<String>): Double? {
-        if (currentIndex + 1 >= allLines.size) return null
-        
-        val nextLine = allLines[currentIndex + 1].trim()
-        val matchResult = RICH_SYNC_LINE_REGEX.matchEntire(nextLine) ?: return null
-        
-        val minutes = matchResult.groupValues[1].toLongOrNull() ?: return null
-        val seconds = matchResult.groupValues[2].toLongOrNull() ?: return null
-        val fraction = matchResult.groupValues[3].toLongOrNull() ?: 0L
-        
-        val fractionPart = if (matchResult.groupValues[3].length == 3) fraction / 1000.0 else fraction / 100.0
-        return minutes * 60.0 + seconds + fractionPart
+        for (idx in (currentIndex + 1) until allLines.size) {
+            val nextLine = allLines[idx].trim()
+            if (nextLine.contains("{bg}")) continue
+            val matchResult = RICH_SYNC_LINE_REGEX.matchEntire(nextLine) ?: continue
+            val minutes = matchResult.groupValues[1].toLongOrNull() ?: continue
+            val seconds = matchResult.groupValues[2].toLongOrNull() ?: continue
+            val fraction = matchResult.groupValues[3].toLongOrNull() ?: 0L
+            val fractionPart = if (matchResult.groupValues[3].length == 3) fraction / 1000.0 else fraction / 100.0
+            return minutes * 60.0 + seconds + fractionPart
+        }
+        return null
     }
     
     /**
@@ -640,9 +549,16 @@ object LyricsUtils {
                     } else null
                     
                     if (wordTimestamps != null) {
-                        result.addAll(entries.map { entry ->
-                            LyricsEntry(entry.time, entry.text, wordTimestamps, agent = entry.agent, isBackground = entry.isBackground)
-                        })
+                        // Only attach word timings to the first occurrence (entries.size == 1).
+                        // Multi-timestamp lines (chorus repeats) must not share word timings
+                        // from the first occurrence — absolute times would be wrong for later ones.
+                        if (entries.size == 1) {
+                            result.addAll(entries.map { entry ->
+                                LyricsEntry(entry.time, entry.text, wordTimestamps, agent = entry.agent, isBackground = entry.isBackground)
+                            })
+                        } else {
+                            result.addAll(entries)
+                        }
                     } else {
                         result.addAll(entries)
                     }
@@ -658,12 +574,11 @@ object LyricsUtils {
         return try {
             data.split("|").mapNotNull { wordData ->
                 val parts = wordData.split(":")
-                if (parts.size == 3 || parts.size == 4) {
+                if (parts.size == 3) {
                     WordTimestamp(
-                        text = parts[0].replace("%3A", ":").replace("%7C", "|").replace("%25", "%"),
+                        text = parts[0],
                         startTime = parts[1].toDouble(),
-                        endTime = parts[2].toDouble(),
-                        hasTrailingSpace = parts.getOrNull(3) != "0"
+                        endTime = parts[2].toDouble()
                     )
                 } else null
             }
@@ -694,7 +609,7 @@ object LyricsUtils {
             text = text.replaceFirst(BACKGROUND_REGEX, "")
         }
 
-        return timeMatchResults
+        val results = timeMatchResults
             .map { timeMatchResult ->
                 val min = timeMatchResult.groupValues[1].toLong()
                 val sec = timeMatchResult.groupValues[2].toLong()
@@ -704,8 +619,10 @@ object LyricsUtils {
                     mil *= 10
                 }
                 val time = min * DateUtils.MINUTE_IN_MILLIS + sec * DateUtils.SECOND_IN_MILLIS + mil
-                LyricsEntry(time, text, words, agent = agent, isBackground = isBackground)
+                // Allow empty text — blank timestamped lines mark instrumental gaps.
+                LyricsEntry(time, text.trim(), words, agent = agent, isBackground = isBackground)
             }.toList()
+        return results.takeIf { it.isNotEmpty() }
     }
 
     fun findCurrentLineIndex(
@@ -723,7 +640,6 @@ object LyricsUtils {
     fun findActiveLineIndices(
         lines: List<LyricsEntry>,
         position: Long,
-        byRealTiming: Boolean = true,
     ): Set<Int> {
         val active = mutableSetOf<Int>()
         val hasWordTimings = lines.any { !it.words.isNullOrEmpty() }
@@ -732,13 +648,13 @@ object LyricsUtils {
             val line = lines[index]
             if (line.time > position) break // Past current position, stop early
 
+            // Skip the HEAD_LYRICS_ENTRY sentinel (time=0, empty text)
+            if (line.time == 0L && line.text.isEmpty()) continue
+
             // Determine this line's end time
             val lineEndMs: Long = if (!line.words.isNullOrEmpty()) {
                 // Use last word's endTime converted to ms
-                val wordsEndMs = (line.words.last().endTime * 1000).toLong()
-                // Sin "tiempos reales": la línea sigue activa hasta que empieza la siguiente.
-                if (byRealTiming || index + 1 >= lines.size) wordsEndMs
-                else maxOf(wordsEndMs, lines[index + 1].time)
+                (line.words.last().endTime * 1000).toLong()
             } else {
                 // Fallback: next line's start time
                 if (index + 1 < lines.size) lines[index + 1].time else Long.MAX_VALUE
@@ -760,6 +676,17 @@ object LyricsUtils {
         return active
     }
 
+
+    // TODO: Will be useful if we let the user pick the language, useless for now
+    /* enum class CyrillicLanguage {
+        RUSSIAN,
+        UKRAINIAN,
+        SERBIAN,
+        BULGARIAN,
+        BELARUSIAN,
+        KYRGYZ,
+        MACEDONIAN
+    } */
 
     fun katakanaToRomaji(katakana: String?): String {
         if (katakana.isNullOrEmpty()) return ""
@@ -793,23 +720,8 @@ object LyricsUtils {
         return romajiBuilder.toString().lowercase()
     }
 
-    suspend fun romanizeJapanese(text: String): String = withContext(Dispatchers.Default) {
-        val tokens = kuromojiTokenizer.tokenize(text)
-        val romanizedTokens = tokens.mapIndexed { index, token ->
-            val currentReading = if (token.reading.isNullOrEmpty() || token.reading == "*") {
-                token.surface
-            } else {
-                token.reading
-            }
-            val nextTokenReading = if (index + 1 < tokens.size) {
-                tokens[index + 1].reading?.takeIf { it.isNotEmpty() && it != "*" } ?: tokens[index + 1].surface
-            } else {
-                null
-            }
-            katakanaToRomaji(currentReading, nextTokenReading)
-        }
-        romanizedTokens.joinToString(" ")
-    }
+    suspend fun romanizeJapanese(text: String): String =
+        LyricsRomanizationHelper.romanizeText(text, languageHint = "ja")
 
     fun katakanaToRomaji(katakana: String?, nextKatakana: String? = null): String {
         if (katakana.isNullOrEmpty()) return ""
@@ -900,23 +812,8 @@ object LyricsUtils {
         romajaBuilder.toString()
     }
 
-    suspend fun romanizeChinese(text: String): String = withContext(Dispatchers.Default) {
-        if (text.isEmpty()) return@withContext ""
-        val builder = StringBuilder(text.length * 2)
-        for (ch in text) {
-            if (ch in '\u4E00'..'\u9FFF') {
-                val py = Pinyin.toPinyin(ch).lowercase(Locale.getDefault())
-                builder.append(py).append(' ')
-            } else {
-                builder.append(ch)
-            }
-        }
-        // Remove whitespaces before ASCII and CJK punctuations
-        builder.toString()
-            .replace(Regex("\\s+([,.!?;:])"), "$1")
-            .replace(Regex("\\s+([，。！？；：、（）《》〈〉【】『』「」])"), "$1")
-            .trim()
-    }
+    suspend fun romanizeChinese(text: String): String =
+        LyricsRomanizationHelper.romanizeText(text, languageHint = "zh-CN")
 
     suspend fun romanizeCyrillic(text: String): String? = withContext(Dispatchers.Default) {
         if (text.isEmpty()) return@withContext null
@@ -1133,6 +1030,91 @@ object LyricsUtils {
         return romajiBuilder.toString()
     }
 
+    // TODO: This function might be used later if we let the user choose the language manually
+    /** private suspend fun romanizeCyrillicWithLanguage(text: String, language: CyrillicLanguage): String = withContext(Dispatchers.Default) {
+        if (text.isEmpty()) return@withContext ""
+
+        val detectedLanguage = language ?: when {
+            isRussian(text) -> CyrillicLanguage.RUSSIAN
+            isUkrainian(text) -> CyrillicLanguage.UKRAINIAN
+            isSerbian(text) -> CyrillicLanguage.SERBIAN
+            isBelarusian(text) -> CyrillicLanguage.BELARUSIAN
+            isKyrgyz(text) -> CyrillicLanguage.KYRGYZ
+            isMacedonian(text) -> CyrillicLanguage.MACEDONIAN
+            else -> return@withContext text
+        }
+
+        val languageMap: Map<String, String> = when (detectedLanguage) {
+            CyrillicLanguage.RUSSIAN -> RUSSIAN_ROMAJI_MAP
+            CyrillicLanguage.UKRAINIAN -> UKRAINIAN_ROMAJI_MAP
+            CyrillicLanguage.SERBIAN -> SERBIAN_ROMAJI_MAP
+            CyrillicLanguage.BELARUSIAN -> BELARUSIAN_ROMAJI_MAP
+            CyrillicLanguage.KYRGYZ -> KYRGYZ_ROMAJI_MAP
+            CyrillicLanguage.MACEDONIAN -> MACEDONIAN_ROMAJI_MAP
+            // else -> emptyMap()
+        }
+        val languageLetters = when (language) {
+            CyrillicLanguage.RUSSIAN -> RUSSIAN_CYRILLIC_LETTERS
+            CyrillicLanguage.UKRAINIAN -> UKRAINIAN_CYRILLIC_LETTERS
+            CyrillicLanguage.SERBIAN -> SERBIAN_CYRILLIC_LETTERS
+            CyrillicLanguage.BELARUSIAN -> BELARUSIAN_CYRILLIC_LETTERS
+            CyrillicLanguage.KYRGYZ -> KYRGYZ_CYRILLIC_LETTERS
+            CyrillicLanguage.MACEDONIAN -> MACEDONIAN_CYRILLIC_LETTERS
+            else -> GENERAL_CYRILLIC_ROMAJI_MAP.keys
+        }
+
+        val romajiBuilder = StringBuilder(text.length)
+        val words = text.split("((?<=\\s|[.,!?;])|(?=\\s|[.,!?;]))".toRegex())
+            .filter { it.isNotEmpty() }
+
+        words.forEachIndexed { _, word ->
+            if (word.matches("[.,!?;]".toRegex()) || word.isBlank()) {
+                // Preserve punctuation or spaces as is
+                romajiBuilder.append(word)
+            } else {
+                // Process word
+                var charIndex = 0
+                while (charIndex < word.length) {
+                    var consumed = false
+                    // Check for 3-character sequences (language-specific, e.g., Russian)
+                    if (detectedLanguage == CyrillicLanguage.RUSSIAN && charIndex + 2 < word.length) {
+                        val threeCharCandidate = word.substring(charIndex, charIndex + 3)
+                        if (languageLetters is Set<*> && languageLetters.containsAll(threeCharCandidate.toList().map { it.toString() })) {
+                            val mappedThreeChar = languageMap[threeCharCandidate]
+                            if (mappedThreeChar != null) {
+                                romajiBuilder.append(mappedThreeChar)
+                                charIndex += 3
+                                consumed = true
+                            }
+                        }
+                    }
+                    if (!consumed) {
+                        val charStr = word[charIndex].toString()
+                        val isSpecificLanguageChar = languageLetters is Set<*> && languageLetters.contains(charStr)
+                        val isGeneralCyrillicChar = GENERAL_CYRILLIC_ROMAJI_MAP.containsKey(charStr)
+
+                        if (isSpecificLanguageChar || isGeneralCyrillicChar) {
+                            if (detectedLanguage == CyrillicLanguage.RUSSIAN && (charStr == "е" || charStr == "Е") && charIndex == 0 && (charIndex == 0 || word[charIndex-1].isWhitespace())) {
+                                romajiBuilder.append(if (charStr == "е") "ye" else "Ye")
+                            } else {
+                                val romanizedChar = languageMap[charStr] ?: GENERAL_CYRILLIC_ROMAJI_MAP[charStr]
+                                if (romanizedChar != null) {
+                                    romajiBuilder.append(romanizedChar)
+                                } else {
+                                    romajiBuilder.append(charStr)
+                                }
+                            }
+                        } else {
+                            romajiBuilder.append(charStr)
+                        }
+                        charIndex += 1
+                    }
+                }
+            }
+        }
+        romajiBuilder.toString()
+    } */
+
     fun isRussian(text: String): Boolean {
         return text.any { char ->
             RUSSIAN_CYRILLIC_LETTERS.contains(char.toString())
@@ -1211,35 +1193,10 @@ object LyricsUtils {
         return cjkCharCount > 0 && (hiraganaKatakanaCount.toDouble() / text.length.toDouble()) < 0.1
     }
 
-    fun isHindi(text: String): Boolean {
-        return text.any { char ->
-            char in '\u0900'..'\u097F'
-        }
-    }
+    fun isHindi(text: String): Boolean = HindiRomanizer.hasDevanagari(text)
 
     suspend fun romanizeHindi(text: String): String = withContext(Dispatchers.Default) {
-        val sb = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            var consumed = false
-            // Check for 2-character sequences (e.g. char + nukta)
-            if (i + 1 < text.length) {
-                val twoCharCandidate = text.substring(i, i + 2)
-                val mappedTwoChar = DEVANAGARI_ROMAJI_MAP[twoCharCandidate]
-                if (mappedTwoChar != null) {
-                    sb.append(mappedTwoChar)
-                    i += 2
-                    consumed = true
-                }
-            }
-
-            if (!consumed) {
-                val charStr = text[i].toString()
-                sb.append(DEVANAGARI_ROMAJI_MAP[charStr] ?: charStr)
-                i += 1
-            }
-        }
-        sb.toString()
+        HindiRomanizer.romanize(text)
     }
 
     fun isPunjabi(text: String): Boolean {
@@ -1287,6 +1244,20 @@ object LyricsUtils {
             }
         }
         sb.toString()
+    }
+
+    fun hasArabicScript(text: String): Boolean = ArabicUrduRomanizer.hasArabicScript(text)
+
+    fun isArabic(text: String): Boolean = ArabicUrduRomanizer.isArabic(text)
+
+    fun isUrdu(text: String): Boolean = ArabicUrduRomanizer.isUrdu(text)
+
+    suspend fun romanizeArabic(text: String): String = withContext(Dispatchers.Default) {
+        ArabicUrduRomanizer.romanizeArabic(text)
+    }
+
+    suspend fun romanizeUrdu(text: String): String = withContext(Dispatchers.Default) {
+        ArabicUrduRomanizer.romanizeUrdu(text)
     }
 
     private fun isCyrillicVowel(char: Char): Boolean {

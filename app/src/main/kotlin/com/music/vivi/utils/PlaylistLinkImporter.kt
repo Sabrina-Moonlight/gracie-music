@@ -1,3 +1,8 @@
+/**
+ * vivimusic Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.music.vivi.utils
 
 import android.net.Uri
@@ -5,183 +10,318 @@ import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.utils.completed
 import com.music.vivi.db.MusicDatabase
+import com.music.vivi.db.entities.ArtistEntity
 import com.music.vivi.db.entities.Playlist
 import com.music.vivi.db.entities.PlaylistEntity
+import com.music.vivi.db.entities.Song
+import com.music.vivi.db.entities.SongEntity
 import com.music.vivi.models.toMediaMetadata
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 import java.time.LocalDateTime
 
-/** Importa playlists públicas de YouTube Music, Spotify y Apple Music desde su enlace, sin cuenta. */
+// Imports public playlists from YouTube Music, Spotify, and Apple Music URLs without login.
 object PlaylistLinkImporter {
-    private data class Track(val title: String, val artists: String)
-
-    private class Source(
+    data class ImportedPlaylistPreview(
         val title: String,
-        val thumbnail: String?,
-        val songs: List<SongItem> = emptyList(), // YouTube: ya son canciones reales
-        val tracks: List<Track> = emptyList(), // Spotify y Apple: hay que buscarlas
+        val thumbnailUrl: String?,
+        val songs: ArrayList<Song>,
+        val songItems: List<SongItem>? = null,
     )
-
-    data class Imported(val playlistId: String, val added: Int, val total: Int)
 
     private val client = OkHttpClient()
-    private val linkRegex = Regex(
-        """(https?://)?[\w.-]*(youtube\.com|youtu\.be|spotify\.com|music\.apple\.com)/\S+""",
-        RegexOption.IGNORE_CASE,
-    )
 
-    /** Devuelve el enlace dentro del texto pegado, o null si no es de un servicio admitido. */
-    fun extractLink(text: String): String? =
-        linkRegex.find(text)?.value?.let { if (it.startsWith("http", ignoreCase = true)) it else "https://$it" }
+    // Resolves a playlist URL into a preview (title, cover URL, and track list) without writing to the database.
+    suspend fun fetchFromUrl(rawUrl: String): Result<ImportedPlaylistPreview> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val trimmed = rawUrl.trim()
+                val normalized = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                    trimmed
+                } else {
+                    "https://$trimmed"
+                }
+                val uri = Uri.parse(normalized)
+                val host = uri.host.orEmpty().lowercase()
 
-    /** Primero reúne todas las canciones y solo al final guarda: si se cancela o falla, no queda nada a medias. */
-    suspend fun importPlaylist(
-        database: MusicDatabase,
-        link: String,
-        onProgress: (done: Int, total: Int) -> Unit,
-    ): Imported = withContext(Dispatchers.IO) {
-        val source = read(link)
-        val songs = source.songs.ifEmpty {
-            source.tracks.mapIndexedNotNull { index, track ->
-                currentCoroutineContext().ensureActive()
-                val found = YouTube.search("${track.title} ${track.artists}".trim(), YouTube.SearchFilter.FILTER_SONG)
-                    .getOrNull()?.items?.filterIsInstance<SongItem>()?.firstOrNull()
-                onProgress(index + 1, source.tracks.size)
-                found
+                when {
+                    host.contains("youtube.com") || host.contains("youtu.be") -> fetchYouTube(uri)
+                    host.contains("spotify.com") -> fetchSpotify(uri)
+                    host.contains("music.apple.com") -> fetchAppleMusic(normalized)
+                    else -> throw IllegalArgumentException("Unsupported link")
+                }
             }
         }
-        currentCoroutineContext().ensureActive()
-        check(songs.isNotEmpty()) { "No songs found" }
 
+    // Inserts a new local playlist and adds all preview tracks in order while reporting 0-100% progress.
+    suspend fun importPreview(
+        database: MusicDatabase,
+        preview: ImportedPlaylistPreview,
+        onProgress: (Int) -> Unit,
+    ): String = withContext(Dispatchers.IO) {
         val now = LocalDateTime.now()
-        val entity = PlaylistEntity(
-            name = source.title,
-            thumbnailUrl = source.thumbnail,
+        val playlistEntity = PlaylistEntity(
+            name = preview.title,
+            thumbnailUrl = preview.thumbnailUrl,
             createdAt = now,
             lastUpdateTime = now,
             bookmarkedAt = now,
             isEditable = true,
         )
-        database.withTransaction {
-            insert(entity)
-            songs.forEach { insert(it.toMediaMetadata()) }
-            addSongToPlaylist(Playlist(entity, 0, emptyList()), songs.map { it.id })
+        database.query {
+            insert(playlistEntity)
         }
-        Imported(entity.id, songs.size, maxOf(source.tracks.size, songs.size))
-    }
-
-    private suspend fun read(link: String): Source {
-        val uri = Uri.parse(link)
-        val host = uri.host.orEmpty().lowercase()
-        return when {
-            "spotify.com" in host -> readSpotify(uri)
-            "music.apple.com" in host -> readApple(link)
-            else -> readYouTube(uri)
+        val playlist = Playlist(
+            playlist = playlistEntity,
+            songCount = 0,
+            songThumbnails = emptyList()
+        )
+        var addedCount = 0
+        val directItems = preview.songItems
+        if (directItems != null) {
+            val total = directItems.size.coerceAtLeast(1)
+            directItems.forEachIndexed { index, item ->
+                try {
+                    database.insert(item.toMediaMetadata())
+                    database.addSongToPlaylist(playlist.copy(songCount = addedCount), listOf(item.id))
+                    addedCount++
+                } catch (e: Exception) {
+                    reportException(e)
+                }
+                onProgress((((index + 1) * 100) / total).coerceIn(0, 100))
+            }
+        } else {
+            val total = preview.songs.size.coerceAtLeast(1)
+            preview.songs.forEachIndexed { index, song ->
+                val artistsStr = song.artists.joinToString(" ") { it.name }
+                val query = "${song.song.title} - $artistsStr"
+                YouTube.search(query, YouTube.SearchFilter.FILTER_SONG)
+                    .onSuccess { result ->
+                        val firstSong = result.items.firstOrNull() as? SongItem
+                        if (firstSong != null) {
+                            try {
+                                database.insert(firstSong.toMediaMetadata())
+                                database.addSongToPlaylist(playlist.copy(songCount = addedCount), listOf(firstSong.id))
+                                addedCount++
+                            } catch (e: Exception) {
+                                reportException(e)
+                            }
+                        }
+                    }
+                    .onFailure { reportException(it) }
+                onProgress((((index + 1) * 100) / total).coerceIn(0, 100))
+            }
         }
+        playlistEntity.id
     }
 
-    private suspend fun readYouTube(uri: Uri): Source {
-        val listId = requireNotNull(uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }) { "Missing list id" }
-        val page = YouTube.playlist(listId).completed().getOrThrow()
-        return Source(page.playlist.title, page.playlist.thumbnail, songs = page.songs)
+    private suspend fun fetchYouTube(uri: Uri): ImportedPlaylistPreview {
+        val listId = uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Missing playlist ID")
+        val playlistPage = YouTube.playlist(listId).completed().getOrThrow()
+        val songs = ArrayList(
+            playlistPage.songs.map { item ->
+                Song(
+                    song = SongEntity(id = item.id, title = item.title),
+                    artists = item.artists.map { ArtistEntity(id = it.id ?: "", name = it.name) }
+                )
+            }
+        )
+        if (songs.isEmpty()) throw IllegalStateException("Playlist is empty")
+        return ImportedPlaylistPreview(
+            title = playlistPage.playlist.title,
+            thumbnailUrl = playlistPage.playlist.thumbnail,
+            songs = songs,
+            songItems = playlistPage.songs
+        )
     }
 
-    private fun readSpotify(uri: Uri): Source {
+    private fun fetchSpotify(uri: Uri): ImportedPlaylistPreview {
         val segments = uri.pathSegments
-        val index = segments.indexOf("playlist")
-        val id = requireNotNull(if (index >= 0) segments.getOrNull(index + 1) else null) { "Not a playlist" }
-        // La versión incrustada es pública y trae la lista dentro de un JSON.
-        val entity = JSONObject(scriptById(fetch("https://open.spotify.com/embed/playlist/$id"), "__NEXT_DATA__")!!)
+        val playlistIdx = segments.indexOf("playlist")
+        val playlistId = if (playlistIdx >= 0) {
+            segments.getOrNull(playlistIdx + 1)?.takeIf { it.isNotBlank() }
+        } else null
+        if (playlistId == null) throw IllegalArgumentException("Invalid Spotify playlist link")
+
+        val html = fetchHtml("https://open.spotify.com/embed/playlist/$playlistId")
+        val match = Regex(
+            """<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>""",
+            RegexOption.DOT_MATCHES_ALL
+        ).find(html) ?: throw IllegalStateException("Unable to read Spotify playlist")
+
+        val entity = JSONObject(match.groupValues[1])
             .getJSONObject("props")
             .getJSONObject("pageProps")
             .getJSONObject("state")
             .getJSONObject("data")
             .getJSONObject("entity")
-        val list = entity.getJSONArray("trackList")
-        val tracks = (0 until list.length()).mapNotNull { i ->
-            val item = list.getJSONObject(i)
-            val title = item.optString("title").trim()
-            if (title.isEmpty()) null else Track(title, item.optString("subtitle").replace('\u00a0', ' '))
+
+        val title = entity.optString("name")
+            .ifBlank { entity.optString("title") }
+            .ifBlank { "Spotify Playlist" }
+        val thumbnailUrl = entity.optJSONObject("visualIdentity")
+            ?.optJSONArray("image")
+            ?.optJSONObject(0)
+            ?.optString("url")
+            ?.takeIf { it.isNotBlank() }
+            ?: entity.optJSONObject("coverArt")
+                ?.optJSONArray("sources")
+                ?.optJSONObject(0)
+                ?.optString("url")
+                ?.takeIf { it.isNotBlank() }
+
+        val trackList = entity.optJSONArray("trackList")
+            ?: throw IllegalStateException("Playlist is empty or private")
+        val songs = ArrayList<Song>(trackList.length())
+        for (i in 0 until trackList.length()) {
+            val track = trackList.getJSONObject(i)
+            val trackTitle = track.optString("title").trim()
+            if (trackTitle.isEmpty()) continue
+            val subtitle = track.optString("subtitle").replace('\u00a0', ' ')
+            songs.add(
+                Song(
+                    song = SongEntity(id = "", title = trackTitle),
+                    artists = parseArtists(subtitle)
+                )
+            )
         }
-        val cover = entity.optJSONObject("coverArt")?.optJSONArray("sources")?.optJSONObject(0)?.optString("url")
-        return Source(
-            title = entity.optString("name").ifBlank { entity.optString("title") }.ifBlank { "Spotify" },
-            thumbnail = cover?.takeIf { it.startsWith("http") },
-            tracks = tracks,
-        )
+        if (songs.isEmpty()) throw IllegalStateException("Playlist is empty or private")
+        return ImportedPlaylistPreview(title = title, thumbnailUrl = thumbnailUrl, songs = songs)
     }
 
-    private fun readApple(link: String): Source {
-        val html = fetch(link)
-        var tracks = emptyList<Track>()
-        var title = meta(html, "og:title") ?: "Apple Music"
-        val ld = Regex(
+    private fun fetchAppleMusic(url: String): ImportedPlaylistPreview {
+        val html = fetchHtml(url)
+        var title = ""
+        var thumbnailUrl: String? = null
+        val songs = ArrayList<Song>()
+
+        val ldMatches = Regex(
             """<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>""",
-            RegexOption.DOT_MATCHES_ALL,
+            RegexOption.DOT_MATCHES_ALL
         ).findAll(html)
-        for (match in ld) {
-            val json = runCatching { JSONObject(match.groupValues[1].trim()) }.getOrNull() ?: continue
-            val list = json.optJSONArray("track") ?: continue
+
+        for (m in ldMatches) {
+            val json = runCatching { JSONObject(m.groupValues[1].trim()) }.getOrNull() ?: continue
+            val tracks = json.optJSONArray("track") ?: continue
             title = json.optString("name").ifBlank { title }
-            tracks = (0 until list.length()).mapNotNull { i ->
-                val item = list.optJSONObject(i) ?: return@mapNotNull null
-                val name = item.optString("name").trim()
-                val artist = when (val by = item.opt("byArtist")) {
-                    is JSONObject -> by.optString("name")
-                    is JSONArray -> (0 until by.length()).joinToString(", ") { by.optJSONObject(it)?.optString("name").orEmpty() }
+            val ldImage = when (val img = json.opt("image")) {
+                is String -> img
+                is JSONObject -> img.optString("url").ifBlank { img.optString("contentUrl") }
+                is JSONArray -> when (val first = img.opt(0)) {
+                    is String -> first
+                    is JSONObject -> first.optString("url").ifBlank { first.optString("contentUrl") }
                     else -> ""
                 }
-                if (name.isEmpty()) null else Track(name, artist)
+                else -> ""
+            }.takeIf { it.startsWith("http") }
+            thumbnailUrl = ldImage ?: thumbnailUrl
+            for (i in 0 until tracks.length()) {
+                val t = tracks.optJSONObject(i) ?: continue
+                val trackTitle = t.optString("name").trim()
+                if (trackTitle.isEmpty()) continue
+                val artistName = when (val byArtist = t.opt("byArtist")) {
+                    is JSONObject -> byArtist.optString("name").trim()
+                    is JSONArray -> (0 until byArtist.length())
+                        .mapNotNull { idx -> byArtist.optJSONObject(idx)?.optString("name")?.trim() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString(", ")
+                    else -> ""
+                }
+                songs.add(
+                    Song(
+                        song = SongEntity(id = "", title = trackTitle),
+                        artists = parseArtists(artistName)
+                    )
+                )
             }
-            break
+            if (songs.isNotEmpty()) break
         }
-        // Sin artistas la búsqueda acierta mucho menos: probar los otros datos de la página.
-        if (tracks.isEmpty() || tracks.all { it.artists.isBlank() }) {
-            val found = mutableListOf<Track>()
-            scriptById(html, "serialized-server-data")?.let { raw ->
-                runCatching { scan(JSONTokener(raw).nextValue(), found) }
+
+        if (songs.isEmpty()) {
+            val serverMatch = Regex(
+                """<script[^>]*id="serialized-server-data"[^>]*>(.*?)</script>""",
+                RegexOption.DOT_MATCHES_ALL
+            ).find(html)
+            if (serverMatch != null) {
+                val root = runCatching { JSONArray(serverMatch.groupValues[1].trim()) }.getOrNull()
+                scanAppleServerData(root, songs)
             }
-            if (found.isNotEmpty()) tracks = found
         }
-        return Source(title, meta(html, "og:image"), tracks = tracks)
+
+        if (title.isBlank()) {
+            title = Regex("""<meta[^>]*property="og:title"[^>]*content="([^"]+)"""")
+                .find(html)?.groupValues?.getOrNull(1)?.trim()
+                ?.ifBlank { "Apple Music Playlist" }
+                ?: "Apple Music Playlist"
+        }
+        if (thumbnailUrl.isNullOrBlank()) {
+            val artworkMatch = Regex(
+                """"artwork"\s*:\s*\{[^}]*"url"\s*:\s*"(https://[^"]*mzstatic\.com/image/thumb/[^"]+)""""
+            ).find(html)?.groupValues?.getOrNull(1)
+            thumbnailUrl = artworkMatch
+                ?.replace("{w}", "500")
+                ?.replace("{h}", "500")
+                ?.replace("{f}", "jpg")
+                ?.replace("{c}", "bb")
+                ?: (Regex("""<meta[^>]*property="og:image"[^>]*content="([^"]+)"""")
+                    .find(html)?.groupValues?.getOrNull(1)
+                    ?: Regex("""<meta[^>]*content="([^"]+)"[^>]*property="og:image"""")
+                        .find(html)?.groupValues?.getOrNull(1))
+                    ?.trim()
+                    ?.takeIf { it.startsWith("http") }
+        }
+        if (songs.isEmpty()) throw IllegalStateException("Playlist is empty or unsupported Apple Music page")
+        return ImportedPlaylistPreview(title = title, thumbnailUrl = thumbnailUrl, songs = songs)
     }
 
-    private fun scan(node: Any?, out: MutableList<Track>) {
+    private fun scanAppleServerData(node: Any?, out: MutableList<Song>) {
         when (node) {
             is JSONObject -> {
-                val title = node.optString("title").trim()
-                val artist = node.optString("artistName").trim()
-                if (title.isNotEmpty() && artist.isNotEmpty()) out.add(Track(title, artist))
-                node.keys().forEach { scan(node.opt(it), out) }
+                if (node.has("title") && node.has("artistName")) {
+                    val t = node.optString("title").trim()
+                    val a = node.optString("artistName").trim()
+                    if (t.isNotEmpty() && a.isNotEmpty()) {
+                        out.add(
+                            Song(
+                                song = SongEntity(id = "", title = t),
+                                artists = parseArtists(a)
+                            )
+                        )
+                    }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    scanAppleServerData(node.opt(keys.next()), out)
+                }
             }
-            is JSONArray -> for (i in 0 until node.length()) scan(node.opt(i), out)
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    scanAppleServerData(node.opt(i), out)
+                }
+            }
         }
     }
 
-    private fun scriptById(html: String, id: String): String? =
-        Regex("""<script[^>]*id="$id"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
-            .find(html)?.groupValues?.get(1)?.trim()
-
-    private fun meta(html: String, property: String): String? =
-        Regex("""<meta[^>]*property="$property"[^>]*content="([^"]+)"""")
-            .find(html)?.groupValues?.get(1)?.replace("&amp;", "&")?.trim()?.takeIf { it.isNotEmpty() }
-
-    private fun fetch(url: String): String {
+    private fun fetchHtml(url: String): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
             .build()
-        return client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "HTTP ${response.code}" }
-            response.body.string()
+        return client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            resp.body?.string().orEmpty()
         }
     }
+
+    private fun parseArtists(raw: String): List<ArtistEntity> =
+        raw.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { ArtistEntity(id = "", name = it) }
 }
+

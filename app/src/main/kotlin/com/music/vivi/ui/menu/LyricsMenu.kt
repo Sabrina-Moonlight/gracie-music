@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -73,9 +74,17 @@ import com.music.vivi.ui.component.NewAction
 import com.music.vivi.ui.component.NewActionGrid
 import com.music.vivi.ui.component.TextFieldDialog
 import com.music.vivi.viewmodels.LyricsMenuViewModel
-import com.music.vivi.constants.DefaultLyricsOffsetMs
-import com.music.vivi.constants.LyricsNoSyllableSongsKey
-import com.music.vivi.constants.LyricsKeepControlsKey
+import com.music.vivi.constants.OpenRouterApiKey
+import com.music.vivi.constants.DeeplApiKey
+import com.music.vivi.constants.AiProviderKey
+import com.music.vivi.constants.TranslateLanguageKey
+import com.music.vivi.constants.TranslateLyricsKey
+import com.music.vivi.constants.TranslateModeKey
+import com.music.vivi.constants.LyricsRomanizeKey
+import com.music.vivi.constants.OpenRouterBaseUrlKey
+import com.music.vivi.constants.OpenRouterModelKey
+import com.music.vivi.constants.DeeplFormalityKey
+import com.music.vivi.lyrics.LyricsTranslationHelper
 import com.music.vivi.utils.rememberPreference
 import androidx.compose.runtime.collectAsState
 
@@ -91,8 +100,23 @@ fun LyricsMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
-    var keepControls by rememberPreference(LyricsKeepControlsKey, defaultValue = false)
     
+    val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
+    val deeplApiKey by rememberPreference(DeeplApiKey, "")
+    val aiProvider by rememberPreference(AiProviderKey, "OpenRouter")
+    val translateLanguage by rememberPreference(TranslateLanguageKey, "en")
+    val translateMode by rememberPreference(TranslateModeKey, "Literal")
+    val openRouterBaseUrl by rememberPreference(OpenRouterBaseUrlKey, "https://openrouter.ai/api/v1/chat/completions")
+    val openRouterModel by rememberPreference(OpenRouterModelKey, "google/gemini-2.5-flash-lite")
+    val deeplFormality by rememberPreference(DeeplFormalityKey, "default")
+    val translateLyricsEnabled by rememberPreference(TranslateLyricsKey, defaultValue = false)
+
+    val hasApiKey = if (aiProvider == "DeepL") deeplApiKey.isNotBlank() else openRouterApiKey.isNotBlank()
+
+    // Observe the authoritative translation-active state from the singleton; this persists
+    // correctly across menu open/close cycles and avoids the lyricsProvider() race condition.
+    val hasTranslations by LyricsTranslationHelper.hasActiveTranslations.collectAsState()
+
     var showEditDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -110,7 +134,7 @@ fun LyricsMenu(
                         LyricsEntity(
                             id = mediaMetadataProvider().id,
                             lyrics = it,
-                            provider = "Manual", // escrita a mano: no se reemplaza sola
+                            provider = lyricsProvider()?.provider ?: "Manual",
                         ),
                     )
                 }
@@ -146,6 +170,7 @@ fun LyricsMenu(
             )
         }
 
+    val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
 
     if (showSearchDialog) {
         DefaultDialog(
@@ -202,9 +227,8 @@ fun LyricsMenu(
                         )
                         showSearchResultDialog = true
                         
-                        // Aviso solo si ahora mismo no hay conexión (misma comprobación que
-                        // usa la búsqueda), no con un valor guardado que puede estar viejo.
-                        if (!viewModel.isOnlineNow()) {
+                        // Show warning only if network is definitely unavailable
+                        if (!isNetworkAvailable) {
                             Toast.makeText(context, context.getString(R.string.error_no_internet), Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -240,7 +264,13 @@ fun LyricsMenu(
         }
 
         ListDialog(
-            onDismiss = { showSearchResultDialog = false },
+            onDismiss = {
+                showSearchResultDialog = false
+                viewModel.cancelSearch()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 160.dp, max = 480.dp),
         ) {
             itemsIndexed(results) { index, result ->
                 Row(
@@ -320,7 +350,9 @@ fun LyricsMenu(
                 item {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
                     ) {
                         CircularWavyProgressIndicator()
                     }
@@ -332,9 +364,9 @@ fun LyricsMenu(
                     Text(
                         text = context.getString(R.string.lyrics_not_found),
                         textAlign = TextAlign.Center,
-                        modifier =
-                        Modifier
-                            .fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 24.dp),
                     )
                 }
             }
@@ -346,27 +378,12 @@ fun LyricsMenu(
     }
 
     var showRomanization by rememberSaveable { mutableStateOf(false) }
-    var isChecked by remember { mutableStateOf(songProvider()?.romanizeLyrics ?: true) }
+    val (romanizeLyrics, onRomanizeLyricsChange) = rememberPreference(LyricsRomanizeKey, defaultValue = true)
 
-    var lyricsOffset by rememberSaveable { mutableIntStateOf((songProvider()?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs) }
-
-    // Sílaba por sílaba en esta canción: se apaga guardando su id en una lista de ajustes.
-    var noSyllableSongs by rememberPreference(LyricsNoSyllableSongsKey, emptySet<String>())
-    val syllablesOn = songProvider()?.id?.let { it !in noSyllableSongs } ?: true
-    val setSyllablesOn = { on: Boolean ->
-        songProvider()?.id?.let { id ->
-            noSyllableSongs = if (on) noSyllableSongs - id else noSyllableSongs + id
-        }
-        Unit
-    }
-
-    // Sync isChecked with song changes
-    LaunchedEffect(songProvider()) {
-        isChecked = songProvider()?.romanizeLyrics ?: true
-    }
+    var lyricsOffset by rememberSaveable { mutableIntStateOf(songProvider()?.lyricsOffset ?: 0) }
 
     LaunchedEffect(songProvider()) {
-        lyricsOffset = (songProvider()?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs
+        lyricsOffset = songProvider()?.lyricsOffset ?: 0
     }
 
     val configuration = LocalConfiguration.current
@@ -435,6 +452,66 @@ fun LyricsMenu(
             Material3MenuGroup(
                 expressive = true,
                 items = buildList {
+                    // Add "Translate with AI" option if AI translation is enabled and API key is configured
+                    if (hasApiKey && translateLyricsEnabled) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.ai_lyrics_translation)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.translate),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    if (hasTranslations) {
+                                        // Remove translations
+                                        lyricsProvider()?.let { lyrics ->
+                                            val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
+                                            database.query {
+                                                upsert(clearedLyrics)
+                                            }
+                                            // Resets hasActiveTranslations and clears in-memory translations
+                                            LyricsTranslationHelper.triggerClearTranslations()
+                                        }
+                                    } else {
+                                        // Trigger translation
+                                        LyricsTranslationHelper.triggerManualTranslation()
+                                    }
+                                },
+                                trailingContent = {
+                                    Switch(
+                                        checked = hasTranslations,
+                                        onCheckedChange = { newCheckedState ->
+                                            if (newCheckedState) {
+                                                // Enable translations – hasActiveTranslations updates when done
+                                                LyricsTranslationHelper.triggerManualTranslation()
+                                            } else {
+                                                // Disable translations – triggerClearTranslations resets hasActiveTranslations
+                                                lyricsProvider()?.let { lyrics ->
+                                                    val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
+                                                    database.query {
+                                                        upsert(clearedLyrics)
+                                                    }
+                                                    LyricsTranslationHelper.triggerClearTranslations()
+                                                }
+                                            }
+                                        },
+                                        thumbContent = {
+                                            Icon(
+                                                painter = painterResource(
+                                                    id = if (hasTranslations) R.drawable.check else R.drawable.close
+                                                ),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
+                                            )
+                                        }
+                                    )
+                                },
+                            )
+                        )
+                    }
+                    
                     add(
                         Material3MenuItemData(
                             title = { Text(stringResource(R.string.lyrics_offset)) },
@@ -460,34 +537,6 @@ fun LyricsMenu(
                     
                     add(
                         Material3MenuItemData(
-                            title = { Text(text = stringResource(R.string.lyrics_keep_controls)) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.lock),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = { keepControls = !keepControls },
-                            trailingContent = {
-                                Switch(
-                                    checked = keepControls,
-                                    onCheckedChange = { keepControls = it },
-                                    thumbContent = {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (keepControls) R.drawable.check else R.drawable.close
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    )
-
-                    add(
-                        Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.romanize_current_track)) },
                             icon = {
                                 Icon(
@@ -496,56 +545,16 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                isChecked = !isChecked
-                                songProvider()?.let { song ->
-                                    database.query {
-                                        upsert(song.copy(romanizeLyrics = isChecked))
-                                    }
-                                }
+                                onRomanizeLyricsChange(!romanizeLyrics)
                             },
                             trailingContent = {
                                 Switch(
-                                    checked = isChecked,
-                                    onCheckedChange = { newCheckedState ->
-                                        isChecked = newCheckedState
-                                        songProvider()?.let { song ->
-                                            database.query {
-                                                upsert(song.copy(romanizeLyrics = newCheckedState))
-                                            }
-                                        }
-                                    },
+                                    checked = romanizeLyrics,
+                                    onCheckedChange = onRomanizeLyricsChange,
                                     thumbContent = {
                                         Icon(
                                             painter = painterResource(
-                                                id = if (isChecked) R.drawable.check else R.drawable.close
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    )
-
-                    add(
-                        Material3MenuItemData(
-                            title = { Text(text = stringResource(R.string.lyrics_syllables_this_song)) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.sync),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = { setSyllablesOn(!syllablesOn) },
-                            trailingContent = {
-                                Switch(
-                                    checked = syllablesOn,
-                                    onCheckedChange = { setSyllablesOn(it) },
-                                    thumbContent = {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (syllablesOn) R.drawable.check else R.drawable.close
+                                                id = if (romanizeLyrics) R.drawable.check else R.drawable.close
                                             ),
                                             contentDescription = null,
                                             modifier = Modifier.size(SwitchDefaults.IconSize)

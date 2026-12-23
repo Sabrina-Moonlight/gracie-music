@@ -5,8 +5,8 @@
 
 package com.music.vivi.ui.screens
 
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -79,6 +79,9 @@ import com.music.vivi.extensions.toMediaItem
 import com.music.vivi.models.toMediaMetadata
 import com.music.vivi.playback.queues.ListQueue
 import com.music.vivi.playback.queues.YouTubeQueue
+import com.music.vivi.ui.component.ChipsRow
+import com.music.vivi.ui.component.ExpressiveConnectedButtonGroup
+import com.music.vivi.ui.component.ExpressiveConnectedButtonItem
 import com.music.vivi.ui.component.HideOnScrollFAB
 import com.music.vivi.ui.component.IconButton
 import com.music.vivi.ui.component.LocalMenuState
@@ -500,37 +503,68 @@ fun HistoryScreen(
                                     )
                                 }
                             }
-                            FilledIconToggleButton(
-                                checked = !(historySource == HistorySource.REMOTE && isLoggedIn),
-                                enabled = true,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.historySource.value = HistorySource.LOCAL
-                                },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.cloud_off_listentogether),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            FilledIconToggleButton(
-                                checked = historySource == HistorySource.REMOTE && isLoggedIn,
-                                enabled = isLoggedIn,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.historySource.value = HistorySource.REMOTE
-                                    viewModel.fetchRemoteHistory()
-                                },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.globe_search),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            ExpressiveConnectedButtonGroup(
+                                modifier = Modifier.width(88.dp),
+                                accentLast = false,
+                                items = listOf(
+                                    ExpressiveConnectedButtonItem(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.historySource.value = HistorySource.LOCAL
+                                        },
+                                        containerColor = if (historySource != HistorySource.REMOTE || !isLoggedIn) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        contentColor = if (historySource != HistorySource.REMOTE || !isLoggedIn) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        border = if (historySource != HistorySource.REMOTE || !isLoggedIn) {
+                                            null
+                                        } else {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                        },
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.cloud_off_listentogether),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    ExpressiveConnectedButtonItem(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.historySource.value = HistorySource.REMOTE
+                                            viewModel.fetchRemoteHistory()
+                                        },
+                                        enabled = isLoggedIn,
+                                        containerColor = if (historySource == HistorySource.REMOTE && isLoggedIn) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        contentColor = when {
+                                            historySource == HistorySource.REMOTE && isLoggedIn -> MaterialTheme.colorScheme.onPrimary
+                                            isLoggedIn -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                        },
+                                        border = when {
+                                            historySource == HistorySource.REMOTE && isLoggedIn -> null
+                                            isLoggedIn -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f))
+                                        },
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.globe_search),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                ),
+                            )
                         }
                     }
                 )

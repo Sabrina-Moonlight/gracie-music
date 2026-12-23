@@ -8,6 +8,7 @@ import com.music.lastfm.models.Authentication
 import com.music.lastfm.models.PendingScrobble
 import com.music.lastfm.models.LastFmError
 import com.music.lastfm.models.TokenResponse
+import com.music.lastfm.models.UserInfoResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -117,6 +118,15 @@ object LastFM {
         json.decodeFromString<Authentication>(responseText)
     }
 
+    suspend fun getUserInfo(username: String) = runCatching {
+        client.get {
+            parameter("method", "user.getinfo")
+            parameter("user", username)
+            parameter("api_key", API_KEY)
+            parameter("format", "json")
+        }.body<UserInfoResponse>()
+    }
+
     class LastFmException(val code: Int, override val message: String) : Exception(message) {
         override fun toString(): String = "LastFmException(code=$code, message=$message)"
     }
@@ -183,7 +193,7 @@ object LastFM {
         artist: String, track: String, love: Boolean
     ) = runCatching {
         val method = if (love) "track.love" else "track.unlove"
-        val response = client.post {
+        client.post {
             lastfmParams(
                 method = method,
                 apiKey = API_KEY,
@@ -196,8 +206,6 @@ object LastFM {
             )
             parameter("format", "json")
         }
-        // Un error del servidor tiene que contar como fallo para reintentarlo luego
-        check(response.status == HttpStatusCode.OK) { "Last.fm ${response.status}" }
     }
 
     // API keys passed from the app module (loaded from BuildConfig/GitHub Secrets)

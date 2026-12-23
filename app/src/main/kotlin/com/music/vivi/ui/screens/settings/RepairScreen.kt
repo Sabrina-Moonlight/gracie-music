@@ -68,7 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class,)
 @Composable
 fun RepairScreen(
     navController: NavController,
@@ -236,6 +236,8 @@ fun RepairScreen(
                                 playerCache?.keys?.forEach { playerCache.removeResource(it) }
                                 database.clearFormatCache()
                                 imageDiskCache?.clear()
+                                database.clearSearchHistory()
+                                database.clearLyricsCache()
 
                                 val savedFile = DiagnosticLogCollector.collectAndSaveLog(
                                     context = context,

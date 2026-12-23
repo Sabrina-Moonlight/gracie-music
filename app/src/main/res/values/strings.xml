@@ -347,4 +347,9 @@
     <string name="lyrics_cache">Lyrics</string>
     <string name="clear_lyrics_cache">Clear lyrics</string>
     <string name="clear_lyrics_cache_dialog">All saved lyrics will be deleted. They will be downloaded again when needed.</string>
+    <string name="from_the_community">From the community</string>
+    <string name="covers_and_remixes">Covers and remixes</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="speed_dial_pinned">Pinned to speed dial</string>
+    <string name="speed_dial_unpinned">Removed from speed dial</string>
 </resources>

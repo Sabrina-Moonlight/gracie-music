@@ -21,13 +21,12 @@ import com.music.vivi.utils.SyncUtils
 import com.music.vivi.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import timber.log.Timber
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -62,10 +61,15 @@ constructor(
                 }.distinctUntilChanged(),
         ) { songs, (sortType, sortDescending, hideVideoSongs) ->
             val filteredSongs = if (hideVideoSongs) {
-                songs.filter { !it.song.song.isVideo }
+                val (videos, nonVideos) = songs.partition { it.song.song.isVideo }
+                if (videos.isNotEmpty()) {
+                    Timber.tag("PlaylistAdd").d("LocalPlaylistViewModel: hideVideoSongs is ON, filtered out ${videos.size} video songs: ${videos.map { it.song.song.title }}")
+                }
+                nonVideos
             } else {
                 songs
             }
+            Timber.tag("PlaylistAdd").d("LocalPlaylistViewModel: playlistSongs emitted ${songs.size} songs (after filter: ${filteredSongs.size}) for playlistId=$playlistId")
             when (sortType) {
                 PlaylistSongSortType.CUSTOM -> filteredSongs
                 PlaylistSongSortType.CREATE_DATE -> filteredSongs.sortedBy { it.map.id }
@@ -91,28 +95,24 @@ constructor(
 
                 PlaylistSongSortType.PLAY_TIME -> filteredSongs.sortedBy { it.song.song.totalPlayTime }
             }.reversed(sortDescending && sortType != PlaylistSongSortType.CUSTOM)
-        }.flowOn(Dispatchers.Default) // filtrar y ordenar fuera del hilo principal
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     init {
         viewModelScope.launch {
             // Trigger sync in background if it's a YouTube synced playlist
             playlist.first { it != null }?.playlist?.browseId?.let { browseId ->
+                Timber.tag("PlaylistAdd").d("LocalPlaylistViewModel: Triggering background sync for playlistId=$playlistId, browseId=$browseId")
                 syncUtils.syncPlaylist(browseId, playlistId)
             }
+        }
 
-            // Reajusta las posiciones (0, 1, 2...) si tienen huecos. Se lee de la base de datos
-            // (ya ordenada por posición) y no de playlistSongs, que al principio está vacía
-            // y filtrada/ordenada según los ajustes del usuario.
+        viewModelScope.launch {
             val sortedSongs =
-                database.playlistSongs(playlistId).first()
-                    .sortedWith(compareBy({ it.map.position }, { it.map.id }))
-            if (sortedSongs.withIndex().any { (index, song) -> song.map.position != index }) {
-                database.transaction {
-                    sortedSongs.forEachIndexed { index, playlistSong ->
-                        if (playlistSong.map.position != index) {
-                            update(playlistSong.map.copy(position = index))
-                        }
+                playlistSongs.first().sortedWith(compareBy({ it.map.position }, { it.map.id }))
+            database.transaction {
+                sortedSongs.forEachIndexed { index, playlistSong ->
+                    if (playlistSong.map.position != index) {
+                        update(playlistSong.map.copy(position = index))
                     }
                 }
             }

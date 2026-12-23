@@ -116,7 +116,7 @@ object ListenBrainz {
                                     "additional_info",
                                     buildJsonObject {
                                         scrobble.duration?.takeIf { it > 0 }?.let { put("duration_ms", it * 1000L) }
-                                        put("submission_client", "graciemusic")
+                                        put("submission_client", "vivimusic")
                                     },
                                 )
                             },
@@ -193,20 +193,12 @@ object ListenBrainz {
         }
     }
 
-    /** Al cerrar sesión, lo pendiente no debe acabar en otra cuenta. */
-    fun clearPending(filesDir: File) {
-        File(filesDir, CACHE_FILE_NAME).delete()
-    }
-
     suspend fun flushPending(filesDir: File) = withContext(Dispatchers.IO) {
         val file = File(filesDir, CACHE_FILE_NAME)
         if (!file.exists()) return@withContext
         val cached = runCatching { json.decodeFromString<List<PendingScrobble>>(file.readText()) }.getOrDefault(emptyList())
         if (cached.isNotEmpty() && scrobble(cached).isSuccess) {
-            // Solo se quita lo enviado: pudo guardarse otra canción mientras tanto
-            val rest = runCatching { json.decodeFromString<List<PendingScrobble>>(file.readText()) }
-                .getOrDefault(emptyList()) - cached.toSet()
-            if (rest.isEmpty()) file.delete() else file.writeText(json.encodeToString(rest))
+            file.delete()
         }
     }
 

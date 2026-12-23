@@ -32,6 +32,9 @@ include(":jiosaavn")
 include(":lastfm")
 include(":kizzy")
 include(":Motionartwork")
+include(":spotify")
+include(":artistvideo")
+include(":shazamkit")
 include(":lyricsProvider")
 
 // Use a local copy of NewPipe Extractor by uncommenting the lines below.

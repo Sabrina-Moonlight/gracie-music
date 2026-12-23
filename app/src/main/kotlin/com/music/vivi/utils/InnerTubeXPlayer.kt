@@ -25,7 +25,10 @@ import com.vivimusic.tubex.extraction.TokenProviderCapabilities
 import com.vivimusic.tubex.extraction.YtConfigParserImpl
 import com.vivimusic.tubex.extraction.generateClientPlaybackNonce
 import com.vivimusic.tubex.extraction.strategy.PoTokenProviderKind
+import com.music.innertube.SmartDns
+import com.music.innertube.YouTube
 import com.music.innertube.models.IpVersion
+import com.music.vivi.constants.AdaptiveNetworkStreamingKey
 import com.music.vivi.constants.AudioQuality
 import com.music.vivi.utils.potoken.PoTokenGenerator
 import java.net.Inet4Address
@@ -72,6 +75,12 @@ object InnerTubeXPlayer {
     @Volatile
     var disabledStreamClients: Set<String> = emptySet()
 
+    @Volatile
+    private var lastKnownCookie: String? = null
+
+    @Volatile
+    private var isAccountPremiumConfirmed: Boolean? = null
+
     // Isolated Streaming HttpClient & InnerTube instance
     private val httpClient = HttpClient(OkHttp) {
         engine {
@@ -79,10 +88,10 @@ object InnerTubeXPlayer {
                 dns(object : Dns {
                     override fun lookup(hostname: String): List<InetAddress> {
                         val addresses = Dns.SYSTEM.lookup(hostname)
-                        return when (com.music.innertube.YouTube.ipVersion) {
+                        return when (YouTube.ipVersion) {
                             IpVersion.IPV4 -> addresses.filterIsInstance<Inet4Address>().ifEmpty { addresses }
                             IpVersion.IPV6 -> addresses.filterIsInstance<Inet6Address>().ifEmpty { addresses }
-                            IpVersion.AUTO -> com.music.innertube.SmartDns.resolveAuto(hostname, addresses)
+                            IpVersion.AUTO -> SmartDns.resolveAuto(hostname, addresses)
                         }
                     }
                 })
@@ -132,6 +141,30 @@ object InnerTubeXPlayer {
         )
         bundle().extractor.prewarm()
         tokenProvider.prewarm(youtube.cookie)
+
+        // Warm up connection, ClientHealthTracker, and Premium status in background before first song click
+        try {
+            val isLoggedIn = !youtube.cookie.isNullOrBlank()
+            if (isLoggedIn && isAccountPremiumConfirmed == null) {
+                val candidate = bundle().extractor.extract(
+                    videoId = POTOKEN_WARMUP_VIDEO_ID,
+                    hints = ContentHints(playbackClientOverrideId = "WEB_REMIX").withPremium(true),
+                    excludedClients = disabledStreamClients,
+                    audioQuality = InnerTubeXAudioQuality.HIGH,
+                )
+                isAccountPremiumConfirmed = candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)
+            }
+            if (isAccountPremiumConfirmed != true) {
+                bundle().extractor.extract(
+                    videoId = POTOKEN_WARMUP_VIDEO_ID,
+                    excludedClients = disabledStreamClients + "WEB_REMIX",
+                    audioQuality = InnerTubeXAudioQuality.AUTO,
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun playerResponseForPlayback(
@@ -152,11 +185,18 @@ object InnerTubeXPlayer {
                 hl = youtube.locale.hl
             )
 
-            val isHighQualityWanted = audioQuality == AudioQuality.HIGH ||
-                (audioQuality == AudioQuality.AUTO && !connectivityManager.isActiveNetworkMetered)
+            val isHighQualityWanted = audioQuality != AudioQuality.LOW
             val isUserLoggedIn = !youtube.cookie.isNullOrBlank()
+            if (youtube.cookie != lastKnownCookie) {
+                lastKnownCookie = youtube.cookie
+                isAccountPremiumConfirmed = null
+            }
             val failedClients = failedStreamClients(videoId)
-            val shouldTryPremium = isHighQualityWanted && isUserLoggedIn && "WEB_REMIX" !in failedClients
+            val shouldTryPremium =
+                isHighQualityWanted &&
+                    isUserLoggedIn &&
+                    isAccountPremiumConfirmed != false &&
+                    "WEB_REMIX" !in failedClients
 
             var stream: ExtractedStream? = null
 
@@ -180,16 +220,18 @@ object InnerTubeXPlayer {
                             videoId = videoId,
                             hints = premiumHints,
                             excludedClients = failedClients + disabledStreamClients,
-                            audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                            audioQuality = InnerTubeXAudioQuality.HIGH,
                             clientPlaybackNonce = generateClientPlaybackNonce(),
                         )
                     // Only accept WEB_REMIX if it actually returned a Premium 256+ kbps stream (itag 141 or >= 250kbps)
                     // Free accounts or videos lacking 256k return itag 251/140 on WEB_REMIX, which fail with 403 on Google Video CDN
                     if (candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)) {
+                        isAccountPremiumConfirmed = true
                         stream = candidate
                         Timber.tag(TAG).i("Extracted YouTube Premium 256+ kbps stream for $videoId (client=${candidate.clientName}, itag=${candidate.itag}, bitrate=${candidate.bitrate})")
                     } else {
                         if (candidate != null) {
+                            isAccountPremiumConfirmed = false
                             Timber.tag(TAG).d("WEB_REMIX returned non-premium stream (itag=${candidate.itag}, bitrate=${candidate.bitrate}); falling back to standard extraction")
                         }
                         markStreamClientFailed(videoId, "WEB_REMIX")
@@ -252,6 +294,10 @@ object InnerTubeXPlayer {
         streamClientFailures.compute(videoId) { _, failures ->
             FailedStreamClients(failures?.clientNames.orEmpty() + clientName, nowMs)
         }
+    }
+
+    fun clearStreamClientFailures() {
+        streamClientFailures.clear()
     }
 
     suspend fun refreshAfterStreamRejection(): Boolean = bundle().cipherService.refreshAfterStreamRejection()
@@ -400,7 +446,12 @@ object InnerTubeXPlayer {
         when (this) {
             AudioQuality.HIGH -> InnerTubeXAudioQuality.HIGH
             AudioQuality.LOW -> InnerTubeXAudioQuality.LOW
-            AudioQuality.AUTO -> InnerTubeXAudioQuality.AUTO
+            AudioQuality.AUTO -> {
+                val adaptive = applicationContext?.let {
+                    kotlinx.coroutines.runBlocking { it.dataStore.get(AdaptiveNetworkStreamingKey, true) }
+                } == true
+                if (adaptive) NetworkStreamingProfile.current(connectivityManager).autoQuality else InnerTubeXAudioQuality.AUTO
+            }
         }
 
 
