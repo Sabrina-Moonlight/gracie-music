@@ -3215,6 +3215,13 @@ class MusicService :
      * then restarts playback — ensuring no stale cache data causes parse errors.
      * Safe to call from the main thread (UI).
      */
+    /** Olvida los enlaces de audio resueltos y los contadores de fallos (modo reparación). */
+    fun clearStreamCache() {
+        songUrlCache.clear()
+        recentlyFailedSongs.clear()
+        currentMediaIdRetryCount.clear()
+    }
+
     fun retryCurrentStream() {
         val mediaId = player.currentMediaItem?.mediaId ?: return
 

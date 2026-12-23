@@ -990,6 +990,13 @@ interface DatabaseDao {
     fun eventCount(): Flow<Int>
 
     @Transaction
+    @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
+    fun firstEvent(): Flow<EventWithSong?>
+
+    @Query("DELETE FROM format")
+    fun clearFormatCache()
+
+    @Transaction
     @Query("DELETE FROM event")
     fun clearListenHistory()
 

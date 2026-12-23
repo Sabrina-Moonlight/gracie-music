@@ -183,7 +183,7 @@ fun SettingsScreen(
                             onClick = { navController.navigate("settings/storage") }
                         )
                     )
-                    add(
+                    addAll(listOf(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.lastfm),
                             title = { Text("Last.fm") },
@@ -208,7 +208,7 @@ fun SettingsScreen(
                             description = { Text(stringResource(R.string.setting_repair_desc)) },
                             onClick = { navController.navigate("settings/repair") }
                         )
-                    )
+                    ))
                 }
             )
 
