@@ -412,7 +412,6 @@ fun ListenTogetherSettings(
                         }
                     },
                     title = { Text(stringResource(R.string.listen_together_username)) },
-                    searchKey = R.string.listen_together_username,
                     description = {
                         Text(username.ifEmpty { stringResource(R.string.not_set) })
                     },
@@ -425,7 +424,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cloud),
                     title = { Text(stringResource(R.string.listen_together_server_url)) },
-                    searchKey = R.string.listen_together_server_url,
                     description = {
                         Text(
                             selectedServer?.let { server ->
@@ -440,7 +438,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.person),
                     title = { Text(stringResource(R.string.listen_together_blocked_users)) },
-                    searchKey = R.string.listen_together_blocked_users,
                     description = {
                         Text(
                             if (blockedUsernames.isNotEmpty())
@@ -456,7 +453,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.done),
                     title = { Text(stringResource(R.string.listen_together_auto_approval)) },
-                    searchKey = R.string.listen_together_auto_approval,
                     description = {
                         Text(stringResource(R.string.listen_together_auto_approval_desc))
                     },
@@ -481,7 +477,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_up),
                     title = { Text(stringResource(R.string.listen_together_sync_volume)) },
-                    searchKey = R.string.listen_together_sync_volume,
                     description = {
                         Text(stringResource(R.string.listen_together_sync_volume_desc))
                     },
@@ -505,7 +500,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.automation_slow_connecttion),
                     title = { Text(stringResource(R.string.listen_together_smart_resync)) },
-                    searchKey = R.string.listen_together_smart_resync,
                     description = {
                         Text(stringResource(R.string.listen_together_smart_resync_desc))
                     },
@@ -529,7 +523,6 @@ fun ListenTogetherSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.bug_report),
                     title = { Text(stringResource(R.string.listen_together_view_logs)) },
-                    searchKey = R.string.listen_together_view_logs,
                     description = {
                         Text(stringResource(R.string.listen_together_view_logs_desc))
                     },

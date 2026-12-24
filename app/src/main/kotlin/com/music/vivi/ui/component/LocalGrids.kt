@@ -36,7 +36,10 @@ fun LocalSongsGrid(
             showCenterPlay = true,
             playButtonVisible = false
         )
-    }
+    },
+    fillMaxWidth = fillMaxWidth,
+    modifier = modifier
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -63,7 +66,10 @@ fun LocalArtistsGrid(
             showCenterPlay = false,
             playButtonVisible = false
         )
-    }
+    },
+    fillMaxWidth = fillMaxWidth,
+    modifier = modifier
+)
 
 @Composable
 fun LocalAlbumsGrid(
@@ -89,4 +95,7 @@ fun LocalAlbumsGrid(
             showCenterPlay = false,
             playButtonVisible = true
         )
-    }
+    },
+    fillMaxWidth = fillMaxWidth,
+    modifier = modifier
+)
