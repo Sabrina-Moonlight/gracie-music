@@ -12,6 +12,7 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.protobufPlugin)
 }
 
 android {
@@ -33,6 +34,10 @@ android {
 //add nightly build label support
         val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
         buildConfigField("Boolean", "IS_NIGHTLY", isNightly.toString())
+
+        // Last.fm: usa las claves de Vivi Music, salvo que haya secretos propios en GitHub
+        buildConfigField("String", "LASTFM_API_KEY", "\"${System.getenv("LASTFM_API_KEY")?.takeIf { it.isNotBlank() } ?: "694cbaa17c78202a133eac4656dff651"}\"")
+        buildConfigField("String", "LASTFM_SECRET", "\"${System.getenv("LASTFM_SECRET")?.takeIf { it.isNotBlank() } ?: "a0fdaf6060f19128c4a84f297c71e627"}\"")
     }
 
     flavorDimensions += listOf("abi", "variant")
@@ -170,6 +175,24 @@ buildTypes {
     }
 }
 
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}"
+    }
+    generateProtoTasks {
+        all().forEach { task ->
+            task.builtins {
+                create("java") {
+                    option("lite")
+                }
+                create("kotlin") {
+                    option("lite")
+                }
+            }
+        }
+    }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -184,6 +207,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation(libs.haze.blur)
+    implementation(libs.protobuf.javalite)
+    implementation(libs.protobuf.kotlin.lite)
+
     implementation(libs.guava)
     implementation(libs.coroutines.guava)
     implementation(libs.concurrent.futures)
@@ -245,19 +272,16 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(project(":innertube"))
-    implementation(project(":spotify"))
-    implementation(project(":shazamkit"))
-    implementation(project(":artistvideo"))
-    implementation(libs.protobuf.javalite)
-    implementation(libs.protobuf.kotlin.lite)
     implementation(project(":jiosaavn"))
+    implementation(project(":lyricsProvider"))
     implementation(project(":lastfm"))
     implementation(project(":kizzy"))
+    implementation(project(":spotify"))
     implementation(project(":Motionartwork"))
-    implementation(project(":lyricsProvider"))
+    implementation(project(":artistvideo"))
+    implementation(project(":shazamkit"))
 
-    implementation(libs.tubex)
-    implementation(libs.okhttp)
+    implementation(libs.innertubex)
     implementation(libs.expressivelab)
 
 
@@ -273,7 +297,6 @@ dependencies {
     implementation(libs.smoothCorner)
     implementation(libs.lottie.compose)
     implementation(libs.haze)
-    implementation(libs.haze.blur)
     implementation(libs.work.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_link_hint">Pega el enlace de la lista</string>
+    <string name="playlist_link_error">No se pudo importar la lista. Revisa que el enlace sea válido y público.</string>
+    <string name="playlist_link_note">Enlaces públicos de Spotify, YouTube Music y Apple Music. Las listas grandes tardan un poco.</string>
+    <string name="playlist_link_imported">Canciones importadas: %1$d de %2$d</string>
+</resources>

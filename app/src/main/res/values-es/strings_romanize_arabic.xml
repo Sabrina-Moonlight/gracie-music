@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_romanization_arabic_urdu">Árabe y urdu</string>
+    <string name="lyrics_romanize_arabic">Romanizar letras en árabe</string>
+    <string name="lyrics_romanize_arabic_desc">Transliteración sin internet de letras en alfabeto árabe</string>
+    <string name="lyrics_romanize_urdu">Romanizar letras en urdu</string>
+    <string name="lyrics_romanize_urdu_desc">Transliteración sin internet de letras en urdu</string>
+</resources>

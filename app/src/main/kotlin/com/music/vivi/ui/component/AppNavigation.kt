@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.component
 
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -36,11 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.vivi.ui.screens.Screens
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -92,9 +86,6 @@ fun AppNavigationRail(
             
             // Long press detection using InteractionSource
             if (isSearchItem) {
-                val currentIsSelected by rememberUpdatedState(isSelected)
-                val currentOnItemClick by rememberUpdatedState(onItemClick)
-                val currentOnSearchLongClick by rememberUpdatedState(onSearchLongClick)
                 LaunchedEffect(interactionSource) {
                     var isLongClick = false
                     interactionSource.interactions.collectLatest { interaction ->
@@ -104,11 +95,11 @@ fun AppNavigationRail(
                                 delay(viewConfiguration.longPressTimeoutMillis)
                                 isLongClick = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                currentOnSearchLongClick?.invoke()
+                                onSearchLongClick.invoke()
                             }
                             is PressInteraction.Release -> {
                                 if (!isLongClick) {
-                                    currentOnItemClick(screen, currentIsSelected)
+                                    onItemClick(screen, isSelected)
                                 }
                             }
                             is PressInteraction.Cancel -> {
@@ -177,30 +168,14 @@ fun AppNavigationBar(
             hazeState = hazeState
         )
     } else {
-        val baseContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+        val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
         val contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-        val containerColor = if (hazeState != null) Color.Transparent else baseContainerColor
-        val navModifier = if (hazeState != null) {
-            val blurStyle = remember(baseContainerColor) {
-                HazeBlurStyle {
-                    blurRadius(18.dp)
-                    backgroundColor(baseContainerColor)
-                    colorEffects(listOf(HazeColorEffect.tint(baseContainerColor.copy(alpha = 0.65f))))
-                }
-            }
-            modifier.hazeBlur(
-                input = HazeInput.Sources(hazeState),
-                style = blurStyle
-            )
-        } else {
-            modifier
-        }
         val haptics = LocalHapticFeedback.current
         val viewConfiguration = LocalViewConfiguration.current
         
         NavigationBar(
-            modifier = navModifier,
-            containerColor = containerColor,
+            modifier = if (hazeState != null) modifier.frosted(hazeState, containerColor) else modifier,
+            containerColor = if (hazeState != null) Color.Transparent else containerColor,
             contentColor = contentColor
         ) {
             navigationItems.forEach { screen ->
@@ -216,9 +191,6 @@ fun AppNavigationBar(
                 
                 // Long press detection using InteractionSource
                 if (isSearchItem) {
-                    val currentIsSelected by rememberUpdatedState(isSelected)
-                    val currentOnItemClick by rememberUpdatedState(onItemClick)
-                    val currentOnSearchLongClick by rememberUpdatedState(onSearchLongClick)
                     LaunchedEffect(interactionSource) {
                         var isLongClick = false
                         interactionSource.interactions.collectLatest { interaction ->
@@ -228,11 +200,11 @@ fun AppNavigationBar(
                                     delay(viewConfiguration.longPressTimeoutMillis)
                                     isLongClick = true
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    currentOnSearchLongClick?.invoke()
+                                    onSearchLongClick.invoke()
                                 }
                                 is PressInteraction.Release -> {
                                     if (!isLongClick) {
-                                        currentOnItemClick(screen, currentIsSelected)
+                                        onItemClick(screen, isSelected)
                                     }
                                 }
                                 is PressInteraction.Cancel -> {

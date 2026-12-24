@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.luminance
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import androidx.media3.common.Player
+import com.music.vivi.constants.HideOldPlayerVolumeSliderKey
 import com.music.vivi.BuildConfig
 import com.music.vivi.LocalPlayerConnection
 import com.music.vivi.R
@@ -79,9 +81,9 @@ import com.music.vivi.ui.component.CastButton
 import com.music.vivi.ui.component.LocalBottomSheetPageState
 import com.music.vivi.ui.component.LocalMenuState
 import com.music.vivi.ui.component.LyricsV2
-import com.music.vivi.ui.component.PlayerSliderTrack
 import com.music.vivi.ui.menu.LyricsMenu
 import com.music.vivi.ui.menu.OldPlayerMenu
+import com.music.vivi.ui.component.ThinSlider
 import com.music.vivi.ui.theme.PlayerSliderColors
 import com.music.vivi.ui.utils.ShowMediaInfo
 import com.music.vivi.ui.utils.ShowOffsetDialog
@@ -103,6 +105,8 @@ fun PlayerV2Landscape(
 ) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val isGuest = rememberIsListenTogetherGuest()
+    val isMuted by playerConnection.isMuted.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
@@ -123,6 +127,7 @@ fun PlayerV2Landscape(
     val castPosition by castHandler?.castPosition?.collectAsState() ?: remember { mutableLongStateOf(0L) }
     val castDuration by castHandler?.castDuration?.collectAsState() ?: remember { mutableLongStateOf(0L) }
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+    val hideVolumeSlider by rememberPreference(HideOldPlayerVolumeSliderKey, defaultValue = false)
     val castIsBuffering by castHandler?.castIsBuffering?.collectAsState() ?: remember { mutableStateOf(false) }
     val castVolume by castHandler?.castVolume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
@@ -177,7 +182,7 @@ fun PlayerV2Landscape(
     val playerBackground = if (storedPlayerBackground == PlayerBackgroundStyle.APPLE_MUSIC) {
         PlayerBackgroundStyle.BLUR
     } else {
-        storedPlayerBackground
+        canvasAwareBackground(storedPlayerBackground)
     }
 
     val showPlayerThumbnailShadow by rememberPreference(ShowPlayerThumbnailShadowKey, defaultValue = false)
@@ -414,7 +419,7 @@ fun PlayerV2Landscape(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (storedPlayerBackground == PlayerBackgroundStyle.APPLE_MUSIC) {
+        if (storedPlayerBackground == PlayerBackgroundStyle.APPLE_MUSIC && !SpotifyCanvasState.ready && !VideoModeState.active) {
             if (toCoverUrl != null && fromCoverUrl != null) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AsyncImage(
@@ -499,6 +504,10 @@ fun PlayerV2Landscape(
                 Box(
                     modifier = Modifier
                         .size(215.dp)
+                        // Con Canvas la carátula se oculta, pero sigue aceptando gestos
+                        .graphicsLayer {
+                            alpha = if (SpotifyCanvasState.ready && playerState == PlayerInternalState.COVER) 0f else 1f
+                        }
                         .customSoftShadow(
                             elevation = playerThumbnailShadowElevation.dp / 2f,
                             cornerRadius = 14.dp,
@@ -513,8 +522,8 @@ fun PlayerV2Landscape(
                         }
                         .SwipeGesture(
                             enabled = playerState == PlayerInternalState.COVER,
-                            onSwipeLeft = { if (canSkipNext) playerConnection.player.seekToNext() },
-                            onSwipeRight = { if (canSkipPrevious) playerConnection.player.seekToPrevious() }
+                            onSwipeLeft = { if (canSkipNext && !isGuest) playerConnection.player.seekToNext() },
+                            onSwipeRight = { if (canSkipPrevious && !isGuest) playerConnection.player.seekToPrevious() }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -546,6 +555,8 @@ fun PlayerV2Landscape(
                                     }
                                 }
                         )
+                        SongAnimatedCover(songId = displayedMetadata?.id, modifier = Modifier.fillMaxSize())
+                        SongVideo(songId = displayedMetadata?.id, modifier = Modifier.fillMaxSize())
                     }
                 }
             }
@@ -838,21 +849,8 @@ fun PlayerV2Landscape(
                             // Progress Slider & Timestamps
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 val currentPos = sliderPosition ?: position
-                                val trackInteractionSource = remember { MutableInteractionSource() }
-                                val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
-                                val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-                                val isTrackActive = isTrackDragged || isTrackPressed
-
-                                val trackHeight by animateDpAsState(
-                                    targetValue = if (isTrackActive) 14.dp else 8.dp,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    ),
-                                    label = "landscapeTrackScale"
-                                )
-
-                                Slider(
+                                ThinSlider(
+                                    enabled = !isGuest,
                                     value = currentPos.toFloat(),
                                     valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
                                     onValueChange = { value ->
@@ -864,19 +862,11 @@ fun PlayerV2Landscape(
                                         }
                                         sliderPosition = null
                                     },
-                                    interactionSource = trackInteractionSource,
-                                    thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                                    track = { sliderState ->
-                                        PlayerSliderTrack(
-                                            sliderState = sliderState,
-                                            trackHeight = trackHeight,
-                                            colors = PlayerSliderColors.getSliderColors(
+                                    colors = PlayerSliderColors.getSliderColors(
                                                 activeColor = adaptivePrimary,
                                                 playerBackground = playerBackground,
                                                 useDarkTheme = useDarkTheme
-                                            )
-                                        )
-                                    },
+                                            ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(28.dp)
@@ -921,135 +911,77 @@ fun PlayerV2Landscape(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Playback Controls Row (Naked Transparent Controls)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Previous
-                                IconButton(
-                                    onClick = {
-                                        if (isCasting) castHandler?.skipToPrevious()
-                                        else if (canSkipPrevious) playerConnection.player.seekToPrevious()
-                                    },
-                                    enabled = canSkipPrevious,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .alpha(if (!canSkipPrevious) 0.4f else 1f)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.apple_skip_previous),
-                                        contentDescription = "Previous",
-                                        tint = adaptivePrimary,
-                                        modifier = Modifier.size(40.dp)
-                                    )
-                                }
-
-                                // Play / Pause
-                                IconButton(
-                                    onClick = {
-                                        if (isCasting) {
-                                            if (castIsPlaying) castHandler?.pause() else castHandler?.play()
-                                        } else {
-                                            playerConnection.player.togglePlayPause()
-                                        }
-                                    },
-                                    modifier = Modifier.size(76.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            if (effectiveIsPlaying) R.drawable.pause_applemusic else R.drawable.play_applemusic
-                                        ),
-                                        contentDescription = if (effectiveIsPlaying) "Pause" else "Play",
-                                        modifier = Modifier.size(68.dp),
-                                        tint = adaptivePrimary
-                                    )
-                                }
-
-                                // Next
-                                IconButton(
-                                    onClick = {
-                                        if (isCasting) castHandler?.skipToNext()
-                                        else if (canSkipNext) playerConnection.player.seekToNext()
-                                    },
-                                    enabled = canSkipNext,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .alpha(if (!canSkipNext) 0.4f else 1f)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.apple_skip_next),
-                                        contentDescription = "Next",
-                                        tint = adaptivePrimary,
-                                        modifier = Modifier.size(40.dp)
-                                    )
-                                }
-                            }
+                            // Anterior · Play/Pausa · Siguiente
+                            PlayerV2Transport(
+                                isGuest = isGuest,
+                                isMuted = isMuted,
+                                onToggleMute = { playerConnection.toggleMute() },
+                                isPlaying = effectiveIsPlaying,
+                                ended = !isCasting && playbackState == Player.STATE_ENDED,
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                color = adaptivePrimary,
+                                onPrevious = {
+                                    if (isCasting) castHandler?.skipToPrevious()
+                                    else if (canSkipPrevious) playerConnection.player.seekToPrevious()
+                                },
+                                onPlayPause = {
+                                    if (isCasting) {
+                                        if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+                                    } else if (playbackState == Player.STATE_ENDED) {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    } else {
+                                        playerConnection.player.togglePlayPause()
+                                    }
+                                },
+                                onNext = {
+                                    if (isCasting) castHandler?.skipToNext()
+                                    else if (canSkipNext) playerConnection.player.seekToNext()
+                                },
+                            )
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Volume Slider Row
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                            Icon(
-                                painterResource(R.drawable.ic_speaker_24dp),
-                                contentDescription = "Volume Down",
-                                tint = adaptiveSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
+                            if (!hideVolumeSlider) {
+                                // Volume Slider Row
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_speaker_24dp),
+                                    contentDescription = "Volume Down",
+                                    tint = adaptiveSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
 
-                                val volumeInteractionSource = remember { MutableInteractionSource() }
-                            val isVolDragged by volumeInteractionSource.collectIsDraggedAsState()
-                            val isVolPressed by volumeInteractionSource.collectIsPressedAsState()
-                            val isVolActive = isVolDragged || isVolPressed
-
-                            val volHeight by animateDpAsState(
-                                targetValue = if (isVolActive) 12.dp else 6.dp,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessLow
-                                ),
-                                label = "landscapeVolHeight"
-                            )
-
-                            Slider(
-                                value = if (isCasting) castVolume
-                                else if (isVolActive) systemVolume
-                                else animatedVolume,
-                                onValueChange = { newValue ->
-                                    onVolumeChange(newValue)
-                                },
-                                interactionSource = volumeInteractionSource,
-                                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                                track = { sliderState ->
-                                    PlayerSliderTrack(
-                                        sliderState = sliderState,
-                                        trackHeight = volHeight,
-                                        colors = PlayerSliderColors.getSliderColors(
-                                            activeColor = adaptivePrimary,
-                                            playerBackground = playerBackground,
-                                            useDarkTheme = useDarkTheme
-                                        )
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Icon(
-                                painterResource(R.drawable.ic_speaker_wave_3_24dp),
-                                contentDescription = "Volume Up",
-                                tint = adaptiveSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                                ThinSlider(
+                                    value = if (isCasting) castVolume else animatedVolume,
+                                    onValueChange = { newValue ->
+                                        onVolumeChange(newValue)
+                                    },
+                                    colors = PlayerSliderColors.getSliderColors(
+                                                activeColor = adaptivePrimary,
+                                                playerBackground = playerBackground,
+                                                useDarkTheme = useDarkTheme
+                                            ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Icon(
+                                    painterResource(R.drawable.ic_speaker_wave_3_24dp),
+                                    contentDescription = "Volume Up",
+                                    tint = adaptiveSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            }
 
                         Spacer(modifier = Modifier.weight(1f))
                     }

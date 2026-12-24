@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_canvas">Spotify Canvas</string>
+    <string name="spotify_canvas_desc">Muestra el video corto de Spotify de fondo, si la canción tiene uno</string>
+    <string name="spotify_canvas_needs_login">Primero inicia sesión en Spotify (Ajustes &gt; Integraciones)</string>
+    <string name="canvas_cache">Caché de Canvas</string>
+    <string name="max_canvas_cache_size">Tamaño máximo de la caché de Canvas</string>
+    <string name="clear_canvas_cache">Borrar caché de Canvas</string>
+    <string name="clear_canvas_cache_dialog">¿Borrar los videos de Canvas guardados?</string>
+</resources>

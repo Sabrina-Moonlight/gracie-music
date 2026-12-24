@@ -149,16 +149,19 @@
 -keepclassmembers class com.music.innertube.** { *; }
 
 ##──────────────────────────────────────────────────────────────────────────────
-## 20. TubeX Stream Extractor & WebView JS Interfaces
+## 20. InnerTubeX Network Engine
 ##──────────────────────────────────────────────────────────────────────────────
--keep class com.vivimusic.tubex.** { *; }
--keepclassmembers class com.vivimusic.tubex.** { *; }
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
--dontwarn com.vivimusic.tubex.**
+-keep class com.metrolist.innertubex.** { *; }
+-keepclassmembers class com.metrolist.innertubex.** { *; }
+-dontwarn com.metrolist.innertubex.**
 
 ##──────────────────────────────────────────────────────────────────────────────
 ## 21. Rhino / Java Scripting API
 ##──────────────────────────────────────────────────────────────────────────────
 -dontwarn javax.script.**
+
+# Modelos de Shazam
+-keep class com.music.shazamkit.models.** { *; }
+
+# Escuchar juntos
+-keep class com.music.vivi.listentogether.** { *; }

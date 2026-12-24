@@ -71,7 +71,6 @@ open class DiscordWebSocket(
     private var resumeGatewayUrl: String? = null
     private var heartbeatJob: Job? = null
     private var connected = false
-    private var isReady = false
     private var client: HttpClient = HttpClient {
         install(WebSockets)
     }
@@ -100,7 +99,6 @@ open class DiscordWebSocket(
             scopeJob = SupervisorJob()
         }
         reconnectionJob?.cancel()
-        isReady = false
         reconnectionJob = launch {
             try {
                 val url = resumeGatewayUrl ?: gatewayUrl
@@ -162,7 +160,6 @@ open class DiscordWebSocket(
     private suspend fun handleClose() {
         heartbeatJob?.cancel()
         connected = false
-        isReady = false
         val close = try {
             websocket?.closeReason?.await()
         } catch (e: Exception) {
@@ -199,13 +196,11 @@ open class DiscordWebSocket(
                 resumeGatewayUrl = ready.resumeGatewayUrl + "/?v=9&encoding=json"
                 logger.info("Gateway READY: resume_gateway_url updated to $resumeGatewayUrl, session_id updated to $sessionId")
                 connected = true
-                isReady = true
                 return
             }
 
             "RESUMED" -> {
                 logger.info("Gateway: Session Resumed")
-                isReady = true
             }
 
             else -> {}
@@ -291,7 +286,7 @@ open class DiscordWebSocket(
     }
 
     private fun isSocketConnectedToAccount(): Boolean {
-        return isReady && connected && websocket?.isActive == true
+        return connected && websocket?.isActive == true
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -308,8 +303,8 @@ open class DiscordWebSocket(
                         d = json.encodeToJsonElement(d),
                     )
                 )
-                if (op == IDENTIFY || op == RESUME) {
-                    logger.info("Gateway sending payload: [REDACTED $op PAYLOAD]")
+                if (op == IDENTIFY) {
+                    logger.info("Gateway sending payload: [REDACTED IDENTIFY PAYLOAD]")
                 } else {
                     logger.info("Gateway sending payload: $payload")
                 }
@@ -327,7 +322,6 @@ open class DiscordWebSocket(
         resumeGatewayUrl = null
         sessionId = null
         connected = false
-        isReady = false
         scopeJob.cancelChildren()
         try {
             runBlocking {

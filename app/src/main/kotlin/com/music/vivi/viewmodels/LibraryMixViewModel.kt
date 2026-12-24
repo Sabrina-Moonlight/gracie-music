@@ -4,32 +4,34 @@
  */
 package com.music.vivi.viewmodels
 
+import com.music.vivi.constants.PlaylistSortDescendingKey
+import com.music.vivi.constants.PlaylistSortTypeKey
+import com.music.vivi.constants.AlbumSortDescendingKey
+import com.music.vivi.constants.AlbumSortTypeKey
+import com.music.vivi.constants.ArtistSortDescendingKey
+import com.music.vivi.constants.ArtistSortTypeKey
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.datasource.cache.SimpleCache
+import com.music.vivi.constants.AlbumFilter
+import com.music.vivi.constants.AlbumFilterKey
+import com.music.vivi.constants.ArtistFilter
+import com.music.vivi.constants.ArtistFilterKey
 import com.music.vivi.constants.AlbumSortType
 import com.music.vivi.constants.ArtistSortType
 import com.music.vivi.constants.HideExplicitKey
-import com.music.vivi.constants.HideVideoSongsKey
 import com.music.vivi.constants.MixSortDescendingKey
 import com.music.vivi.constants.MixSortType
 import com.music.vivi.constants.MixSortTypeKey
-import com.music.vivi.constants.MyTopFilter
 import com.music.vivi.constants.PlaylistSortType
-import com.music.vivi.constants.SongSortType
-import com.music.vivi.constants.TopSize
 import com.music.vivi.db.MusicDatabase
 import com.music.vivi.db.entities.Album
 import com.music.vivi.db.entities.Artist
 import com.music.vivi.db.entities.Playlist
-import com.music.vivi.di.DownloadCache
-import com.music.vivi.di.PlayerCache
 import com.music.vivi.extensions.toEnum
 import com.music.vivi.constants.PinnedLibraryItemsKey
 import com.music.vivi.utils.SyncUtils
 import com.music.vivi.utils.dataStore
-import com.music.vivi.utils.get
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -52,22 +55,17 @@ import java.util.Locale
 import javax.inject.Inject
 import com.music.innertube.YouTube
 import kotlinx.coroutines.delay
-import com.music.vivi.utils.PlaylistLinkImporter
 import com.music.vivi.utils.reportException
-import com.music.vivi.extensions.filterExplicit
 import com.music.vivi.extensions.filterExplicitAlbums
-import com.music.vivi.extensions.filterVideoSongs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LibraryMixViewModel
 @Inject
 constructor(
-    @ApplicationContext private val context: Context,
-    private val database: MusicDatabase,
+    @ApplicationContext context: Context,
+    database: MusicDatabase,
     private val syncUtils: SyncUtils,
-    @PlayerCache private val playerCache: SimpleCache,
-    @DownloadCache private val downloadCache: SimpleCache,
 ) : ViewModel() {
     val syncAllLibrary = {
          viewModelScope.launch(Dispatchers.IO) {
@@ -78,39 +76,7 @@ constructor(
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing
 
-    private val _cachedCount = MutableStateFlow(0)
-    val cachedCount: StateFlow<Int> = _cachedCount
-
-    init {
-        refreshCachedCount()
-    }
-
-    private fun refreshCachedCount() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val candidateIds = playerCache.keys.toSet() + downloadCache.keys.toSet()
-            if (candidateIds.isEmpty()) {
-                _cachedCount.value = 0
-                return@launch
-            }
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-            // Chunk to stay under SQLite's 999-variable limit on Android 11 and older.
-            val songs = candidateIds.chunked(900).flatMap { database.getSongsByIds(it) }
-                .filter { it.song.dateDownload != null }
-                .filterExplicit(hideExplicit)
-                .filterVideoSongs(hideVideoSongs)
-            _cachedCount.value = songs.count { song ->
-                val contentLength = song.format?.contentLength
-                song.song.isDownloaded ||
-                    (contentLength != null &&
-                        (downloadCache.isCached(song.song.id, 0, contentLength) ||
-                            playerCache.isCached(song.song.id, 0, contentLength)))
-            }
-        }
-    }
-
     fun forceRefresh() {
-        refreshCachedCount()
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
@@ -129,74 +95,85 @@ constructor(
 
     val searchQuery = MutableStateFlow("")
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    val debouncedSearchQuery = searchQuery.debounce(250)
-
-    val topValue =
-        context.dataStore.data
-            .map { it[TopSize] ?: "50" }
-            .distinctUntilChanged()
-            
-    val recentLikedThumbnails = database.likedSongs(SongSortType.CREATE_DATE, true)
-        .map { songs -> songs.take(5).mapNotNull { it.thumbnailUrl } }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val likedCount = database.likedSongs(SongSortType.CREATE_DATE, true)
-        .map { it.size }
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
-
-    val recentDownloadedThumbnails = database.downloadedSongs(SongSortType.CREATE_DATE, true)
-        .map { songs -> songs.take(3).mapNotNull { it.thumbnailUrl } }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val downloadedCount = database.downloadedSongs(SongSortType.CREATE_DATE, true)
-        .map { it.size }
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
-
-    val topCount = combine(
-        topValue,
-        context.dataStore.data.map { it[HideVideoSongsKey] ?: false }.distinctUntilChanged()
-    ) { top, hideVideoSongs -> (top.toIntOrNull() ?: 50) to hideVideoSongs }
-        .flatMapLatest { (limit, hideVideoSongs) ->
-            database.mostPlayedSongs(MyTopFilter.ALL_TIME.toTimeMillis(), limit).map { songs ->
-                if (hideVideoSongs) songs.count { !it.song.isVideo } else songs.size
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+    val debouncedSearchQuery = searchQuery.debounce { if (it.isEmpty()) 0L else 250L }
 
     var artists =
         database
             .artistsBookmarked(
                 ArtistSortType.CREATE_DATE,
                 true,
-            ).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            ).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     var albums = context.dataStore.data
         .map { it[HideExplicitKey] ?: false }
         .distinctUntilChanged()
         .flatMapLatest { hideExplicit ->
             database.albumsLiked(AlbumSortType.CREATE_DATE, true).map { it.filterExplicitAlbums(hideExplicit) }
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val recentAlbumsThumbnails = context.dataStore.data
-        .map { it[HideExplicitKey] ?: false }
-        .distinctUntilChanged()
-        .flatMapLatest { hideExplicit ->
-            database.albumsLiked(AlbumSortType.CREATE_DATE, true)
-                .map { albums ->
-                    albums.filter { !hideExplicit || it.album.explicit != true }.take(3).mapNotNull { it.album.thumbnailUrl }
-                }
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val recentArtistsThumbnails = database.artistsBookmarked(ArtistSortType.CREATE_DATE, true)
-        .map { artists ->
-            artists.take(3).mapNotNull { it.artist.thumbnailUrl }
-        }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
 
+
+    // Each filter has its own order. null until the first database result arrives.
+    val sortedArtists = context.dataStore.data
+        .map {
+            Triple(
+                it[ArtistFilterKey].toEnum(ArtistFilter.LIKED),
+                it[ArtistSortTypeKey].toEnum(ArtistSortType.CREATE_DATE),
+                it[ArtistSortDescendingKey] ?: true,
+            )
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (filter, type, descending) ->
+            when (filter) {
+                ArtistFilter.LIKED -> database.artistsBookmarked(type, descending)
+                ArtistFilter.LIBRARY -> database.artists(type, descending)
+            }
+        }
+        .combine(debouncedSearchQuery) { list, query ->
+            list.filter { it.artist.name.contains(query.trim(), ignoreCase = true) }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val sortedAlbums = context.dataStore.data
+        .map {
+            Triple(
+                it[AlbumFilterKey].toEnum(AlbumFilter.LIKED),
+                it[AlbumSortTypeKey].toEnum(AlbumSortType.CREATE_DATE) to (it[AlbumSortDescendingKey] ?: true),
+                it[HideExplicitKey] ?: false,
+            )
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (filter, sort, hideExplicit) ->
+            val (type, descending) = sort
+            when (filter) {
+                AlbumFilter.LIKED -> database.albumsLiked(type, descending)
+                AlbumFilter.LIBRARY -> database.albums(type, descending)
+            }.map { it.filterExplicitAlbums(hideExplicit) }
+        }
+        .combine(debouncedSearchQuery) { list, query ->
+            list.filter { it.album.title.contains(query.trim(), ignoreCase = true) }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val sortedPlaylists = context.dataStore.data
+        .map {
+            Pair(
+                it[PlaylistSortTypeKey].toEnum(PlaylistSortType.CREATE_DATE),
+                it[PlaylistSortDescendingKey] ?: true,
+            )
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (type, descending) -> database.playlists(type, descending) }
+        .combine(debouncedSearchQuery) { list, query ->
+            list.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val sortSettings = context.dataStore.data.map {
         Pair(
@@ -226,6 +203,10 @@ constructor(
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private val _isLibraryLoaded = MutableStateFlow(false)
+    /** Pasa a true cuando la lista de la librería ya emitió por primera vez. */
+    val isLibraryLoaded: StateFlow<Boolean> = _isLibraryLoaded
 
     val filteredUiItems = combine(
         artists, albums, playlists, debouncedSearchQuery, sortSettings
@@ -268,6 +249,16 @@ constructor(
                         else -> LocalDateTime.now()
                     }
                 }
+
+            MixSortType.SONG_COUNT ->
+                mergedList.sortedBy { item ->
+                    when (item) {
+                        is Album -> item.album.songCount
+                        is Artist -> item.songCount
+                        is Playlist -> item.songCount
+                        else -> 0
+                    }
+                }
         }
         
         val sortedList = if (descending) sortedListResult.reversed() else sortedListResult
@@ -301,7 +292,8 @@ constructor(
         }
         result
     }.flowOn(Dispatchers.Default)
-     .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+     .onEach { _isLibraryLoaded.value = true }
+     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -349,15 +341,5 @@ constructor(
             }
         }
     }
-
-    // Fetches playlist metadata and tracks from a public YouTube Music, Spotify, or Apple Music link.
-    suspend fun fetchPlaylistFromUrl(rawUrl: String): Result<PlaylistLinkImporter.ImportedPlaylistPreview> =
-        PlaylistLinkImporter.fetchFromUrl(rawUrl)
-
-    // Creates a local bookmarked playlist from the fetched preview and reports import progress (0-100).
-    suspend fun importPlaylistPreview(
-        preview: PlaylistLinkImporter.ImportedPlaylistPreview,
-        onProgress: (Int) -> Unit,
-    ): String = PlaylistLinkImporter.importPreview(database, preview, onProgress)
 
 }

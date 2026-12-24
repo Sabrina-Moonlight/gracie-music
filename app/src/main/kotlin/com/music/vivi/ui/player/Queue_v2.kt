@@ -87,7 +87,7 @@ fun QueueV2(
     val queueTitle by playerConnection.queueTitle.collectAsState()
     val radioChips by playerConnection.radioChips.collectAsState()
     
-    val isGuest = false
+    val isGuest = rememberIsListenTogetherGuest()
     
     var locked by rememberPreference(QueueEditLockKey, true)
     
@@ -118,10 +118,11 @@ fun QueueV2(
         }
     }
 
-    val playerBackground by rememberEnumPreference(
+    val chosenPlayerBackground by rememberEnumPreference(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.GRADIENT
     )
+    val playerBackground = canvasAwareBackground(chosenPlayerBackground)
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT

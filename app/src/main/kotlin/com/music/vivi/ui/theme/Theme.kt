@@ -43,10 +43,11 @@ fun vivimusicTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val selectedFontValue by rememberPreference(SelectedFontKey, AppFont.SF_PRO.value)
+    val selectedFontValue by rememberPreference(SelectedFontKey, AppFont.SYSTEM.value)
+
     val brandFont = rememberSelectedBrandFont(selectedFontValue)
 
-    val typography = remember(brandFont) {
+        val typography = remember(brandFont) {
         getTypography(brandFont = brandFont, plainFont = brandFont)
     }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_mode">Watch video</string>
+    <string name="video_mode_off">Stop watching video</string>
+    <string name="video_not_available">This song has no matching video</string>
+    <string name="video_quality">Video quality</string>
+    <string name="music_video_cache">Music video cache</string>
+    <string name="max_music_video_cache_size">Max music video cache size</string>
+    <string name="clear_music_video_cache">Clear music video cache</string>
+    <string name="clear_music_video_cache_dialog">Delete all saved music videos?</string>
+    <string name="enable_video_streaming">Video mode</string>
+    <string name="enable_video_streaming_desc">Watch the song\'s video and choose its quality</string>
+</resources>

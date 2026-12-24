@@ -5,6 +5,13 @@
 
 package com.music.vivi
 
+import com.music.vivi.ui.component.frosted
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import com.music.vivi.ui.component.LocalNavHazeState
+import com.music.vivi.constants.FrostedMiniPlayerKey
+import com.music.vivi.constants.FrostedNavBarKey
+import com.music.vivi.constants.ListenTogetherUsernameKey
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -169,11 +176,6 @@ import com.music.vivi.constants.SelectedThemeColorKey
 import com.music.vivi.constants.SlimNavBarHeight
 import com.music.vivi.constants.SlimNavBarKey
 import com.music.vivi.constants.FloatingNavBarKey
-import com.music.vivi.constants.FrostedBarsKey
-import com.music.vivi.constants.FrostedMiniPlayerKey
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import com.music.vivi.constants.StopMusicOnTaskClearKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.constants.UseAppleMiniPlayerKey
@@ -201,6 +203,7 @@ import com.music.vivi.ui.screens.SettingsDropdownMenu
 import com.music.vivi.ui.screens.navigationBuilder
 import com.music.vivi.ui.screens.settings.DarkMode
 import com.music.vivi.ui.screens.settings.NavigationTab
+import com.music.vivi.ui.theme.LargeScreenScale
 import com.music.vivi.ui.theme.ColorSaver
 import com.music.vivi.ui.theme.DefaultThemeColor
 import com.music.vivi.ui.theme.vivimusicTheme
@@ -208,7 +211,6 @@ import com.music.vivi.ui.theme.extractThemeColor
 import com.music.vivi.ui.utils.appBarScrollBehavior
 import com.music.vivi.ui.utils.resetHeightOffset
 import com.music.vivi.utils.SyncUtils
-import com.music.vivi.listentogether.ListenTogetherManager
 import androidx.datastore.preferences.core.edit
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
@@ -254,7 +256,7 @@ class MainActivity : ComponentActivity() {
     lateinit var syncUtils: SyncUtils
 
     @Inject
-    lateinit var listenTogetherManager: ListenTogetherManager
+    lateinit var listenTogetherManager: com.music.vivi.listentogether.ListenTogetherManager
 
     private lateinit var navController: NavHostController
     private var pendingIntent: Intent? = null
@@ -267,6 +269,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     playerConnection?.dispose()
                     playerConnection = PlayerConnection(applicationContext, service, database, lifecycleScope)
+                    listenTogetherManager.setPlayerConnection(playerConnection)
                     Timber.tag("MainActivity").d("PlayerConnection created successfully")
                 } catch (e: Exception) {
                     Timber.tag("MainActivity").e(e, "Failed to create PlayerConnection")
@@ -276,6 +279,7 @@ class MainActivity : ComponentActivity() {
                         try {
                             playerConnection?.dispose()
                             playerConnection = PlayerConnection(applicationContext, service, database, lifecycleScope)
+                            listenTogetherManager.setPlayerConnection(playerConnection)
                         } catch (e2: Exception) {
                             Timber.tag("MainActivity").e(e2, "Failed to create PlayerConnection on retry")
                         }
@@ -285,6 +289,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            listenTogetherManager.setPlayerConnection(null)
             playerConnection?.dispose()
             playerConnection = null
         }
@@ -322,6 +327,7 @@ class MainActivity : ComponentActivity() {
         ) {
             stopService(Intent(this, MusicService::class.java))
         }
+        listenTogetherManager.setPlayerConnection(null)
         playerConnection?.dispose()
         playerConnection = null
     }
@@ -339,11 +345,9 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     /** true solo en un arranque nuevo de la actividad (no al girar la pantalla): restaura el reproductor abierto. */
     private var restorePlayerOnStart = false
-    private var handleLaunchIntent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         restorePlayerOnStart = savedInstanceState == null
-        handleLaunchIntent = savedInstanceState == null
         if (restorePlayerOnStart) com.music.vivi.ui.player.PlayerRestore.internalStateConsumed = false
         val splashScreen = installSplashScreen()
         var isStartupTimeoutReached by mutableStateOf(false)
@@ -355,6 +359,7 @@ class MainActivity : ComponentActivity() {
             playerConnection == null && !isStartupTimeoutReached
         }
         super.onCreate(savedInstanceState)
+        listenTogetherManager.initialize()
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -384,12 +389,14 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            vivimusicApp(
-                playerConnection = playerConnection,
-                database = database,
-                downloadUtil = downloadUtil,
-                syncUtils = syncUtils,
-            )
+            LargeScreenScale {
+                vivimusicApp(
+                    playerConnection = playerConnection,
+                    database = database,
+                    downloadUtil = downloadUtil,
+                    syncUtils = syncUtils,
+                )
+            }
         }
     }
 
@@ -557,6 +564,8 @@ class MainActivity : ComponentActivity() {
                 val navigationItems = remember { Screens.MainScreens }
                 val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
                 val (floatingNav) = rememberPreference(FloatingNavBarKey, defaultValue = false)
+                val (frostedNavBar) = rememberPreference(FrostedNavBarKey, defaultValue = false)
+                val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
                 val (useAppleMiniPlayer) = rememberPreference(UseAppleMiniPlayerKey, defaultValue = false)
                 val defaultOpenTab = remember {
@@ -621,13 +630,8 @@ class MainActivity : ComponentActivity() {
                 val isLandscape = configuration.containerDpSize.width > configuration.containerDpSize.height
 
                 val showRail = isLandscape && !inSearchScreen
-
-                // Desenfoque de la barra inferior (solo la barra normal, no la flotante ni el riel)
-                val (frostedNavBar) = rememberPreference(FrostedBarsKey, defaultValue = false)
-                val frostedBar = frostedNavBar && !floatingNav && !showRail
-                val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
-                val navHazeState = if (frostedBar || frostedMiniPlayer) rememberHazeState() else null
-                val barsHazeState = if (frostedBar) navHazeState else null
+                val navHazeState = if ((frostedNavBar && !showRail) || frostedMiniPlayer) rememberHazeState() else null
+                val barsHazeState = navHazeState.takeIf { frostedNavBar && !showRail }
 
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
@@ -808,10 +812,9 @@ class MainActivity : ComponentActivity() {
                     if (pendingIntent != null) {
                         handleDeepLinkIntent(pendingIntent!!, navController)
                         pendingIntent = null
-                    } else if (handleLaunchIntent) {
+                    } else {
                         handleDeepLinkIntent(intent, navController)
                     }
-                    handleLaunchIntent = false
                 }
 
                 DisposableEffect(Unit) {
@@ -852,13 +855,13 @@ class MainActivity : ComponentActivity() {
                     LocalDatabase provides database,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
+                    LocalNavHazeState provides navHazeState,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
                     LocalSyncUtils provides syncUtils,
                     LocalListenTogetherManager provides listenTogetherManager,
                     LocalSnackbarHostState provides snackbarHostState,
-                    LocalNavHazeState provides navHazeState,
                 ) {
                     // Degradado de arriba (colores del tema) en Home, Library, Downloads y playlists.
                     // En esas pantallas el fondo y la barra de arriba son transparentes para que se vea.
@@ -882,6 +885,11 @@ class MainActivity : ComponentActivity() {
                             topAppBarScrollBehavior.state.heightOffset = 0f
                         }
                     }
+                    // Frosted top bar. Gradient screens stay clear until content scrolls under the bar
+                    val topBarScrolled by remember(topAppBarScrollBehavior.state) {
+                        derivedStateOf { topAppBarScrollBehavior.state.contentOffset < -1f }
+                    }
+                    val topHazeState = barsHazeState.takeIf { !hasTopGradient || topBarScrolled }
                     Scaffold(
                         containerColor = if (hasTopGradient) Color.Transparent else pageBg,
                         topBar = {
@@ -902,6 +910,24 @@ class MainActivity : ComponentActivity() {
                                             )
                                         },
                                         actions = {
+                                            IconButton(onClick = { navController.navigate("history") }) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.music_history),
+                                                    contentDescription = stringResource(R.string.history)
+                                                )
+                                            }
+                                            IconButton(onClick = { navController.navigate("stats") }) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.stats),
+                                                    contentDescription = stringResource(R.string.stats)
+                                                )
+                                            }
+                                            IconButton(onClick = { navController.navigate("listen_together_from_topbar") }) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.group_outlined),
+                                                    contentDescription = stringResource(R.string.listen_together)
+                                                )
+                                            }
                                             val (enableSettingsPopup) = rememberPreference(EnableSettingsPopupKey, defaultValue = true)
 
                                             Box {
@@ -953,13 +979,15 @@ class MainActivity : ComponentActivity() {
                                         // En Descargas la barra se queda fija (sin esconderse ni reaparecer al hacer scroll).
                                         scrollBehavior = if (gradientRoute == Screens.Local.route) null else topAppBarScrollBehavior,
                                         colors = TopAppBarDefaults.topAppBarColors(
-                                            containerColor = if (hasTopGradient) Color.Transparent else pageBg,
-                                            scrolledContainerColor = if (hasTopGradient) Color.Transparent else pageBg,
+                                            containerColor = if (hasTopGradient || topHazeState != null) Color.Transparent else pageBg,
+                                            scrolledContainerColor = if (hasTopGradient || topHazeState != null) Color.Transparent else pageBg,
                                             titleContentColor = MaterialTheme.colorScheme.onSurface,
                                             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
-                                        modifier = Modifier.windowInsetsPadding(
+                                        modifier = (
+                                            if (topHazeState != null) Modifier.frosted(topHazeState, pageBg) else Modifier
+                                        ).windowInsetsPadding(
                                             if (showRail) {
                                                 WindowInsets(left = NavigationBarHeight)
                                                     .add(cutoutInsets.only(WindowInsetsSides.Start))
@@ -996,7 +1024,11 @@ class MainActivity : ComponentActivity() {
                             }
 
                             val onSearchLongClick: () -> Unit = remember(navController) {
-                                { }
+                                {
+                                    navController.navigate("recognition") {
+                                        launchSingleTop = true
+                                    }
+                                }
                             }
 
                             // Pre-calculate values for graphicsLayer to avoid reading state during composition
@@ -1076,7 +1108,9 @@ class MainActivity : ComponentActivity() {
                                             // Use graphicsLayer for background color changes
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress
-                                                alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav || barsHazeState != null) 0f else 1f
+                                                // A frosted bar already covers the system inset; an opaque strip would hide it
+                                                val frostedInset = barsHazeState != null && shouldShowNavigationBar
+                                                alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav || frostedInset) 0f else 1f
                                             }
                                             .background(baseBg)
                                     )
@@ -1149,7 +1183,11 @@ class MainActivity : ComponentActivity() {
                             }
 
                             val onRailSearchLongClick: () -> Unit = remember(navController) {
-                                { }
+                                {
+                                    navController.navigate("recognition") {
+                                        launchSingleTop = true
+                                    }
+                                }
                             }
 
                             if (showRail && currentRoute != "wrapped" && currentRoute != "update") {
@@ -1290,6 +1328,16 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
 
+        val listenCode = uri.getQueryParameter("code")
+            ?: uri.getQueryParameter("room")
+            ?: uri.pathSegments.getOrNull(1)
+        val isListenLink = uri.pathSegments.firstOrNull() == "listen" || uri.host?.equals("listen", ignoreCase = true) == true
+        if (!listenCode.isNullOrBlank() && isListenLink) {
+            val username = dataStore.get(ListenTogetherUsernameKey, "").ifBlank { "Guest" }
+            listenTogetherManager.joinRoom(listenCode, username)
+            return
+        }
+
         when (val path = uri.pathSegments.firstOrNull()) {
             "playlist" -> uri.getQueryParameter("list")?.let { playlistId ->
                 if (playlistId.startsWith("OLAK5uy_")) {
@@ -1386,5 +1434,5 @@ val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error(
 val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
+val LocalListenTogetherManager = staticCompositionLocalOf<com.music.vivi.listentogether.ListenTogetherManager?> { null }
 val LocalIsPlayerExpanded = compositionLocalOf { false }
-val LocalNavHazeState = compositionLocalOf<HazeState?> { null }

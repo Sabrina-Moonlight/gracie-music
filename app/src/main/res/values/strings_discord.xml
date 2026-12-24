@@ -1,9 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="discord_title" translatable="false">Discord</string>
-    <string name="discord_desc">Show what you listen to on your profile</string>
-    <string name="discord_warning">Warning: Discord does not officially allow other apps to use your account this way. It could be restricted. Use at your own risk.</string>
-    <string name="discord_show">Show what I’m listening to</string>
-    <string name="discord_app_id">Application ID (optional)</string>
-    <string name="discord_app_id_help">To show cover art and a button, create an application at discord.com/developers/applications and paste its Application ID here.</string>
+    <string name="discord_about_custom_desc">Turn on Advanced mode to change your status.</string>
+    <string name="discord_about_custom_title">Customizing</string>
+    <string name="discord_about_login_desc">Use Login to sign in with Discord, or Advanced login to paste a token.</string>
+    <string name="discord_about_login_title">Logging in</string>
+    <string name="discord_about_risk_desc">Connecting your account this way may go against Discord’s terms of service.</string>
+    <string name="discord_about_risk_title">Use at your own risk</string>
+    <string name="discord_about_title">About Discord integration</string>
+    <string name="discord_about_what_desc">Shows the song you’re listening to on your Discord profile, like a game activity.</string>
+    <string name="discord_about_what_title">What it does</string>
+    <string name="discord_account">Account</string>
+    <string name="discord_activity_competing">Competing</string>
+    <string name="discord_activity_listening">Listening</string>
+    <string name="discord_activity_name">Activity name</string>
+    <string name="discord_activity_name_description">Custom name for the activity (leave empty for default)</string>
+    <string name="discord_activity_playing">Playing</string>
+    <string name="discord_activity_type">Activity type</string>
+    <string name="discord_activity_watching">Watching</string>
+    <string name="discord_advanced_mode">Advanced mode</string>
+    <string name="discord_advanced_mode_description">Show additional customization options for Rich Presence</string>
+    <string name="discord_button_1">Button 1</string>
+    <string name="discord_button_2">Button 2</string>
+    <string name="discord_button_text_variables">Variables: {song_name}, {artist_name}, {album_name}</string>
+    <string name="discord_buttons">Buttons</string>
+    <string name="discord_competing_vivimusic">Competing in Gracie Music</string>
+    <string name="discord_connect_description">Sign in with Discord to share what you\'re listening to</string>
+    <string name="discord_customization">Customization</string>
+    <string name="discord_information_warning">Discord integration may violate Discord’s terms of service. Use it at your own risk.</string>
+    <string name="discord_integration">Discord</string>
+    <string name="discord_playing_vivimusic">Playing Gracie Music</string>
+    <string name="discord_presence">Presence</string>
+    <string name="discord_presence_info">Your friends can see your music and status on your Discord profile while a song is playing.</string>
+    <string name="discord_rpc_preview">Rich Presence Preview</string>
+    <string name="discord_status">Status</string>
+    <string name="discord_status_dnd">Do Not Disturb</string>
+    <string name="discord_status_idle">Idle</string>
+    <string name="discord_status_online">Online</string>
+    <string name="discord_status_subtitle">Shown on your Discord profile</string>
+    <string name="discord_use_details">Use details instead of state</string>
+    <string name="discord_use_details_description">Show song title prominently instead of artist names</string>
+    <string name="discord_watching_vivimusic">Watching Gracie Music</string>
+    <string name="enable_discord_rpc">Enable Rich Presence</string>
+    <string name="listen_on_youtube_music">Listen on YouTube Music</string>
+    <string name="listening_to_vivimusic">Listening to Gracie Music</string>
+    <string name="login_successful">Login successful!</string>
+    <string name="visit_vivimusic">Visit vivimusic</string>
 </resources>

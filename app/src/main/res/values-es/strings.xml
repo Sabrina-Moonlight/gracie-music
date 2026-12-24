@@ -206,9 +206,11 @@
     <string name="lyrics_cache">Letras</string>
     <string name="clear_lyrics_cache">Borrar letras</string>
     <string name="clear_lyrics_cache_dialog">Se borrarán todas las letras guardadas. Se volverán a descargar cuando hagan falta.</string>
-    <string name="from_the_community">De la comunidad</string>
-    <string name="covers_and_remixes">Versiones y remezclas</string>
-    <string name="speed_dial">Marcación rápida</string>
-    <string name="speed_dial_pinned">Anclado en Marcación rápida</string>
-    <string name="speed_dial_unpinned">Quitado de Marcación rápida</string>
+    <string name="collection">Colección</string>
+    <plurals name="n_item">
+        <item quantity="one">%d elemento</item>
+        <item quantity="many">%d de elementos</item>
+        <item quantity="other">%d elementos</item>
+    </plurals>
+    <string name="covers_and_remixes">Covers y remixes</string>
 </resources>

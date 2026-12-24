@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="frosted_nav_bar">Frosted top and navigation bars</string>
+    <string name="frosted_nav_bar_desc">Blur the content behind the top and bottom bars</string>
+    <string name="frosted_mini_player">Frosted mini player</string>
+    <string name="frosted_mini_player_desc">Blur the content behind the mini player (replaces its background style)</string>
+</resources>

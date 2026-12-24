@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="animated_covers">Animated covers</string>
+    <string name="animated_covers_desc">Show moving artwork in the player, when the album has one</string>
+    <string name="album_animated_covers">Animated covers on albums</string>
+    <string name="album_animated_covers_desc">Show moving artwork on the album screen</string>
+    <string name="animated_cover_source">Animated cover source</string>
+    <string name="animated_cover_source_auto">Automatic</string>
+    <string name="video_wifi_only">Videos on Wi‑Fi only</string>
+    <string name="video_wifi_only_desc">Don\'t look for new animated covers, artist videos or Canvas on mobile data</string>
+    <string name="animated_cover_cache">Animated cover cache</string>
+    <string name="max_animated_cover_cache_size">Max animated cover cache size</string>
+    <string name="clear_animated_cover_cache">Clear animated cover cache</string>
+    <string name="clear_animated_cover_cache_dialog">Delete saved animated covers?</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_playlist">Sobre la lista</string>
+    <string name="about_playlist_summary">%1$s es una lista con %2$s.</string>
+    <string name="about_playlist_duration">Duración total: %s.</string>
+</resources>

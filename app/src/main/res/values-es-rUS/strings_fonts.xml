@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_font_static_summary">Fuente estática • %1$d archivo(s) de grosor</string>
+    <string name="custom_font_variable_summary">Fuente variable (grosores de %1$d a %2$d)</string>
+    <string name="custom_font_weight_tap_to_set">Sin elegir (toca para escoger .ttf / .otf)</string>
+    <string name="custom_font_weights_title">Grosores de la fuente propia</string>
+    <string name="error_invalid_font">El archivo de fuente no es válido.</string>
+    <string name="font_weight_light">Fina (300)</string>
+    <string name="font_weight_regular">Normal (400)</string>
+    <string name="font_weight_medium">Media (500)</string>
+    <string name="font_weight_semibold">Seminegrita (600)</string>
+    <string name="font_weight_bold">Negrita (700)</string>
+    <string name="font_weight_extrabold">Extranegrita (800)</string>
+</resources>

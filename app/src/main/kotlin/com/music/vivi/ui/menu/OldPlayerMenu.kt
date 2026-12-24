@@ -4,6 +4,8 @@
  */
 package com.music.vivi.ui.menu
 
+import com.music.vivi.constants.EnableVideoStreamingKey
+import com.music.vivi.constants.VideoModeKey
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
@@ -54,11 +57,12 @@ import androidx.navigation.NavController
 import com.music.innertube.YouTube
 import com.music.vivi.LocalDatabase
 import com.music.vivi.LocalDownloadUtil
-import com.music.vivi.LocalListenTogetherManager
 import com.music.vivi.LocalPlayerConnection
+import com.music.vivi.ui.player.rememberIsListenTogetherGuest
+import com.music.vivi.LocalListenTogetherManager
 import com.music.vivi.R
 import com.music.vivi.constants.ListItemHeight
-import com.music.vivi.listentogether.RoomRole
+import com.music.vivi.extensions.toggleRepeatMode
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.playback.ExoDownloadService
 import com.music.vivi.ui.component.BottomSheetState
@@ -69,8 +73,6 @@ import com.music.vivi.ui.component.NewAction
 import com.music.vivi.ui.component.NewActionGrid
 import com.music.vivi.ui.component.VolumeSlider
 import com.music.vivi.constants.EnableSaavnStreamingKey
-import com.music.vivi.constants.EnableVideoStreamingKey
-import com.music.vivi.constants.VideoModeKey
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.ui.screens.CommentSheet
 import kotlinx.coroutines.Dispatchers
@@ -82,15 +84,18 @@ fun OldPlayerMenu(
     navController: NavController,
     playerBottomSheetState: BottomSheetState,
     onShowDetailsDialog: () -> Unit,
-    onRetryVideo: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     mediaMetadata ?: return
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val isGuest = rememberIsListenTogetherGuest()
+    val listenTogetherRoom = LocalListenTogetherManager.current?.roomState?.collectAsState()?.value
     val coroutineScope = rememberCoroutineScope()
     val playerVolume = playerConnection.service.playerVolume.collectAsState()
+    val (videoMode, onVideoModeChange) = rememberPreference(VideoModeKey, defaultValue = false)
+    val (videoAllowed) = rememberPreference(EnableVideoStreamingKey, defaultValue = true)
 
     // Cast state for volume control
     val castHandler = remember(playerConnection) {
@@ -106,14 +111,12 @@ fun OldPlayerMenu(
 
     val download by LocalDownloadUtil.current.getDownload(mediaMetadata.id).collectAsState(initial = null)
 
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val listenTogetherRoleState = listenTogetherManager?.role?.collectAsState(initial = RoomRole.NONE)
-    val isListenTogetherGuest = listenTogetherRoleState?.value == RoomRole.GUEST
 
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
+    val repeatMode by playerConnection.repeatMode.collectAsState()
+    val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
     val (saavnEnabled) = rememberPreference(EnableSaavnStreamingKey, defaultValue = false)
-    val (videoStreamingEnabled) = rememberPreference(EnableVideoStreamingKey, defaultValue = true)
-    val (isVideoMode, onVideoModeChange) = rememberPreference(VideoModeKey, defaultValue = false)
 
     val artists = remember(mediaMetadata.artists) {
         mediaMetadata.artists.filter { it.id != null }
@@ -238,7 +241,7 @@ fun OldPlayerMenu(
             val startingRadioText = stringResource(R.string.starting_radio)
             NewActionGrid(
                 actions = listOfNotNull(
-                    if (!isListenTogetherGuest) {
+                    if (!isGuest) {
                         NewAction(
                             icon = {
                                 Icon(
@@ -292,7 +295,7 @@ fun OldPlayerMenu(
                         }
                     )
                 ),
-                columns = if (isListenTogetherGuest) 2 else 3,
+                columns = if (isGuest) 2 else 3,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
             )
         }
@@ -304,41 +307,69 @@ fun OldPlayerMenu(
             Material3MenuGroup(
                 expressive = true,
                 items = buildList {
-                    // Convert to video / audio
-                    val showingVideo = isVideoMode && playerConnection.service.hasVideoFor(mediaMetadata.id)
-                    if (videoStreamingEnabled) {
+                    if (listenTogetherRoom != null) {
                         add(
                             Material3MenuItemData(
-                                title = {
-                                    Text(
-                                        stringResource(
-                                            if (showingVideo) R.string.convert_to_audio else R.string.convert_to_video
-                                        )
-                                    )
-                                },
+                                title = { Text(stringResource(R.string.listen_together)) },
+                                description = { Text(listenTogetherRoom.roomCode) },
                                 icon = {
                                     Icon(
-                                        painter = painterResource(R.drawable.slow_motion_video),
+                                        painter = painterResource(R.drawable.group_outlined),
                                         contentDescription = null,
-                                        tint = if (showingVideo) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 },
                                 onClick = {
-                                    // Retry when video mode is already on but this track fell back to audio.
-                                    if (isVideoMode && !showingVideo) {
-                                        onRetryVideo()
-                                    } else {
-                                        onVideoModeChange(!showingVideo)
-                                    }
+                                    navController.navigate("listen_together_from_topbar")
+                                    playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }
                             )
                         )
                     }
+
+                    if (videoAllowed) {
+                        add(
+                            Material3MenuItemData(
+                                title = {
+                                    Text(stringResource(if (videoMode) R.string.video_mode_off else R.string.video_mode))
+                                },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.slow_motion_video),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                onClick = {
+                                    onVideoModeChange(!videoMode)
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+
+                    // Shuffle
+                    if (!isGuest) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.shuffle)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.shuffle),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = if (shuffleModeEnabled) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current
+                                    )
+                                },
+                                onClick = {
+                                    playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+
                     // Download
                     when (download?.state) {
                         Download.STATE_COMPLETED -> {
@@ -398,6 +429,26 @@ fun OldPlayerMenu(
                         }
                     }
 
+                    // Like
+                    val isLiked = currentSong?.song?.liked == true
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(if (isLiked) R.string.liked else R.string.like)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = if (isLiked) MaterialTheme.colorScheme.error else androidx.compose.material3.LocalContentColor.current
+                                )
+                            },
+                            onClick = {
+                                playerConnection.toggleLike()
+                                onDismiss()
+                            }
+                        )
+                    )
+
                     // Comments
                     add(
                         Material3MenuItemData(
@@ -414,6 +465,32 @@ fun OldPlayerMenu(
                             }
                         )
                     )
+
+                    // Repeat
+                    if (!isGuest) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.repeat)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(
+                                            when (repeatMode) {
+                                                Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL -> R.drawable.repeat
+                                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                                                else -> R.drawable.repeat
+                                            }
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current
+                                    )
+                                },
+                                onClick = {
+                                    playerConnection.player.toggleRepeatMode()
+                                }
+                            )
+                        )
+                    }
                 }
             )
         }

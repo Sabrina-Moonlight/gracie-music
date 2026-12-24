@@ -7,10 +7,6 @@ package com.music.innertube.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Respuesta "moderna" del cliente Android de YouTube Music.
- * Aquí solo se lee la letra con tiempos (timedLyricsModel); el resto se ignora.
- */
 @Serializable
 data class ElementRenderer(
     val newElement: NewElement? = null,
@@ -30,6 +26,7 @@ data class ElementRenderer(
                 @Serializable
                 data class ElementModel(
                     val timedLyricsModel: TimedLyricsModel? = null,
+                    val musicMessageModel: MusicMessageModel? = null,
                 ) {
                     @Serializable
                     data class TimedLyricsModel(
@@ -46,15 +43,20 @@ data class ElementRenderer(
                             ) {
                                 @Serializable
                                 data class CueRange(
-                                    // Puede venir como número o como texto
                                     val startTimeMilliseconds: JsonPrimitive? = null,
                                     val endTimeMilliseconds: JsonPrimitive? = null,
                                 )
                             }
                         }
                     }
+
+                    @Serializable
+                    data class MusicMessageModel(
+                        val text: String? = null,
+                    )
                 }
             }
         }
     }
 }
+

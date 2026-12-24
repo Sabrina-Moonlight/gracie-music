@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class WordTimestamp(
     val text: String,
     val startTime: Double,
-    val endTime: Double
+    val endTime: Double,
+    val hasTrailingSpace: Boolean = true,
+    val isBackground: Boolean = false,
+    val isLineTimed: Boolean = false
 )
 
 data class LyricsEntry(
@@ -18,9 +21,9 @@ data class LyricsEntry(
     val text: String,
     val words: List<WordTimestamp>? = null,
     val romanizedTextFlow: MutableStateFlow<String?> = MutableStateFlow(null),
-    val translatedTextFlow: MutableStateFlow<String?> = MutableStateFlow(null),
     val agent: String? = null,
-    val isBackground: Boolean = false
+    val isBackground: Boolean = false,
+    val translatedTextFlow: MutableStateFlow<String?> = MutableStateFlow(null)
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 

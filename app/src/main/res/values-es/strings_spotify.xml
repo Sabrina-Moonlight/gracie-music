@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enable_spotify_lyrics">Letras de Spotify</string>
+    <string name="enable_spotify_lyrics_desc">Necesita iniciar sesión en tu cuenta de Spotify</string>
+    <string name="import_action">Importar</string>
+    <string name="spotify">Spotify</string>
+    <string name="spotify_account">Cuenta de Spotify</string>
+    <string name="spotify_connect">Conectar con Spotify</string>
+    <string name="spotify_import_complete">Importación completada</string>
+    <string name="spotify_import_desc">Importa tus playlists y canciones que te gustan de Spotify. La app busca cada canción en YouTube y crea playlists en tu biblioteca.</string>
+    <string name="spotify_import_in_progress">Importando desde Spotify</string>
+    <string name="spotify_imported_songs_count">Importadas %1$d de %2$d canciones</string>
+    <string name="spotify_importing_songs_count">Importando %1$d de %2$d canciones</string>
+    <string name="spotify_liked_songs">Canciones que te gustan</string>
+    <string name="spotify_liked_songs_desc">Tus canciones que te gustan en Spotify</string>
+    <string name="spotify_login_title">Iniciar sesión en Spotify</string>
+    <string name="spotify_not_connected">No conectado a Spotify</string>
+    <string name="spotify_refresh">Actualizar playlists</string>
+    <string name="spotify_select_sources">Importar playlists</string>
+    <string name="spotify_track_count">%d canciones</string>
+</resources>

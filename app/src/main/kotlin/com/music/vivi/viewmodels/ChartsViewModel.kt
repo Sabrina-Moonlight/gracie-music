@@ -13,8 +13,7 @@ import com.music.innertube.models.Artist
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.pages.ChartsPage
-import com.music.vivi.constants.SYSTEM_DEFAULT
-import com.music.vivi.constants.SuggestionCountryKey
+import com.music.vivi.constants.SuggestionRegionKey
 import com.music.vivi.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -51,10 +50,10 @@ class ChartsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             context.dataStore.data
-                .map { it[SuggestionCountryKey] ?: SYSTEM_DEFAULT }
+                .map { it[SuggestionRegionKey] ?: "system" }
                 .distinctUntilChanged()
                 .collect { pref ->
-                    val resolved = if (pref == SYSTEM_DEFAULT) {
+                    val resolved = if (pref == "system") {
                         Locale.getDefault().country
                     } else {
                         pref

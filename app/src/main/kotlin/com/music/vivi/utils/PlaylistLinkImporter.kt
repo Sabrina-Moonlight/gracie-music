@@ -33,6 +33,8 @@ object PlaylistLinkImporter {
         val songItems: List<SongItem>? = null,
     )
 
+    data class ImportResult(val playlistId: String, val added: Int, val total: Int)
+
     private val client = OkHttpClient()
 
     // Resolves a playlist URL into a preview (title, cover URL, and track list) without writing to the database.
@@ -62,7 +64,7 @@ object PlaylistLinkImporter {
         database: MusicDatabase,
         preview: ImportedPlaylistPreview,
         onProgress: (Int) -> Unit,
-    ): String = withContext(Dispatchers.IO) {
+    ): ImportResult = withContext(Dispatchers.IO) {
         val now = LocalDateTime.now()
         val playlistEntity = PlaylistEntity(
             name = preview.title,
@@ -72,9 +74,8 @@ object PlaylistLinkImporter {
             bookmarkedAt = now,
             isEditable = true,
         )
-        database.query {
-            insert(playlistEntity)
-        }
+        // Directo (no en segundo plano): las canciones se enlazan justo después y la lista ya debe existir.
+        database.insert(playlistEntity)
         val playlist = Playlist(
             playlist = playlistEntity,
             songCount = 0,
@@ -116,7 +117,11 @@ object PlaylistLinkImporter {
                 onProgress((((index + 1) * 100) / total).coerceIn(0, 100))
             }
         }
-        playlistEntity.id
+        if (addedCount == 0) {
+            database.delete(playlistEntity)
+            error("No songs imported")
+        }
+        ImportResult(playlistEntity.id, addedCount, directItems?.size ?: preview.songs.size)
     }
 
     private suspend fun fetchYouTube(uri: Uri): ImportedPlaylistPreview {

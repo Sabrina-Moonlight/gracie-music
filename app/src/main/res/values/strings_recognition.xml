@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clear_recognition_history">Clear recognition history</string>
+    <string name="clear_recognition_history_confirm">Are you sure you want to clear all recognition history?</string>
+    <string name="hold_near_music">Hold your phone near the music</string>
+    <string name="identifying_song">Identifying song…</string>
+    <string name="keep_phone_close">Keep your phone close to the music</string>
+    <string name="last_week">Last week</string>
+    <string name="match_found_saved">Match found · saved to history</string>
+    <string name="no_match_found">No match found</string>
+    <string name="play_on_app">Play on Gracie Music</string>
+    <string name="re_listen">Re-listen</string>
+    <string name="recognition_error">Recognition error</string>
+    <string name="released">Released: %1$s</string>
+    <string name="tap_to_recognize">Tap to recognize</string>
+    <string name="tap_to_recognize_hint">Tap on the hearing icon to recognize</string>
+    <string name="this_week">This week</string>
+    <string name="today">Today</string>
+    <string name="try_again">Try again</string>
+    <string name="yesterday">Yesterday</string>
+</resources>

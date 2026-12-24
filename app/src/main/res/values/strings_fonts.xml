@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_font_static_summary">Static font • %1$d weight file(s) loaded</string>
+    <string name="custom_font_variable_summary">Variable font (%1$d–%2$d weights supported)</string>
+    <string name="custom_font_weight_tap_to_set">Not set (tap to select .ttf / .otf)</string>
+    <string name="custom_font_weights_title">Custom font weights</string>
+    <string name="error_invalid_font">Invalid font file selected.</string>
+    <string name="font_weight_light">Light (300)</string>
+    <string name="font_weight_regular">Regular (400)</string>
+    <string name="font_weight_medium">Medium (500)</string>
+    <string name="font_weight_semibold">SemiBold (600)</string>
+    <string name="font_weight_bold">Bold (700)</string>
+    <string name="font_weight_extrabold">ExtraBold (800)</string>
+</resources>

@@ -116,6 +116,13 @@ fun SuggestionsTabContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding
         ) {
+        item(key = "charts_entry") {
+            NavigationTitle(
+                title = stringResource(R.string.charts),
+                onClick = { navController.navigate("charts_screen") }
+            )
+        }
+
         if (isLoading && !isManualLoading && suggestionTracks == null && suggestionArtists == null && suggestionAlbums == null && suggestionVideos == null) {
             item {
                 SkeletonSuggestions()

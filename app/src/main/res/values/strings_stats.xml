@@ -1,24 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <plurals name="n_week">
-        <item quantity="one">%d week</item>
-        <item quantity="other">%d weeks</item>
-    </plurals>
+    <string name="history">History</string>
+    <string name="listening_summary">Listening summary</string>
+    <string name="months">Months</string>
+    <string name="most_played_songs">Most played songs</string>
     <plurals name="n_month">
         <item quantity="one">%d month</item>
         <item quantity="other">%d months</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d year</item>
-        <item quantity="other">%d years</item>
     </plurals>
     <plurals name="n_time">
         <item quantity="one">%d time</item>
         <item quantity="other">%d times</item>
     </plurals>
-    <string name="weeks">Weeks</string>
-    <string name="months">Months</string>
-    <string name="years">Years</string>
+    <plurals name="n_week">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%d year</item>
+        <item quantity="other">%d years</item>
+    </plurals>
+    <string name="search_history_offline">Search history offline</string>
+    <string name="search_history_online">Search history online</string>
     <string name="stats">Stats</string>
-    <string name="most_played_songs">Most played songs</string>
+    <string name="weeks">Weeks</string>
+    <string name="years">Years</string>
 </resources>

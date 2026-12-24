@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album">Álbum</string>
+    <string name="artist">Artista</string>
+    <string name="clear_recognition_history">Borrar historial de reconocimiento</string>
+    <string name="clear_recognition_history_confirm">¿Estás seguro de que quieres borrar todo el historial de reconocimiento?</string>
+    <string name="genre">Género</string>
+    <string name="hold_near_music">Acerca el teléfono a la música</string>
+    <string name="identifying_song">Identificando canción…</string>
+    <string name="keep_phone_close">Mantén el teléfono cerca de la música</string>
+    <string name="last_week">La semana pasada</string>
+    <string name="match_found_saved">Canción encontrada · guardada en el historial</string>
+    <string name="no_match_found">No se encontró ninguna coincidencia</string>
+    <string name="play_on_app">Reproducir en Gracie Music</string>
+    <string name="re_listen">Volver a escuchar</string>
+    <string name="recognition_error">Error de reconocimiento</string>
+    <string name="released">Publicada: %1$s</string>
+    <string name="tap_to_recognize">Toca para reconocer</string>
+    <string name="tap_to_recognize_hint">Toca el icono de la oreja para reconocer</string>
+    <string name="this_week">Esta semana</string>
+    <string name="today">Hoy</string>
+    <string name="try_again">Inténtalo de nuevo</string>
+    <string name="yesterday">Ayer</string>
+</resources>

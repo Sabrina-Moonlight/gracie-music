@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_lyrics_translation">Traducción de letras con IA</string>
+    <string name="ai_translating_lyrics">Traduciendo letras...</string>
+    <string name="ai_lyrics_translated">Letras traducidas</string>
+    <string name="ai_provider">Proovedor</string>
+    <string name="ai_base_url">URL base</string>
+    <string name="ai_api_key">Clave API</string>
+    <string name="ai_model">Modelo</string>
+    <string name="ai_translation_mode">Modo de traducción</string>
+    <string name="ai_target_language">Idioma de destino</string>
+    <string name="ai_setup_guide">Credenciales de la API</string>
+    <string name="ai_translation_literal">Traducción</string>
+    <string name="ai_translation_literal_desc">Traducir el significado al idioma de destino</string>
+    <string name="ai_translation_transcribed">Transcripción</string>
+    <string name="ai_translation_transcribed_desc">Convertir la pronunciación al alfabeto de destino</string>
+    <string name="ai_api_key_required">Clave API requerida</string>
+    <string name="ai_error_api_key_required">Clave API es requerida</string>
+    <string name="ai_error_no_lyrics">Sin letras para traducir</string>
+    <string name="ai_error_lyrics_empty">Las letras están vacías</string>
+    <string name="ai_error_language_required">Es requerido un idioma de destino</string>
+    <string name="ai_error_unexpected">Resultado de traducción inesperado</string>
+    <string name="ai_error_unknown">Ocurrió un error desconocido</string>
+    <string name="ai_error_translation_failed">Traducción fallida</string>
+    <string name="ai_provider_help">Obtener claves API</string>
+    <string name="ai_provider_openrouter_help">Visita openrouter.ai para modelos gratuitos y de pago</string>
+    <string name="ai_provider_openai_help">Visita platform.openai.com/api-keys</string>
+    <string name="ai_provider_claude_help">Visita console.anthropic.com/settings/keys</string>
+    <string name="ai_provider_gemini_help">Visita aistudio.google.com/apikey</string>
+    <string name="ai_provider_perplexity_help">Visita perplexity.ai/settings/api</string>
+    <string name="ai_provider_xai_help">Visita console.x.ai</string>
+    <string name="ai_provider_deepl_help">Visita deepl.com/pro-api para modelos gratuitos y de pago</string>
+    <string name="ai_deepl_formality">Formalidad</string>
+    <string name="ai_deepl_formality_default">Por defecto</string>
+    <string name="ai_deepl_formality_more">Más formal</string>
+    <string name="ai_deepl_formality_less">Menos formal</string>
+    <string name="ai_translate_lyrics">Traducir letra</string>
+    <string name="ai_remove_translation">Quitar traducción</string>
+    <string name="setting_ai_lyrics_translation_desc">Traducir las letras con IA</string>
+</resources>

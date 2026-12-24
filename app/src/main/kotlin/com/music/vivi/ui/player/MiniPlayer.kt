@@ -7,10 +7,11 @@
 
 package com.music.vivi.ui.player
 
+import com.music.vivi.ui.component.frosted
+import com.music.vivi.ui.component.LocalNavHazeState
+import com.music.vivi.constants.FrostedMiniPlayerKey
 import android.content.res.Configuration
 import android.os.Build
-import androidx.core.net.toUri
-import com.music.vivi.ui.player.backdrop.PlayerBlurBackdrop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -108,17 +109,10 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.music.vivi.LocalDatabase
-import com.music.vivi.LocalListenTogetherManager
-import com.music.vivi.LocalNavHazeState
 import com.music.vivi.LocalPlayerConnection
 import com.music.vivi.R
 import com.music.vivi.constants.CropAlbumArtKey
 import com.music.vivi.constants.DarkModeKey
-import com.music.vivi.constants.FrostedMiniPlayerKey
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import com.music.vivi.constants.MiniPlayerBackgroundStyleKey
 import com.music.vivi.constants.MiniPlayerHeight
 import com.music.vivi.constants.PlayerBackgroundStyle
@@ -129,18 +123,15 @@ import com.music.vivi.constants.ThumbnailCornerRadius
 import com.music.vivi.constants.UseAppleMiniPlayerKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.db.entities.ArtistEntity
-import com.music.vivi.listentogether.ListenTogetherManager
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.playback.CastConnectionHandler
 import com.music.vivi.playback.PlayerConnection
 import com.music.vivi.ui.screens.settings.DarkMode
 import com.music.vivi.ui.theme.PlayerColorExtractor
 import com.music.vivi.ui.utils.resize
-import com.music.vivi.ui.utils.isLetterboxedYtThumbnail
 import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.vivimusic.AudioDeviceBottomSheet
-import com.music.vivi.vivimusic.rememberActiveBluetoothDeviceName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -226,13 +217,12 @@ private fun NewMiniPlayer(
     }
     
     val miniPlayerBackground by rememberEnumPreference(MiniPlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.DEFAULT)
-    val frostedMiniPlayer by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
-    val hazeState = LocalNavHazeState.current
-    val isFrosted = frostedMiniPlayer && hazeState != null
+    val frostedPref by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
+    val navHazeState = LocalNavHazeState.current
+    val frostState = if (frostedPref) navHazeState else null
     
     // Player states - only collect what's needed at this level
     val playbackState by playerConnection.playbackState.collectAsState()
-    val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
@@ -248,17 +238,15 @@ private fun NewMiniPlayer(
     val isCasting by castHandler?.isCasting?.collectAsState() ?: remember { mutableStateOf(false) }
 
     // Audio Output State
-    val preferredDeviceId by playerConnection.service.preferredDeviceIdFlow.collectAsState()
-    val isBluetoothConnected = rememberActiveBluetoothDeviceName(preferredDeviceId) != null
+    val context = LocalContext.current
+    val isBluetoothConnected = isBluetoothHeadphoneConnected(context)
     var showAudioDeviceBottomSheet by remember { mutableStateOf(false) }
 
     // Swipe settings
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.73f)
     val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
     
-    // Disable swipe for Listen Together guests
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
+    val isListenTogetherGuest = rememberIsListenTogetherGuest()
     val swipeThumbnail = swipeThumbnailPref && !isListenTogetherGuest
     
     val layoutDirection = LocalLayoutDirection.current
@@ -292,7 +280,7 @@ private fun NewMiniPlayer(
     
     // Memoize colors
     val backgroundColor = if (pureBlack && useDarkTheme) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-    val isDynamicBackground = !isFrosted && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
+    val isDynamicBackground = frostState == null && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
     
     val primaryColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.primary
     val outlineColor = if (isDynamicBackground) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
@@ -376,28 +364,17 @@ private fun NewMiniPlayer(
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .clip(RoundedCornerShape(32.dp))
                 .then(
-                    if (isFrosted) {
-                        val blurStyle = remember(backgroundColor) {
-                            HazeBlurStyle {
-                                blurRadius(18.dp)
-                                backgroundColor(backgroundColor)
-                                colorEffects(listOf(HazeColorEffect.tint(backgroundColor.copy(alpha = 0.65f))))
-                            }
-                        }
-                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState!!), style = blurStyle)
-                    } else {
-                        Modifier.background(color = backgroundColor)
-                    }
+                    if (frostState != null) Modifier.frosted(frostState, backgroundColor)
+                    else Modifier.background(color = backgroundColor)
                 )
                 .border(1.dp, outlineColor.copy(alpha = 0.3f), RoundedCornerShape(32.dp))
         ) {
             // Background Layers
-            if (!isFrosted) {
+            if (frostState == null) {
                 MiniPlayerBackgroundLayer(
                     style = miniPlayerBackground,
                     mediaMetadata = mediaMetadata,
                     gradientColors = gradientColors,
-                    isPlaying = isPlaying
                 )
             }
 
@@ -415,7 +392,6 @@ private fun NewMiniPlayer(
                     mediaMetadata = mediaMetadata,
                     primaryColor = primaryColor,
                     outlineColor = outlineColor,
-                    listenTogetherManager = listenTogetherManager
                 )
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -492,12 +468,11 @@ private fun NewMiniPlayerPlayButton(
     mediaMetadata: MediaMetadata?,
     primaryColor: Color,
     outlineColor: Color,
-    listenTogetherManager: ListenTogetherManager?
 ) {
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
+    val isListenTogetherGuest = rememberIsListenTogetherGuest()
     val isMuted by playerConnection.isMuted.collectAsState()
 
     
@@ -629,15 +604,13 @@ private fun NewMiniPlayerSongInfo(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val artistColor = onSurfaceColor.copy(alpha = 0.7f)
                 if (metadata.explicit) {
-                    MIcon.Explicit(tint = artistColor)
-                    Spacer(modifier = Modifier.width(4.dp))
+                    MIcon.Explicit()
                 }
                 if (metadata.artists.any { it.name.isNotBlank() }) {
                     Text(
                         text = metadata.artists.joinToString { it.name },
-                        color = artistColor,
+                        color = onSurfaceColor.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -688,9 +661,7 @@ private fun LegacyMiniPlayer(
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.73f)
     val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
     
-    // Disable swipe for Listen Together guests
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
+    val isListenTogetherGuest = rememberIsListenTogetherGuest()
     val swipeThumbnail = swipeThumbnailPref && !isListenTogetherGuest
 
     val layoutDirection = LocalLayoutDirection.current
@@ -715,10 +686,10 @@ private fun LegacyMiniPlayer(
     
     val primaryColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val frostedMiniPlayer by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
-    val hazeState = LocalNavHazeState.current
-    val isFrosted = frostedMiniPlayer && hazeState != null
-    val legacyBgColor = if (pureBlack && isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val frostedPref by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
+    val navHazeState = LocalNavHazeState.current
+    val frostState = if (frostedPref) navHazeState else null
+    val legacyColor = if (pureBlack && isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surfaceContainer
 
     Box(
         modifier = modifier
@@ -727,18 +698,8 @@ private fun LegacyMiniPlayer(
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             .then(
-                if (isFrosted) {
-                    val blurStyle = remember(legacyBgColor) {
-                        HazeBlurStyle {
-                            blurRadius(18.dp)
-                            backgroundColor(legacyBgColor)
-                            colorEffects(listOf(HazeColorEffect.tint(legacyBgColor.copy(alpha = 0.65f))))
-                        }
-                    }
-                    Modifier.hazeBlur(input = HazeInput.Sources(hazeState!!), style = blurStyle)
-                } else {
-                    Modifier.background(legacyBgColor)
-                }
+                if (frostState != null) Modifier.frosted(frostState, legacyColor)
+                else Modifier.background(legacyColor)
             )
             .let { baseModifier ->
                 if (swipeThumbnail) {
@@ -835,7 +796,6 @@ private fun LegacyMiniPlayer(
                 isCasting = isCasting,
                 castHandler = castHandler,
                 playerConnection = playerConnection,
-                listenTogetherManager = listenTogetherManager
             )
 
             IconButton(
@@ -874,12 +834,11 @@ private fun LegacyPlayPauseButton(
     isCasting: Boolean,
     castHandler: CastConnectionHandler?,
     playerConnection: PlayerConnection,
-    listenTogetherManager: ListenTogetherManager?
 ) {
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
+    val isListenTogetherGuest = rememberIsListenTogetherGuest()
     val isMuted by playerConnection.isMuted.collectAsState()
 
 
@@ -938,8 +897,8 @@ private fun LegacyMiniMediaInfo(
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
 
-            val isYtLetterboxed = remember(mediaMetadata.thumbnailUrl) {
-                isLetterboxedYtThumbnail(mediaMetadata.thumbnailUrl)
+            val isYtThumbnail = remember(mediaMetadata.thumbnailUrl) {
+                mediaMetadata.thumbnailUrl?.let { it.contains("ytimg") || it.contains("/vi/") || it.contains("youtube.com") } == true
             }
 
             AsyncImage(
@@ -956,7 +915,7 @@ private fun LegacyMiniMediaInfo(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(ThumbnailCornerRadius))
                     .graphicsLayer {
-                        if (cropAlbumArt && isYtLetterboxed) {
+                        if (cropAlbumArt && isYtThumbnail) {
                             scaleX = 4f / 3f
                             scaleY = 4f / 3f
                         }
@@ -1112,16 +1071,30 @@ internal fun MiniPlayerBackgroundLayer(
     style: PlayerBackgroundStyle,
     mediaMetadata: MediaMetadata?,
     gradientColors: List<Color>,
-    isPlaying: Boolean = true
 ) {
     val context = LocalContext.current
     
     when (style) {
         PlayerBackgroundStyle.BLUR -> {
-            PlayerBlurBackdrop(
-                artworkUri = mediaMetadata?.thumbnailUrl?.toUri(),
-                modifier = Modifier.fillMaxSize()
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(mediaMetadata?.thumbnailUrl)
+                        .size(128, 128)
+                        .allowHardware(false)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(30.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                )
+            }
         }
         PlayerBackgroundStyle.GRADIENT -> {
             if (gradientColors.isNotEmpty()) {
@@ -1196,8 +1169,38 @@ internal fun MiniPlayerBackgroundLayer(
             }
         }
         PlayerBackgroundStyle.LIVE_MESH -> {
-            val thumbnailUrl = mediaMetadata?.thumbnailUrl
-            AndroidView<BlendView>(factory = { ctx -> BlendView(ctx, isMiniPlayer = true).apply { setBlurRadius(BlendView.SHALLOW_BLUR_RADIUS) } }, update = { blendView -> if (isPlaying) blendView.startRotationAnimation() else blendView.stopRotationAnimation(); blendView.setImageUrl(thumbnailUrl) }, modifier = Modifier.fillMaxSize())
+            val meshRotation by rememberInfiniteTransition(label = "MiniMeshRotation").animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(60000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "MiniMeshRotationZ"
+            )
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(mediaMetadata?.thumbnailUrl)
+                    .size(128, 128)
+                    .allowHardware(false)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.6f) }),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(40.dp)
+                    .graphicsLayer {
+                        rotationZ = meshRotation
+                        scaleX = 1.5f
+                        scaleY = 1.5f
+                    }
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f))
+            )
         }
         else -> {}
     }

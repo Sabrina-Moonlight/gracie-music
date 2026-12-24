@@ -11,8 +11,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -61,9 +59,9 @@ enum class DensityScale(val value: Float, val label: String) {
 
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
-val FloatingNavBarKey = booleanPreferencesKey("floatingNavBar")
-val FrostedBarsKey = booleanPreferencesKey("frostedBars")
+val FrostedNavBarKey = booleanPreferencesKey("frostedNavBar")
 val FrostedMiniPlayerKey = booleanPreferencesKey("frostedMiniPlayer")
+val FloatingNavBarKey = booleanPreferencesKey("floatingNavBar")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
 val SquigglySliderKey = booleanPreferencesKey("squigglySlider")
@@ -71,8 +69,6 @@ val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("SwipeToRemoveSong")
 val UseNewPlayerDesignKey= booleanPreferencesKey("useNewPlayerDesign")
 val UsePlayerV2Key = booleanPreferencesKey("usePlayerV2")
-// Variante "Apple player v3"; solo cuenta si UsePlayerV2Key también está activa
-val UsePlayerV3Key = booleanPreferencesKey("usePlayerV3")
 val UseExpressiveAlbumDesignKey = booleanPreferencesKey("useExpressiveAlbumDesign")
 val ExpressiveSongAlbumImageKey = booleanPreferencesKey("expressiveSongAlbumImage")
 val UseNewMiniPlayerDesignKey = booleanPreferencesKey("useNewMiniPlayerDesign")
@@ -116,8 +112,6 @@ val EnablePaxsenixKey = booleanPreferencesKey("enablePaxsenix")
 val EnableUnisonKey = booleanPreferencesKey("enableUnison")
 val EnableBiniLyricsKey = booleanPreferencesKey("enableBiniLyrics")
 val EnableLrcCxKey = booleanPreferencesKey("enableLrcCx")
-val EnableLyricsifyKey = booleanPreferencesKey("enableLyricsify")
-val LyricsifySessionKey = stringPreferencesKey("lyricsifySession")
 val EnableBetterLyricsPortatoKey = booleanPreferencesKey("enableBetterLyricsPortato")
 val EnableGeniusLyricsKey = booleanPreferencesKey("enableGeniusLyrics")
 val EnableYouTubeLyricsKey = booleanPreferencesKey("enableYouTubeLyrics")
@@ -246,12 +240,23 @@ val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 val EnableGoogleCastKey = booleanPreferencesKey("enableGoogleCast")
 
 val ChipSortTypeKey = stringPreferencesKey("chipSortType")
+val SongSortTypeKey = stringPreferencesKey("songSortType")
+val SongSortDescendingKey = booleanPreferencesKey("songSortDescending")
 val PlaylistSongSortTypeKey = stringPreferencesKey("playlistSongSortType")
 val PlaylistSongSortDescendingKey = booleanPreferencesKey("playlistSongSortDescending")
 val AddToPlaylistSortTypeKey = stringPreferencesKey("addToPlaylistSortType")
 val AddToPlaylistSortDescendingKey = booleanPreferencesKey("addToPlaylistSortDescending")
 val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
+val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
+val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
+val AlbumSortTypeKey = stringPreferencesKey("albumSortType")
+val AlbumSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
+val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
+val SongFilterKey = stringPreferencesKey("songFilter")
+val ArtistFilterKey = stringPreferencesKey("artistFilter")
+val AlbumFilterKey = stringPreferencesKey("albumFilter")
 val MixSortTypeKey = stringPreferencesKey("mixSortType")
 val MixSortDescendingKey = booleanPreferencesKey("mixSortDescending")
 
@@ -270,7 +275,7 @@ val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 val QueueEditLockKey = booleanPreferencesKey("queueEditLock")
 val ShowWrappedCardKey = booleanPreferencesKey("show_wrapped_card")
-val WrappedSeenKey = booleanPreferencesKey("wrapped_seen")
+val WrappedSeenKey = intPreferencesKey("wrapped_seen_year")
 val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
 val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
@@ -334,6 +339,22 @@ enum class PlaylistSortType {
     LAST_UPDATED,
 }
 
+enum class ArtistFilter {
+    LIKED,
+    LIBRARY,
+}
+
+enum class AlbumFilter {
+    LIKED,
+    LIBRARY,
+}
+
+enum class SongFilter {
+    LIKED,
+    LIBRARY,
+    DOWNLOADED,
+}
+
 enum class MixSortType {
     CREATE_DATE,
     NAME,
@@ -350,6 +371,26 @@ enum class QuickPicks {
     QUICK_PICKS,
     LAST_LISTEN,
 }
+
+val EnableSpotifyLyricsKey = booleanPreferencesKey("enableSpotifyLyrics")
+val EnableLyricsifyKey = booleanPreferencesKey("enableLyricsify")
+val LyricsifySessionKey = stringPreferencesKey("lyricsifySession")
+val SpotifySessionKey = stringPreferencesKey("spotifySession")
+
+val ListenTogetherServerUrlKey = stringPreferencesKey("listenTogetherServerUrl")
+val ListenTogetherUsernameKey = stringPreferencesKey("listenTogetherUsername")
+val ListenTogetherAvatarIndexKey = intPreferencesKey("listenTogetherAvatarIndex")
+val EnableListenTogetherKey = booleanPreferencesKey("enableListenTogether")
+val ListenTogetherAutoApprovalKey = booleanPreferencesKey("listenTogetherAutoApproval")
+val ListenTogetherSyncVolumeKey = booleanPreferencesKey("listenTogetherSyncVolume")
+val ListenTogetherSmartResyncKey = booleanPreferencesKey("listenTogetherSmartResync")
+val ListenTogetherBlockedUsersKey = stringPreferencesKey("listenTogetherBlockedUsers")
+val ListenTogetherInTopBarKey = booleanPreferencesKey("listenTogetherInTopBar")
+val ListenTogetherSessionTokenKey = stringPreferencesKey("listenTogetherSessionToken")
+val ListenTogetherRoomCodeKey = stringPreferencesKey("listenTogetherRoomCode")
+val ListenTogetherUserIdKey = stringPreferencesKey("listenTogetherUserId")
+val ListenTogetherIsHostKey = booleanPreferencesKey("listenTogetherIsHost")
+val ListenTogetherSessionTimestampKey = longPreferencesKey("listenTogetherSessionTimestamp")
 
 enum class PreferredLyricsProvider {
     LRCLIB,
@@ -381,45 +422,6 @@ enum class PlayerBackgroundStyle {
 }
 
 val TopSize = stringPreferencesKey("topSize")
-
-enum class MyTopFilter {
-    ALL_TIME,
-    DAY,
-    WEEK,
-    MONTH,
-    YEAR,
-    ;
-
-    fun toTimeMillis(): Long =
-        when (this) {
-            DAY ->
-                LocalDateTime
-                    .now()
-                    .minusDays(1)
-                    .toInstant(ZoneOffset.UTC)
-                    .toEpochMilli()
-            WEEK ->
-                LocalDateTime
-                    .now()
-                    .minusWeeks(1)
-                    .toInstant(ZoneOffset.UTC)
-                    .toEpochMilli()
-            MONTH ->
-                LocalDateTime
-                    .now()
-                    .minusMonths(1)
-                    .toInstant(ZoneOffset.UTC)
-                    .toEpochMilli()
-            YEAR ->
-                LocalDateTime
-                    .now()
-                    .minusYears(1)
-                    .toInstant(ZoneOffset.UTC)
-                    .toEpochMilli()
-            ALL_TIME -> 0L
-        }
-}
-
 val HistoryDuration = floatPreferencesKey("historyDuration")
 
 val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")
@@ -443,6 +445,8 @@ val LyricsRomanizeKyrgyzKey = booleanPreferencesKey("lyricsRomanizeKyrgyz")
 val LyricsRomanizeMacedonianKey = booleanPreferencesKey("lyricsRomanizeMacedonian")
 val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
 val LyricsRomanizePunjabiKey = booleanPreferencesKey("lyricsRomanizePunjabi")
+val LyricsRomanizeArabicKey = booleanPreferencesKey("lyricsRomanizeArabic")
+val LyricsRomanizeUrduKey = booleanPreferencesKey("lyricsRomanizeUrdu")
 val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
 val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val LyricsPrioritizeSyncAccuracyKey = booleanPreferencesKey("lyricsPrioritizeSyncAccuracy")
@@ -736,52 +740,32 @@ val SuggestionRegionSlugToName =
         "il" to "Israel"
     )
 
-// Last.fm
-val LastFMApiKeyKey = stringPreferencesKey("lastfmApiKey")
-val LastFMSecretKey = stringPreferencesKey("lastfmSecret")
+// Last.fm y ListenBrainz
 val LastFMSessionKey = stringPreferencesKey("lastfmSession")
 val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
+val LastFMAvatarUrlKey = stringPreferencesKey("lastfmAvatarUrl")
+val LastFMScrobbleCountKey = stringPreferencesKey("lastfmScrobbleCount")
 val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
 val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
 val LastFMUseSendLikes = booleanPreferencesKey("lastfmUseSendLikes")
-
-// Discord
-val DiscordTokenKey = stringPreferencesKey("discordToken")
-val DiscordNameKey = stringPreferencesKey("discordName")
-val DiscordAppIdKey = stringPreferencesKey("discordAppId")
-val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
-
-// Portadas animadas
-val DataSaverBackupAnimatedCoversKey = booleanPreferencesKey("dataSaverBackupAnimatedCovers")
-val AnimatedCoversKey = booleanPreferencesKey("animatedCovers")
-val MaxMotionArtworkCacheSizeKey = intPreferencesKey("maxMotionArtworkCacheSize")
-val HidePlayerStatusBarKey = booleanPreferencesKey("hidePlayerStatusBar")
-val AppleMusicFitImageKey = booleanPreferencesKey("appleMusicFitImage")
-val HideOldPlayerVolumeSliderKey = booleanPreferencesKey("hideOldPlayerVolumeSlider")
-val VideoModeKey = booleanPreferencesKey("videoMode")
-val EnableVideoStreamingKey = booleanPreferencesKey("enableVideoStreaming")
-val CanvasLoadOnlyWifiKey = booleanPreferencesKey("canvasLoadOnlyWifi")
-val SpotifyCanvasEnabledKey = booleanPreferencesKey("spotifyCanvasEnabled")
-
-enum class MotionArtworkSource {
-    AUTO, APPLE, TIDAL, VIVI, OFF
-}
-val MotionArtworkSourceKey = stringPreferencesKey("motionArtworkSource")
-
-
-val MusicVideoKey = booleanPreferencesKey("musicVideo")
-val DataSaverBackupMusicVideoKey = booleanPreferencesKey("dataSaverBackupMusicVideo")
-
-// ListenBrainz
+val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
+val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
+val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
+val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenbrainzScrobblingEnable")
 val ListenBrainzTokenKey = stringPreferencesKey("listenbrainzToken")
 val ListenBrainzUsernameKey = stringPreferencesKey("listenbrainzUsername")
-val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenbrainzScrobblingEnable")
+val ListenBrainzApiUrlKey = stringPreferencesKey("listenbrainzApiUrl")
 val ListenBrainzUseNowPlayingKey = booleanPreferencesKey("listenbrainzUseNowPlaying")
 val ListenBrainzUseSendLikesKey = booleanPreferencesKey("listenbrainzUseSendLikes")
 
-val AdaptiveNetworkStreamingKey = booleanPreferencesKey("adaptiveNetworkStreaming")
-val MaxMusicVideoCacheSizeKey = intPreferencesKey("maxMusicVideoCacheSize")
+// Discord
+val DiscordTokenKey = stringPreferencesKey("discordToken")
+val DiscordInfoDismissedKey = booleanPreferencesKey("discordInfoDismissed")
+val DiscordUsernameKey = stringPreferencesKey("discordUsername")
+val DiscordNameKey = stringPreferencesKey("discordName")
+val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
 val DiscordUseDetailsKey = booleanPreferencesKey("discordUseDetails")
+val DiscordAvatarKey = stringPreferencesKey("discordAvatar")
 val DiscordStatusKey = stringPreferencesKey("discordStatus")
 val DiscordButton1TextKey = stringPreferencesKey("discordButton1Text")
 val DiscordButton1VisibleKey = booleanPreferencesKey("discordButton1Visible")
@@ -790,7 +774,46 @@ val DiscordButton2VisibleKey = booleanPreferencesKey("discordButton2Visible")
 val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")
 val DiscordActivityNameKey = stringPreferencesKey("discordActivityName")
 val DiscordAdvancedModeKey = booleanPreferencesKey("discordAdvancedMode")
-val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
-val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
-val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
+
+// Traducción de letras con IA
+val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
+val AutoTranslateLyricsKey = booleanPreferencesKey("autoTranslateLyrics")
+val OpenRouterApiKey = stringPreferencesKey("openRouterApiKey")
+val AiProviderKey = stringPreferencesKey("aiProvider")
+val OpenRouterBaseUrlKey = stringPreferencesKey("openRouterBaseUrl")
+val OpenRouterModelKey = stringPreferencesKey("openRouterModel")
+val TranslateModeKey = stringPreferencesKey("translateMode")
+val TranslateLanguageKey = stringPreferencesKey("translateLanguage")
+val DeeplApiKey = stringPreferencesKey("deeplApiKey")
+val DeeplFormalityKey = stringPreferencesKey("deeplFormality")
+
+val HidePlayerStatusBarKey = booleanPreferencesKey("hidePlayerStatusBar")
+val SpotifyCanvasEnabledKey = booleanPreferencesKey("spotifyCanvasEnabled")
 val MaxSpotifyCanvasCacheSizeKey = intPreferencesKey("maxSpotifyCanvasCacheSize")
+val MaxMotionArtworkCacheSizeKey = intPreferencesKey("maxMotionArtworkCacheSize")
+val MotionartworkSourceKey = stringPreferencesKey("canvasSource")
+val CanvasLoadOnlyWifiKey = booleanPreferencesKey("canvasLoadOnlyWifi")
+
+enum class MotionartworkSource {
+    AUTO,
+    APPLE_MUSIC,
+    VIVIMUSIC,
+    TIDAL,
+}
+
+val HideOldPlayerVolumeSliderKey = booleanPreferencesKey("hideOldPlayerVolumeSlider")
+val AppleMusicFitImageKey = booleanPreferencesKey("appleMusicFitImage")
+val VideoModeKey = booleanPreferencesKey("videoMode")
+val EnableVideoStreamingKey = booleanPreferencesKey("enableVideoStreaming")
+val EnableLandscapeScalingKey = booleanPreferencesKey("enableLandscapeScaling")
+val VideoQualityKey = stringPreferencesKey("videoQuality")
+val MaxMusicVideoCacheSizeKey = intPreferencesKey("maxMusicVideoCacheSize")
+
+/** maxHeight 0 = según la conexión. */
+enum class VideoQuality(val maxHeight: Int) {
+    AUTO(0),
+    Q360(360),
+    Q480(480),
+    Q720(720),
+    Q1080(1080),
+}

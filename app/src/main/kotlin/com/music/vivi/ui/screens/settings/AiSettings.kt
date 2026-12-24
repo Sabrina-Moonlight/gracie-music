@@ -51,6 +51,7 @@ import com.music.vivi.R
 import com.music.vivi.api.AiModelCatalog
 import com.music.vivi.constants.AiProviderKey
 import com.music.vivi.constants.AimlApiPreset
+import com.music.vivi.constants.WorldRouterPreset
 import com.music.vivi.constants.AutoTranslateLyricsKey
 import com.music.vivi.constants.DeeplApiKey
 import com.music.vivi.constants.DeeplFormalityKey
@@ -94,6 +95,7 @@ fun AiSettings(
     val aiProviders = mapOf(
         "OpenRouter" to "https://openrouter.ai/api/v1/chat/completions",
         AimlApiPreset.NAME to AimlApiPreset.BASE_URL,
+        WorldRouterPreset.NAME to WorldRouterPreset.BASE_URL,
         "OpenAI" to "https://api.openai.com/v1/chat/completions",
         "Perplexity" to "https://api.perplexity.ai/chat/completions",
         "Claude" to "https://api.anthropic.com/v1/messages",
@@ -107,6 +109,7 @@ fun AiSettings(
     val providerHelpText = mapOf(
         "OpenRouter" to stringResource(R.string.ai_provider_openrouter_help),
         AimlApiPreset.NAME to stringResource(R.string.ai_provider_aimlapi_help),
+        WorldRouterPreset.NAME to stringResource(R.string.ai_provider_worldrouter_help),
         "OpenAI" to stringResource(R.string.ai_provider_openai_help),
         "Perplexity" to stringResource(R.string.ai_provider_perplexity_help),
         "Claude" to stringResource(R.string.ai_provider_claude_help),
@@ -128,6 +131,7 @@ fun AiSettings(
             "deepseek/deepseek-v3.1-terminus:exacto",
         ),
         AimlApiPreset.NAME to AimlApiPreset.MODELS,
+        WorldRouterPreset.NAME to WorldRouterPreset.MODELS,
         "OpenAI" to listOf(
             "gpt-6-luna",
         ),
@@ -508,7 +512,6 @@ fun AiSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.explore_outlined),
                     title = { Text(stringResource(R.string.ai_provider)) },
-                    searchKey = R.string.ai_provider,
                     description = { Text(aiProvider) },
                     enabled = translateLyricsEnabled,
                     onClick = { showProviderDialog = true },
@@ -529,7 +532,6 @@ fun AiSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.link),
                         title = { Text(stringResource(R.string.ai_base_url)) },
-                        searchKey = R.string.ai_base_url,
                         description = { Text(openRouterBaseUrl.ifBlank { stringResource(R.string.not_set) }) },
                         enabled = translateLyricsEnabled,
                         onClick = { showBaseUrlDialog = true }
@@ -566,7 +568,6 @@ fun AiSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.tune),
                             title = { Text(stringResource(R.string.ai_deepl_formality)) },
-                            searchKey = R.string.ai_deepl_formality,
                             trailingContent = {
                                 Text(
                                     when (deeplFormality) {
@@ -586,7 +587,6 @@ fun AiSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.key),
                             title = { Text(stringResource(R.string.ai_api_key)) },
-                            searchKey = R.string.ai_api_key,
                             trailingContent = {
                                 Text(
                                     if (openRouterApiKey.isNotEmpty()) 
@@ -604,7 +604,6 @@ fun AiSettings(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.discover_tune),
                                 title = { Text(stringResource(R.string.ai_model)) },
-                                searchKey = R.string.ai_model,
                                 trailingContent = { Text(openRouterModel.ifBlank { stringResource(R.string.not_set) }) },
                                 enabled = translateLyricsEnabled,
                                 onClick = { showModelDialog = true }
@@ -625,7 +624,6 @@ fun AiSettings(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.translate),
                             title = { Text(stringResource(R.string.ai_translation_mode)) },
-                            searchKey = R.string.ai_translation_mode,
                             description = {
                                 Text(
                                     when (translateMode) {
@@ -656,7 +654,6 @@ fun AiSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.language),
                         title = { Text(stringResource(R.string.ai_target_language)) },
-                        searchKey = R.string.ai_target_language,
                         trailingContent = { Text(LanguageCodeToName[translateLanguage] ?: translateLanguage) },
                         enabled = translateLyricsEnabled,
                         onClick = { showLanguageDialog = true }
@@ -666,7 +663,6 @@ fun AiSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.translate),
                         title = { Text(stringResource(R.string.ai_auto_translate_lyrics)) },
-                        searchKey = R.string.ai_auto_translate_lyrics,
                         description = { Text(stringResource(R.string.ai_auto_translate_lyrics_desc)) },
                         enabled = translateLyricsEnabled,
                         onClick = { onAutoTranslateLyricsChange(!autoTranslateLyrics) },

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_player_status_bar">Ocultar barra de estado en el reproductor</string>
+    <string name="hide_player_status_bar_desc">Oculta la barra de arriba de Android con el reproductor abierto</string>
+    <string name="hide_volume_slider">Ocultar barra de volumen</string>
+    <string name="hide_volume_slider_desc">Quita la barra de volumen del player v2</string>
+    <string name="apple_music_fit_image">Mantener la imagen entera</string>
+    <string name="apple_music_fit_image_desc">Muestra la carátula sin recortar los lados (fondo Apple Music)</string>
+</resources>

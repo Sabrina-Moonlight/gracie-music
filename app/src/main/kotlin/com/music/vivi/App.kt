@@ -5,6 +5,7 @@
 
 package com.music.vivi
 
+import com.music.lastfm.LastFM
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -94,6 +95,10 @@ class App : Application(), SingletonImageLoader.Factory {
 
         // تهيئة إعدادات التطبيق عند الإقلاع
         applicationScope.launch {
+            LastFM.initialize(
+                apiKey = BuildConfig.LASTFM_API_KEY,
+                secret = BuildConfig.LASTFM_SECRET,
+            )
             initializeSettings()
             observeSettingsChanges()
         }
@@ -180,8 +185,7 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
-        YouTube.ipVersion = settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
-        if (YouTube.ipVersion == IpVersion.AUTO) com.music.innertube.SmartDns.prewarm("music.youtube.com")
+        YouTube.ipVersion = settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.IPV4) ?: IpVersion.IPV4
         isDataSaverEnabled = settings[DataSaverKey] ?: false
 
         val channel = NotificationChannel(
@@ -297,7 +301,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 .map { it[IpVersionKey] }
                 .distinctUntilChanged()
                 .collect { ipVersion ->
-                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
+                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.IPV4) ?: IpVersion.IPV4
                 }
         }
 

@@ -44,10 +44,10 @@ import com.music.vivi.LocalPlayerAwareWindowInsets
 import com.music.vivi.R
 import com.music.vivi.ui.component.AnimatedActionButton
 import com.music.vivi.ui.component.IconButton
-import com.music.vivi.ui.component.detachedItemShape
-import com.music.vivi.ui.component.endItemShape
-import com.music.vivi.ui.component.leadingItemShape
-import com.music.vivi.ui.component.middleItemShape
+import com.music.vivi.utils.detachedItemShape
+import com.music.vivi.utils.endItemShape
+import com.music.vivi.utils.leadingItemShape
+import com.music.vivi.utils.middleItemShape
 import androidx.compose.ui.graphics.Color
 import com.music.vivi.ui.utils.backToMain
 import com.music.vivi.viewmodels.SpotifyViewModel

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_player_status_bar">Hide status bar in player</string>
+    <string name="hide_player_status_bar_desc">Hide the Android status bar when the full-screen player is open</string>
+    <string name="hide_volume_slider">Hide volume slider</string>
+    <string name="hide_volume_slider_desc">Hide the volume bar in player v2</string>
+    <string name="apple_music_fit_image">Keep image intact</string>
+    <string name="apple_music_fit_image_desc">Show the whole cover without cropping its sides (Apple Music background)</string>
+</resources>

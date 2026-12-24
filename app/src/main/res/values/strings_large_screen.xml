@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enable_landscape_scaling">Large screen scaling</string>
+    <string name="enable_landscape_scaling_desc">Make the interface bigger on tablets and foldables</string>
+</resources>

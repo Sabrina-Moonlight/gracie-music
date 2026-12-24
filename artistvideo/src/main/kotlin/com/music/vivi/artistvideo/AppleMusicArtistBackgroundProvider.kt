@@ -134,7 +134,7 @@ object AppleMusicArtistBackgroundProvider {
     }
 
     private data class CacheEntry(
-        val videoUrl: String?,
+        val videoUrl: String,
         val expiresAtMs: Long,
     )
 
@@ -150,7 +150,10 @@ object AppleMusicArtistBackgroundProvider {
         cache[key]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let { return it.videoUrl }
 
         val result = searchAndFetchArtistMotion(artistName, storefront)
-        cache[key] = CacheEntry(result, System.currentTimeMillis() + CACHE_TTL_MS)
+        // Solo se guarda lo encontrado: un fallo de red no debe ocultar el video 24 horas.
+        if (result != null) {
+            cache[key] = CacheEntry(result, System.currentTimeMillis() + CACHE_TTL_MS)
+        }
         return result
     }
 

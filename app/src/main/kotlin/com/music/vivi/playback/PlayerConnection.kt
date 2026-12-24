@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -136,7 +137,32 @@ class PlayerConnection(
         isPlaying.value
     )
     
-    val mediaMetadata = MutableStateFlow<MediaMetadata?>(try { player.currentMetadata } catch (_: Exception) { null })
+    private val appContext: Context = context.applicationContext
+
+    /** true mientras se muestran los datos guardados de la última canción (el servicio aún no restauró la cola). */
+    private val _isShowingCachedMetadata = MutableStateFlow(false)
+    val isShowingCachedMetadata: StateFlow<Boolean> = _isShowingCachedMetadata
+
+    val mediaMetadata = MutableStateFlow<MediaMetadata?>(
+        (try { player.currentMetadata } catch (_: Exception) { null })
+            ?: LastMetadataCache.load(appContext)?.also { _isShowingCachedMetadata.value = true }
+    )
+
+    /**
+     * ÚNICO sitio donde se asigna mediaMetadata.
+     * - Si el player aún no tiene canción (null) y se muestran datos en caché, se conservan.
+     * - Cuando llega un dato real, se apaga la bandera y se guarda para el próximo arranque.
+     */
+    private fun setMetadata(meta: MediaMetadata?) {
+        if (meta == null) {
+            if (_isShowingCachedMetadata.value) return
+            mediaMetadata.value = null
+            return
+        }
+        _isShowingCachedMetadata.value = false
+        mediaMetadata.value = meta
+        LastMetadataCache.save(appContext, meta)
+    }
     fun getNextMediaMetadata(playerInstance: Player = player): MediaMetadata? {
         return try {
             val nextIndex = playerInstance.nextMediaItemIndex
@@ -181,6 +207,7 @@ class PlayerConnection(
 
     val waitingForNetworkConnection = service.waitingForNetworkConnection
     
+
     // Callback to check if playback changes should be blocked (e.g., Listen Together guest)
     var shouldBlockPlaybackChanges: (() -> Boolean)? = null
     
@@ -208,7 +235,7 @@ class PlayerConnection(
             scope.launch {
                 service.currentMediaMetadata.collect { meta ->
                     if (meta != null && meta.id != mediaMetadata.value?.id) {
-                        mediaMetadata.value = meta
+                        setMetadata(meta)
                         val p = attachedPlayer ?: player
                         currentMediaItemIndex.value = p.currentMediaItemIndex
                         currentWindowIndex.value = p.getCurrentQueueIndex()
@@ -246,7 +273,7 @@ class PlayerConnection(
         playbackState.value = newPlayer.playbackState
         playWhenReady.value = newPlayer.playWhenReady
         val meta = newPlayer.currentMetadata
-        mediaMetadata.value = meta
+        setMetadata(meta)
         queueTitle.value = service.queueTitle
         queueWindows.value = newPlayer.getQueueWindows()
         currentWindowIndex.value = newPlayer.getCurrentQueueIndex()
@@ -553,7 +580,7 @@ class PlayerConnection(
         mediaItem: MediaItem?,
         reason: Int,
     ) {
-        mediaMetadata.value = mediaItem?.metadata
+        setMetadata(mediaItem?.metadata)
         val p = attachedPlayer ?: player
         currentMediaItemIndex.value = p.currentMediaItemIndex
         currentWindowIndex.value = p.getCurrentQueueIndex()
@@ -569,7 +596,7 @@ class PlayerConnection(
         reason: Int,
     ) {
         val p = attachedPlayer ?: player
-        mediaMetadata.value = p.currentMetadata
+        setMetadata(p.currentMetadata)
         queueWindows.value = p.getQueueWindows()
         queueTitle.value = service.queueTitle
         currentMediaItemIndex.value = p.currentMediaItemIndex

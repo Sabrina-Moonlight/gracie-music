@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enable_lyricsify">Lyricsify</string>
+    <string name="enable_lyricsify_desc">Synced lyrics (requires verification)</string>
+    <string name="lyricsify_verify_title">Lyricsify verification</string>
+    <string name="lyricsify_verify_desc">Lyricsify uses Cloudflare and hCaptcha checks. Complete them if asked so your session can be saved.</string>
+    <string name="lyricsify_verify_expired_desc">Your Lyricsify verification expired. Verify again to keep using it.</string>
+    <string name="lyricsify_verify_verified_desc">Verification is saved and active. You only need to do it again if it expires.</string>
+    <string name="lyricsify_verify_action">Verify</string>
+    <string name="lyricsify_verify_success">Lyricsify verification saved</string>
+    <string name="lyricsify_verify_hint">Complete the checks if asked, then tap OK once the search results appear.</string>
+</resources>

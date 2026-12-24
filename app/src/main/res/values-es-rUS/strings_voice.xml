@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_search">Búsqueda por voz</string>
+    <string name="voice_search_listening">Escuchando…</string>
+    <string name="voice_search_try_again">Reintentar</string>
+    <string name="voice_search_no_match">No te he entendido. Prueba otra vez.</string>
+    <string name="voice_search_permission_denied">Hace falta el permiso del micrófono para buscar por voz</string>
+    <string name="voice_search_not_available">La búsqueda por voz no está disponible en este dispositivo</string>
+</resources>

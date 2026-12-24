@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_link_hint">Paste the playlist link</string>
+    <string name="playlist_link_error">Could not import the playlist. Check that the link is valid and public.</string>
+    <string name="playlist_link_note">Public Spotify, YouTube Music and Apple Music links. Large playlists take a while.</string>
+    <string name="playlist_link_imported">Songs imported: %1$d of %2$d</string>
+</resources>

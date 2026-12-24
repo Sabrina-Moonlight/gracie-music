@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_mode">Ver video</string>
+    <string name="video_mode_off">Quitar video</string>
+    <string name="video_not_available">Esta canción no tiene un video que coincida</string>
+    <string name="video_quality">Calidad del video</string>
+    <string name="music_video_cache">Caché de videos</string>
+    <string name="max_music_video_cache_size">Tamaño máximo de la caché de videos</string>
+    <string name="clear_music_video_cache">Borrar caché de videos</string>
+    <string name="clear_music_video_cache_dialog">¿Borrar todos los videos guardados?</string>
+    <string name="enable_video_streaming">Modo video</string>
+    <string name="enable_video_streaming_desc">Ver el video de la canción y elegir su calidad</string>
+</resources>

@@ -4,6 +4,9 @@
  */
 package com.music.vivi.ui.player
 
+import com.music.vivi.ui.component.frosted
+import com.music.vivi.ui.component.LocalNavHazeState
+import com.music.vivi.constants.FrostedMiniPlayerKey
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -20,9 +23,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,17 +52,9 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.compose.ui.graphics.graphicsLayer
 import coil3.compose.AsyncImage
-import com.music.vivi.ui.utils.isLetterboxedYtThumbnail
-import com.music.vivi.LocalListenTogetherManager
-import com.music.vivi.LocalNavHazeState
 import com.music.vivi.LocalPlayerConnection
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import com.music.vivi.R
 import com.music.vivi.constants.*
-import com.music.vivi.listentogether.ListenTogetherManager
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.playback.CastConnectionHandler
 import com.music.vivi.playback.PlayerConnection
@@ -68,6 +66,7 @@ import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import com.music.vivi.ui.component.Icon as MIcon
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppleMiniPlayer(
     progressState: ProgressState,
@@ -85,13 +84,12 @@ fun AppleMiniPlayer(
     }
     
     val miniPlayerBackground by rememberEnumPreference(MiniPlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.DEFAULT)
-    val frostedMiniPlayer by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
-    val hazeState = LocalNavHazeState.current
-    val isFrosted = frostedMiniPlayer && hazeState != null
+    val frostedPref by rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
+    val navHazeState = LocalNavHazeState.current
+    val frostState = if (frostedPref) navHazeState else null
     
     // Player states
     val playbackState by playerConnection.playbackState.collectAsState()
-    val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
@@ -110,9 +108,7 @@ fun AppleMiniPlayer(
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.73f)
     val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
     
-    // Disable swipe for Listen Together guests
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
+    val isListenTogetherGuest = rememberIsListenTogetherGuest()
     val swipeThumbnail = swipeThumbnailPref && !isListenTogetherGuest
     
     val layoutDirection = LocalLayoutDirection.current
@@ -146,7 +142,7 @@ fun AppleMiniPlayer(
     
     // Memoize colors
     val backgroundColor = if (pureBlack && useDarkTheme) Color.Black else MaterialTheme.colorScheme.surface
-    val isDynamicBackground = !isFrosted && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
+    val isDynamicBackground = frostState == null && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
     
     val primaryColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.primary
     val outlineColor = if (isDynamicBackground) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
@@ -230,33 +226,21 @@ fun AppleMiniPlayer(
     ) {
         Box(
             modifier = Modifier
-                .then(if (isTabletLandscape) Modifier.width(500.dp).align(Alignment.BottomCenter) else Modifier.fillMaxWidth().align(Alignment.BottomCenter))
-                .height(56.dp)
+                .then(if (isTabletLandscape) Modifier.width(500.dp).align(Alignment.Center) else Modifier.fillMaxWidth())
+                .height(64.dp)
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
-                .clip(CircleShape) // Apple Music pill curve matching floating navigation
+                .clip(RoundedCornerShape(8.dp)) // Apple rectangular shape with slightly rounded corners
                 .then(
-                    if (isFrosted) {
-                        val blurStyle = remember(backgroundColor) {
-                            HazeBlurStyle {
-                                blurRadius(18.dp)
-                                backgroundColor(backgroundColor)
-                                colorEffects(listOf(HazeColorEffect.tint(backgroundColor.copy(alpha = 0.65f))))
-                            }
-                        }
-                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState!!), style = blurStyle)
-                    } else {
-                        Modifier.background(color = backgroundColor)
-                    }
+                    if (frostState != null) Modifier.frosted(frostState, backgroundColor)
+                    else Modifier.background(color = backgroundColor)
                 )
-                .border(1.dp, outlineColor.copy(alpha = 0.3f), CircleShape)
         ) {
             // Background Layers
-            if (!isFrosted) {
+            if (frostState == null) {
                 MiniPlayerBackgroundLayer(
                     style = miniPlayerBackground,
                     mediaMetadata = mediaMetadata,
                     gradientColors = gradientColors,
-                    isPlaying = isPlaying
                 )
             }
 
@@ -276,30 +260,28 @@ fun AppleMiniPlayer(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
             ) {
-                // Rounded square thumbnail
+                // Cookie 4-Sided Thumbnail
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .size(54.dp)
+                        .clip(MaterialShapes.Cookie4Sided.toShape())
                         .background(color = outlineColor.copy(alpha = 0.2f))
                 ) {
                     mediaMetadata?.let { metadata ->
-                        val isYtLetterboxed = remember(metadata.thumbnailUrl) {
-                            isLetterboxedYtThumbnail(metadata.thumbnailUrl)
+                        val isYtThumbnail = remember(metadata.thumbnailUrl) {
+                            metadata.thumbnailUrl?.let { it.contains("ytimg") || it.contains("/vi/") || it.contains("youtube.com") } == true
                         }
                         AsyncImage(
                             model = metadata.thumbnailUrl,
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                            contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    if (cropAlbumArt && isYtLetterboxed) {
+                                    if (cropAlbumArt && isYtThumbnail) {
                                         scaleX = 4f / 3f
                                         scaleY = 4f / 3f
                                     }
@@ -322,7 +304,6 @@ fun AppleMiniPlayer(
                             text = metadata.title,
                             color = onSurfaceColor,
                             fontSize = 14.sp,
-                            lineHeight = 18.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -332,17 +313,14 @@ fun AppleMiniPlayer(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val artistColor = onSurfaceColor.copy(alpha = 0.7f)
                             if (metadata.explicit) {
-                                MIcon.Explicit(tint = artistColor)
-                                Spacer(modifier = Modifier.width(4.dp))
+                                MIcon.Explicit()
                             }
                             if (metadata.artists.any { it.name.isNotBlank() }) {
                                 Text(
                                     text = metadata.artists.joinToString { it.name },
-                                    color = artistColor,
+                                    color = onSurfaceColor.copy(alpha = 0.7f),
                                     fontSize = 12.sp,
-                                    lineHeight = 15.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
@@ -407,8 +385,8 @@ fun AppleMiniPlayer(
                             when {
                                 isListenTogetherGuest -> if (isMuted) R.drawable.volume_off else R.drawable.volume_up
                                 playbackState == Player.STATE_ENDED -> R.drawable.replay
-                                effectiveIsPlaying -> R.drawable.ic_player_pause
-                                else -> R.drawable.ic_player_play
+                                effectiveIsPlaying -> R.drawable.pause_applemusic
+                                else -> R.drawable.play_applemusic
                             }
                         ),
                         contentDescription = null,
@@ -417,7 +395,7 @@ fun AppleMiniPlayer(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 // Next Button
                 Box(
@@ -430,10 +408,10 @@ fun AppleMiniPlayer(
                         }
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_player_next),
+                        painter = painterResource(R.drawable.apple_skip_next),
                         contentDescription = "Next",
                         tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.3f),
-                        modifier = Modifier.size(width = 32.dp, height = 24.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }

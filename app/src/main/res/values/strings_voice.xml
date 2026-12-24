@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_search_listening">Listening…</string>
+    <string name="voice_search_try_again">Try again</string>
+    <string name="voice_search_no_match">Didn\'t catch that. Try again.</string>
+    <string name="voice_search_permission_denied">Microphone permission is required for voice search</string>
+    <string name="voice_search_not_available">Voice search is not available on this device</string>
+</resources>

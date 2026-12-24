@@ -5,6 +5,29 @@
 
 package com.music.vivi.ui.screens.library
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import com.music.vivi.ui.player.rememberIsListenTogetherGuest
+import com.music.vivi.constants.SongSortDescendingKey
+import com.music.vivi.constants.SongSortTypeKey
+import com.music.vivi.constants.SongSortType
+import com.music.vivi.constants.SongFilterKey
+import com.music.vivi.constants.SongFilter
+import com.music.vivi.constants.AlbumFilter
+import com.music.vivi.constants.AlbumFilterKey
+import com.music.vivi.constants.ArtistFilter
+import com.music.vivi.constants.ArtistFilterKey
+import com.music.vivi.constants.PlaylistSortType
+import com.music.vivi.constants.AlbumSortType
+import com.music.vivi.constants.ArtistSortType
+import com.music.vivi.constants.PlaylistSortDescendingKey
+import com.music.vivi.constants.PlaylistSortTypeKey
+import com.music.vivi.constants.AlbumSortDescendingKey
+import com.music.vivi.constants.AlbumSortTypeKey
+import com.music.vivi.constants.ArtistSortDescendingKey
+import com.music.vivi.constants.ArtistSortTypeKey
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,15 +115,11 @@ import com.music.vivi.ui.component.LibraryArtistGridItem
 import com.music.vivi.ui.component.LibraryPlaylistGridItem
 import com.music.vivi.ui.component.LibraryAlbumListItem
 import com.music.vivi.ui.component.LibraryArtistListItem
-import com.music.vivi.ui.component.LibraryCategoryRow
-import com.music.vivi.ui.component.CreatePlaylistDialog
 import com.music.vivi.ui.component.LibraryPlaylistListItem
-import com.music.vivi.ui.component.LibraryQuickAccess
 import com.music.vivi.ui.component.PlaylistListItem
 import com.music.vivi.ui.component.LibrarySearchBar
 import com.music.vivi.ui.component.LocalMenuState
 import com.music.vivi.ui.component.PlaylistGridItem
-import com.music.vivi.ui.menu.ImportLinkDialog
 import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.viewmodels.LibraryMixViewModel
@@ -113,11 +132,11 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 
-enum class LibraryFilterType { ALL, ARTIST, ALBUM, PLAYLIST }
+enum class LibraryFilterType { ALL, SONG, ARTIST, ALBUM, PLAYLIST }
 
 @OptIn(
     ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class
+    ExperimentalFoundationApi::class
 )
 @Composable
 fun LibraryMixScreen(
@@ -145,12 +164,39 @@ fun LibraryMixScreen(
 
     var activeFilter by rememberEnumPreference(LibraryMixFilterKey, LibraryFilterType.ALL, readInitialSync = true)
     
-    val finalFilteredItems = remember(filteredItems, activeFilter) {
+    val (artistSortType, onArtistSortTypeChange) = rememberEnumPreference(ArtistSortTypeKey, ArtistSortType.CREATE_DATE, readInitialSync = true)
+    val (artistSortDescending, onArtistSortDescendingChange) = rememberPreference(ArtistSortDescendingKey, true, readInitialSync = true)
+    val (albumSortType, onAlbumSortTypeChange) = rememberEnumPreference(AlbumSortTypeKey, AlbumSortType.CREATE_DATE, readInitialSync = true)
+    val (albumSortDescending, onAlbumSortDescendingChange) = rememberPreference(AlbumSortDescendingKey, true, readInitialSync = true)
+    val (playlistSortType, onPlaylistSortTypeChange) = rememberEnumPreference(PlaylistSortTypeKey, PlaylistSortType.CREATE_DATE, readInitialSync = true)
+    val (playlistSortDescending, onPlaylistSortDescendingChange) = rememberPreference(PlaylistSortDescendingKey, true, readInitialSync = true)
+
+    val sortedArtists by viewModel.sortedArtists.collectAsState()
+    val sortedAlbums by viewModel.sortedAlbums.collectAsState()
+    val sortedPlaylists by viewModel.sortedPlaylists.collectAsState()
+
+    val (artistFilter, onArtistFilterChange) = rememberEnumPreference(ArtistFilterKey, ArtistFilter.LIKED, readInitialSync = true)
+    val (albumFilter, onAlbumFilterChange) = rememberEnumPreference(AlbumFilterKey, AlbumFilter.LIKED, readInitialSync = true)
+
+    val songsViewModel: LibrarySongsViewModel = hiltViewModel()
+    val (songFilter, onSongFilterChange) = rememberEnumPreference(SongFilterKey, SongFilter.LIKED, readInitialSync = true)
+    val (songSortType, onSongSortTypeChange) = rememberEnumPreference(SongSortTypeKey, SongSortType.CREATE_DATE, readInitialSync = true)
+    val (songSortDescending, onSongSortDescendingChange) = rememberPreference(SongSortDescendingKey, true, readInitialSync = true)
+    val allSongs by songsViewModel.songs.collectAsState()
+    val isGuest = rememberIsListenTogetherGuest()
+    val allSongsTitle = stringResource(R.string.queue_all_songs)
+
+    LaunchedEffect(activeFilter, songFilter) {
+        if (ytmSync && activeFilter == LibraryFilterType.SONG) songsViewModel.sync(songFilter)
+    }
+
+    val finalFilteredItems: List<Any> = remember(filteredItems, activeFilter, artistFilter, albumFilter, sortedArtists, sortedAlbums, sortedPlaylists) {
         when (activeFilter) {
             LibraryFilterType.ALL -> filteredItems
-            LibraryFilterType.ARTIST -> filteredItems.filterIsInstance<Artist>()
-            LibraryFilterType.ALBUM -> filteredItems.filterIsInstance<Album>()
-            LibraryFilterType.PLAYLIST -> filteredItems.filterIsInstance<Playlist>()
+            LibraryFilterType.SONG -> emptyList()
+            LibraryFilterType.ARTIST -> sortedArtists?.distinctBy { it.id } ?: if (artistFilter == ArtistFilter.LIKED) filteredItems.filterIsInstance<Artist>() else emptyList()
+            LibraryFilterType.ALBUM -> sortedAlbums?.distinctBy { it.id } ?: if (albumFilter == AlbumFilter.LIKED) filteredItems.filterIsInstance<Album>() else emptyList()
+            LibraryFilterType.PLAYLIST -> sortedPlaylists?.distinctBy { it.id } ?: filteredItems.filterIsInstance<Playlist>()
         }
     }
 
@@ -158,6 +204,10 @@ fun LibraryMixScreen(
     
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
     val searchQuery by viewModel.searchQuery.collectAsState()
+
+    val showQuickAccess = hasLibraryQuickAccess()
+    val showPlaylistActions =
+        activeFilter == LibraryFilterType.ALL || activeFilter == LibraryFilterType.PLAYLIST
 
     val totalListItems = (if (!isGridView.value) finalFilteredItems.size else 0)
     val getShapeForIndex: (Int) -> Shape = { index ->
@@ -173,18 +223,11 @@ fun LibraryMixScreen(
 
     val coroutineScope = rememberCoroutineScope()
 
-    var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
-    if (showCreatePlaylist) {
-        CreatePlaylistDialog(onDismiss = { showCreatePlaylist = false })
-    }
-
-    var showImportLink by rememberSaveable { mutableStateOf(false) }
-    if (showImportLink) {
-        ImportLinkDialog(
-            onDismiss = { showImportLink = false },
-            onOpenPlaylist = { navController.navigate("local_playlist/$it") },
-        )
-    }
+    // En "Todo", en cuadrícula y sin buscar, la biblioteca se muestra por filas.
+    val showSections =
+        activeFilter == LibraryFilterType.ALL && isGridView.value && searchQuery.isEmpty()
+    val sectionItemWidth =
+        GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp
 
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
@@ -219,6 +262,14 @@ fun LibraryMixScreen(
 
     val isSyncing by viewModel.isSyncing.collectAsState()
     val pullRefreshState = rememberPullToRefreshState()
+
+    var isSorting by remember { mutableStateOf(false) }
+    LaunchedEffect(isSorting) {
+        if (isSorting) {
+            delay(750L)
+            isSorting = false
+        }
+    }
 
     PullToRefreshBox(
         isRefreshing = isSyncing,
@@ -275,20 +326,87 @@ fun LibraryMixScreen(
                                 onToggleViewChange = { isGridView.value = !isGridView.value },
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                                 sortContent = {
-                                    com.music.vivi.ui.component.SortDropdownMenu(
-                                        sortType = sortType,
-                                        sortDescending = sortDescending,
-                                        onSortTypeChange = onSortTypeChange,
-                                        onSortDescendingChange = onSortDescendingChange,
-                                        sortTypeText = { t ->
-                                            when (t) {
-                                                MixSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                                MixSortType.LAST_UPDATED -> R.string.sort_by_last_updated
-                                                MixSortType.NAME -> R.string.sort_by_name
-                                                MixSortType.SONG_COUNT -> R.string.sort_by_song_count
+                                    when (activeFilter) {
+                                        LibraryFilterType.ALL -> com.music.vivi.ui.component.SortDropdownMenu(
+                                            sortType = sortType,
+                                            sortDescending = sortDescending,
+                                            onSortTypeChange = {
+                                                if (showSections) isSorting = true
+                                                onSortTypeChange(it)
+                                            },
+                                            onSortDescendingChange = {
+                                                if (showSections) isSorting = true
+                                                onSortDescendingChange(it)
+                                            },
+                                            sortTypeText = { t ->
+                                                when (t) {
+                                                    MixSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                                    MixSortType.LAST_UPDATED -> R.string.sort_by_last_updated
+                                                    MixSortType.NAME -> R.string.sort_by_name
+                                                    MixSortType.SONG_COUNT -> R.string.sort_by_song_count
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                        LibraryFilterType.SONG -> com.music.vivi.ui.component.SortDropdownMenu(
+                                            sortType = songSortType,
+                                            sortDescending = songSortDescending,
+                                            onSortTypeChange = onSongSortTypeChange,
+                                            onSortDescendingChange = onSongSortDescendingChange,
+                                            sortTypeText = { t ->
+                                                when (t) {
+                                                    SongSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                                    SongSortType.NAME -> R.string.sort_by_name
+                                                    SongSortType.ARTIST -> R.string.sort_by_artist
+                                                    SongSortType.PLAY_TIME -> R.string.sort_by_play_time
+                                                }
+                                            }
+                                        )
+                                        LibraryFilterType.ARTIST -> com.music.vivi.ui.component.SortDropdownMenu(
+                                            sortType = artistSortType,
+                                            sortDescending = artistSortDescending,
+                                            onSortTypeChange = onArtistSortTypeChange,
+                                            onSortDescendingChange = onArtistSortDescendingChange,
+                                            sortTypeText = { t ->
+                                                when (t) {
+                                                    ArtistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                                    ArtistSortType.NAME -> R.string.sort_by_name
+                                                    ArtistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                                                    ArtistSortType.PLAY_TIME -> R.string.sort_by_play_time
+                                                }
+                                            }
+                                        )
+                                        LibraryFilterType.ALBUM -> com.music.vivi.ui.component.SortDropdownMenu(
+                                            sortType = albumSortType,
+                                            sortDescending = albumSortDescending,
+                                            onSortTypeChange = onAlbumSortTypeChange,
+                                            onSortDescendingChange = onAlbumSortDescendingChange,
+                                            sortTypeText = { t ->
+                                                when (t) {
+                                                    AlbumSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                                    AlbumSortType.NAME -> R.string.sort_by_name
+                                                    AlbumSortType.ARTIST -> R.string.sort_by_artist
+                                                    AlbumSortType.YEAR -> R.string.sort_by_year
+                                                    AlbumSortType.SONG_COUNT -> R.string.sort_by_song_count
+                                                    AlbumSortType.LENGTH -> R.string.sort_by_length
+                                                    AlbumSortType.PLAY_TIME -> R.string.sort_by_play_time
+                                                }
+                                            }
+                                        )
+                                        LibraryFilterType.PLAYLIST -> com.music.vivi.ui.component.SortDropdownMenu(
+                                            sortType = playlistSortType,
+                                            sortDescending = playlistSortDescending,
+                                            onSortTypeChange = onPlaylistSortTypeChange,
+                                            onSortDescendingChange = onPlaylistSortDescendingChange,
+                                            sortTypeText = { t ->
+                                                when (t) {
+                                                    PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                                    PlaylistSortType.NAME -> R.string.sort_by_name
+                                                    PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                                                    PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             )
                         }
@@ -312,6 +430,7 @@ fun LibraryMixScreen(
                                             androidx.compose.material3.Text(
                                                 text = when (filterType) {
                                                     LibraryFilterType.ALL -> stringResource(R.string.all) 
+                                                    LibraryFilterType.SONG -> stringResource(R.string.songs)
                                                     LibraryFilterType.ARTIST -> stringResource(R.string.artists)
                                                     LibraryFilterType.ALBUM -> stringResource(R.string.albums)
                                                     LibraryFilterType.PLAYLIST -> stringResource(R.string.playlists)
@@ -323,46 +442,9 @@ fun LibraryMixScreen(
                             }
                         }
                     
-                    item(
-                        key = "library_actions",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            ) {
-                                androidx.compose.material3.AssistChip(
-                                    onClick = { showCreatePlaylist = true },
-                                    label = { androidx.compose.material3.Text(stringResource(R.string.create_playlist)) },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            painter = painterResource(R.drawable.add),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                )
-                                androidx.compose.material3.AssistChip(
-                                    onClick = { showImportLink = true },
-                                    label = { androidx.compose.material3.Text(stringResource(R.string.import_link_chip)) },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            painter = painterResource(R.drawable.link),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                )
-                            }
-                    }
-
-                    // Accesos rápidos: solo en "Todo" y "Playlists", y sin búsqueda activa.
-                    if (searchQuery.isEmpty() &&
-                        (activeFilter == LibraryFilterType.ALL || activeFilter == LibraryFilterType.PLAYLIST)
-                    ) {
+                    if (showQuickAccess && activeFilter == LibraryFilterType.ALL) {
                         item(
-                            key = "quick_access",
+                            key = "quick_access_group",
                             span = { GridItemSpan(maxLineSpan) },
                             contentType = CONTENT_TYPE_HEADER,
                         ) {
@@ -370,74 +452,94 @@ fun LibraryMixScreen(
                         }
                     }
 
-                    // En "Todo" con cuadrícula, cada categoría va en su propia fila.
-                    val showRows = activeFilter == LibraryFilterType.ALL && searchQuery.isEmpty() && isGridView.value
-                    if (showRows) {
-                        val rowWidth = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp
-                        val artists = finalFilteredItems.filterIsInstance<Artist>()
-                        val albums = finalFilteredItems.filterIsInstance<Album>()
-                        val playlists = finalFilteredItems.filterIsInstance<Playlist>()
+                    if (activeFilter == LibraryFilterType.SONG) {
+                        val query = searchQuery.trim()
+                        librarySongs(
+                            songs = if (query.isEmpty()) allSongs else allSongs.filter { song ->
+                                song.song.title.contains(query, ignoreCase = true) ||
+                                    song.artists.any { it.name.contains(query, ignoreCase = true) }
+                            },
+                            filter = songFilter,
+                            onFilterChange = onSongFilterChange,
+                            navController = navController,
+                            menuState = menuState,
+                            playerConnection = playerConnection,
+                            activeSongId = mediaMetadata?.id,
+                            isPlaying = isPlaying,
+                            isGuest = isGuest,
+                            queueTitle = allSongsTitle,
+                        )
+                    }
 
-                        if (playlists.isNotEmpty()) {
-                            item(key = "row_playlists", span = { GridItemSpan(maxLineSpan) }) {
-                                LibraryCategoryRow(
-                                    title = R.string.playlists,
-                                    items = playlists,
-                                    itemWidth = rowWidth,
-                                    key = { it.id },
-                                    onSeeAll = { activeFilter = LibraryFilterType.PLAYLIST },
-                                ) { playlist ->
-                                    LibraryPlaylistGridItem(
-                                        playlist = playlist,
-                                        navController = navController,
-                                        menuState = menuState,
-                                        coroutineScope = coroutineScope,
-                                    )
-                                }
-                            }
-                        }
-                        if (albums.isNotEmpty()) {
-                            item(key = "row_albums", span = { GridItemSpan(maxLineSpan) }) {
-                                LibraryCategoryRow(
-                                    title = R.string.albums,
-                                    items = albums,
-                                    itemWidth = rowWidth,
-                                    key = { it.id },
-                                    onSeeAll = { activeFilter = LibraryFilterType.ALBUM },
-                                ) { album ->
-                                    LibraryAlbumGridItem(
-                                        navController = navController,
-                                        menuState = menuState,
-                                        coroutineScope = coroutineScope,
-                                        album = album,
-                                        isActive = album.id == mediaMetadata?.album?.id,
-                                        isPlaying = isPlaying,
-                                    )
-                                }
-                            }
-                        }
-                        if (artists.isNotEmpty()) {
-                            item(key = "row_artists", span = { GridItemSpan(maxLineSpan) }) {
-                                LibraryCategoryRow(
-                                    title = R.string.artists,
-                                    items = artists,
-                                    itemWidth = rowWidth,
-                                    key = { it.id },
-                                    onSeeAll = { activeFilter = LibraryFilterType.ARTIST },
-                                ) { artist ->
-                                    LibraryArtistGridItem(
-                                        navController = navController,
-                                        menuState = menuState,
-                                        coroutineScope = coroutineScope,
-                                        artist = artist,
-                                    )
-                                }
+                    when (activeFilter) {
+                        LibraryFilterType.ARTIST -> librarySubFilters(
+                            options = ArtistFilter.entries,
+                            selected = artistFilter,
+                            onSelect = onArtistFilterChange,
+                            label = { if (it == ArtistFilter.LIKED) R.string.filter_liked else R.string.filter_library },
+                            countPlural = R.plurals.n_artist,
+                            count = finalFilteredItems.size,
+                        )
+                        LibraryFilterType.ALBUM -> librarySubFilters(
+                            options = AlbumFilter.entries,
+                            selected = albumFilter,
+                            onSelect = onAlbumFilterChange,
+                            label = { if (it == AlbumFilter.LIKED) R.string.filter_liked else R.string.filter_library },
+                            countPlural = R.plurals.n_album,
+                            count = finalFilteredItems.size,
+                        )
+                        else -> Unit
+                    }
+
+                    if (showSections) {
+                        librarySections(
+                            items = finalFilteredItems,
+                            itemWidth = sectionItemWidth,
+                            sortKey = sortType to sortDescending,
+                            isSorting = isSorting,
+                            navController = navController,
+                            menuState = menuState,
+                            coroutineScope = coroutineScope,
+                            activeAlbumId = mediaMetadata?.album?.id,
+                            isPlaying = isPlaying,
+                            onOpen = { activeFilter = it },
+                        )
+                    }
+
+                    // Artistas y Álbumes ya muestran la cantidad junto a sus subfiltros.
+                    val showCollectionHeader = !showSections && finalFilteredItems.isNotEmpty() &&
+                        (activeFilter == LibraryFilterType.ALL || activeFilter == LibraryFilterType.PLAYLIST)
+                    if (showCollectionHeader) {
+                        item(
+                            key = "collection_header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.collection).uppercase(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    letterSpacing = 0.8.sp,
+                                )
+                                Text(
+                                    text = pluralStringResource(R.plurals.n_item, finalFilteredItems.size, finalFilteredItems.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
 
                     itemsIndexed(
-                        items = if (showRows) emptyList() else finalFilteredItems,
+                        items = if (showSections) emptyList() else finalFilteredItems,
                         key = { _, item ->
                             when (item) {
                                 is Playlist -> item.id
@@ -515,6 +617,16 @@ fun LibraryMixScreen(
                             }
                         }
                     }
+
+                    // Espacio para que el botón flotante no tape el último elemento.
+                    if (showPlaylistActions) {
+                        item(key = "actions_space", span = { GridItemSpan(maxLineSpan) }) {
+                            Spacer(Modifier.height(88.dp))
+                        }
+                    }
                 }
+        if (showPlaylistActions) {
+            LibraryPlaylistActions(navController)
+        }
     }
 }

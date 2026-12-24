@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,13 +69,13 @@ import com.music.vivi.ui.theme.rememberSelectedBrandFont
 import com.music.vivi.ui.theme.resolveStaticFontWeight
 import com.music.vivi.ui.utils.backToMain
 import com.music.vivi.utils.rememberPreference
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +85,7 @@ fun FontSelectionScreen(
 ) {
     val (selectedFont, onSelectedFontChange) = rememberPreference(
         SelectedFontKey,
-        defaultValue = AppFont.SF_PRO.value
+        defaultValue = AppFont.SYSTEM.value
     )
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -152,7 +153,7 @@ fun FontSelectionScreen(
         }
     }
 
-    var pendingSlot by remember { mutableStateOf(CustomFontWeightSlot.REGULAR) }
+    var pendingSlot by rememberSaveable { mutableStateOf(CustomFontWeightSlot.REGULAR) }
 
     val fontPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -181,6 +182,7 @@ fun FontSelectionScreen(
                     return@withContext mapOf(CustomFontWeightSlot.REGULAR to finalFile.absolutePath)
                 }
 
+                // A new import replaces the whole previous family, so weights from two fonts never mix
                 if (imported.size == 1) {
                     val single = imported.first()
                     val finalFile = promoteTempFontFile(
@@ -190,10 +192,8 @@ fun FontSelectionScreen(
                         displayName = single.displayName,
                     )
                     deleteFontFileIfExists(previousPrimary)
-                    val preserved = previousExtras.entries
-                        .filter { (_, p) -> p.isNotBlank() }
-                        .associate { (w, p) -> CustomFontWeightSlot.nearestFor(w) to p }
-                    return@withContext preserved + (CustomFontWeightSlot.REGULAR to finalFile.absolutePath)
+                    previousExtras.values.forEach(::deleteFontFileIfExists)
+                    return@withContext mapOf(CustomFontWeightSlot.REGULAR to finalFile.absolutePath)
                 }
 
                 val assigned = LinkedHashMap<CustomFontWeightSlot, ImportedFontCandidate>()
@@ -300,8 +300,8 @@ fun FontSelectionScreen(
 
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
 
@@ -338,11 +338,9 @@ fun FontSelectionScreen(
                 )
 
                 Text(
-                    text = "Expressive typeface is applied to display, headlines, and titles. Body copy and labels adapt cleanly with the active font.",
-                    fontFamily = activeFontFamily,
+                    text = "Expressive typeface is applied to display, headlines, and titles. Body copy and labels remain in the system font for maximum readability.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
 
                 Row(
@@ -387,6 +385,30 @@ fun FontSelectionScreen(
                     Material3SettingsItem(
                         leadingContent = {
                             AnimatedRadioButton(
+                                selected = selectedFont == AppFont.SYSTEM.value,
+                                onClick = null
+                            )
+                        },
+                        title = {
+                            Text(
+                                text = stringResource(R.string.font_system),
+                                fontFamily = FontFamily.Default
+                            )
+                        },
+                        description = {
+                            Text(
+                                text = stringResource(R.string.font_system_desc),
+                                fontFamily = FontFamily.Default
+                            )
+                        },
+                        onClick = { onSelectedFontChange(AppFont.SYSTEM.value) }
+                    )
+                )
+
+                add(
+                    Material3SettingsItem(
+                        leadingContent = {
+                            AnimatedRadioButton(
                                 selected = selectedFont == AppFont.SF_PRO.value,
                                 onClick = null
                             )
@@ -405,30 +427,6 @@ fun FontSelectionScreen(
                             )
                         },
                         onClick = { onSelectedFontChange(AppFont.SF_PRO.value) }
-                    )
-                )
-
-                add(
-                    Material3SettingsItem(
-                        leadingContent = {
-                            AnimatedRadioButton(
-                                selected = selectedFont == AppFont.SYSTEM.value,
-                                onClick = null
-                            )
-                        },
-                        title = {
-                            Text(
-                                text = stringResource(R.string.font_system),
-                                fontFamily = FontFamily.Default
-                            )
-                        },
-                        description = {
-                            Text(
-                                text = stringResource(R.string.font_system_desc),
-                                fontFamily = FontFamily.Default
-                            )
-                        },
-                        onClick = { onSelectedFontChange(AppFont.SYSTEM.value) }
                     )
                 )
 
@@ -516,7 +514,7 @@ fun FontSelectionScreen(
                                         onCustomFontPathChange("")
                                         clearExtraStaticSlots()
                                         if (selectedFont == AppFont.CUSTOM.value) {
-                                            onSelectedFontChange(AppFont.SF_PRO.value)
+                                            onSelectedFontChange(AppFont.SYSTEM.value)
                                         }
                                         coroutineScope.launch(Dispatchers.IO) {
                                             deleteFontFileIfExists(primaryToDelete)
@@ -555,7 +553,6 @@ fun FontSelectionScreen(
                 )
             }
         )
-
         if (customFontLoaded && primaryFontMeta?.isVariableWeight != true) {
             Spacer(modifier = Modifier.height(16.dp))
             val weightSlotLabels = mapOf(

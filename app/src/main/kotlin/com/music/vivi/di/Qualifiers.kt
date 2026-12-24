@@ -11,6 +11,11 @@ import javax.inject.Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class PlayerCache
 
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class DownloadCache
+
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class SpotifyCanvasCache
@@ -22,10 +27,6 @@ annotation class MotionArtworkCache
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class MusicVideoCache
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class DownloadCache
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)

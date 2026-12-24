@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.hilt) apply (false)
+    alias(libs.plugins.protobufPlugin) apply false
     alias(libs.plugins.kotlin.ksp) apply (false)
     alias(libs.plugins.kotlin.serialization) apply false
 }

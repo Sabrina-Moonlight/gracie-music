@@ -5,6 +5,11 @@
 
 package com.music.vivi.di
 
+import com.music.vivi.constants.MaxMotionArtworkCacheSizeKey
+import com.music.vivi.constants.MaxMusicVideoCacheSizeKey
+import com.music.vivi.constants.MaxSpotifyCanvasCacheSizeKey
+import com.music.vivi.listentogether.ListenTogetherClient
+import com.music.vivi.listentogether.ListenTogetherManager
 import android.content.Context
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -12,14 +17,9 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.room.Room
-import com.music.vivi.constants.MaxMotionArtworkCacheSizeKey
-import com.music.vivi.constants.MaxMusicVideoCacheSizeKey
 import com.music.vivi.constants.MaxSongCacheSizeKey
-import com.music.vivi.constants.MaxSpotifyCanvasCacheSizeKey
 import com.music.vivi.db.InternalDatabase
 import com.music.vivi.db.MusicDatabase
-import com.music.vivi.listentogether.ListenTogetherClient
-import com.music.vivi.listentogether.ListenTogetherManager
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
 import dagger.Module
@@ -89,26 +89,12 @@ object AppModule {
 
     @Singleton
     @Provides
-    @DownloadCache
-    fun provideDownloadCache(
-        @ApplicationContext context: Context,
-        databaseProvider: DatabaseProvider,
-    ): SimpleCache {
-        return SimpleCache(
-            context.filesDir.resolve("download"),
-            NoOpCacheEvictor(),
-            databaseProvider
-        )
-    }
-
-    @Singleton
-    @Provides
     @SpotifyCanvasCache
     fun provideSpotifyCanvasCache(
         @ApplicationContext context: Context,
         databaseProvider: DatabaseProvider,
     ): SimpleCache {
-        val cacheSize = context.dataStore[MaxSpotifyCanvasCacheSizeKey] ?: 1024
+        val cacheSize = context.dataStore[MaxSpotifyCanvasCacheSizeKey] ?: 512
         return SimpleCache(
             context.filesDir.resolve("spotifycanvas"),
             when (cacheSize) {
@@ -144,7 +130,7 @@ object AppModule {
         @ApplicationContext context: Context,
         databaseProvider: DatabaseProvider,
     ): SimpleCache {
-        val cacheSize = context.dataStore[MaxMusicVideoCacheSizeKey] ?: -1
+        val cacheSize = context.dataStore[MaxMusicVideoCacheSizeKey] ?: 512
         return SimpleCache(
             context.filesDir.resolve("musicvideo"),
             when (cacheSize) {
@@ -152,6 +138,20 @@ object AppModule {
                 else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
             },
             databaseProvider,
+        )
+    }
+
+    @Singleton
+    @Provides
+    @DownloadCache
+    fun provideDownloadCache(
+        @ApplicationContext context: Context,
+        databaseProvider: DatabaseProvider,
+    ): SimpleCache {
+        return SimpleCache(
+            context.filesDir.resolve("download"),
+            NoOpCacheEvictor(),
+            databaseProvider
         )
     }
 

@@ -509,7 +509,6 @@ fun ListenBrainzSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.check),
                     title = { Text(stringResource(R.string.enable_scrobbling)) },
-                    searchKey = R.string.enable_scrobbling,
                     description = { Text(stringResource(R.string.listenbrainz_enable_scrobbling_desc)) },
                     enabled = isLoggedIn,
                     trailingContent = {
@@ -533,7 +532,6 @@ fun ListenBrainzSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.play),
                     title = { Text(stringResource(R.string.lastfm_now_playing)) },
-                    searchKey = R.string.lastfm_now_playing,
                     description = { Text(stringResource(R.string.listenbrainz_now_playing_desc)) },
                     enabled = isLoggedIn && scrobblingEnabled,
                     trailingContent = {
@@ -557,7 +555,6 @@ fun ListenBrainzSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.thumb_up_like),
                     title = { Text(stringResource(R.string.last_fm_send_likes)) },
-                    searchKey = R.string.last_fm_send_likes,
                     description = { Text(stringResource(R.string.listenbrainz_send_likes_desc)) },
                     enabled = isLoggedIn,
                     trailingContent = {
@@ -602,7 +599,6 @@ fun ListenBrainzSettings(
                             }
                         }
                     },
-                    searchKey = R.string.scrobble_min_track_duration,
                     description = {
                         Column {
                             val valueColor = MaterialTheme.colorScheme.primary
@@ -638,7 +634,6 @@ fun ListenBrainzSettings(
                             }
                         }
                     },
-                    searchKey = R.string.scrobble_delay_percent,
                     description = {
                         Column {
                             val valueColor = MaterialTheme.colorScheme.primary
@@ -674,7 +669,6 @@ fun ListenBrainzSettings(
                             }
                         }
                     },
-                    searchKey = R.string.scrobble_delay_minutes,
                     description = {
                         Column {
                             val valueColor = MaterialTheme.colorScheme.primary

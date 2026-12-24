@@ -42,6 +42,7 @@ import java.util.Locale
 fun ArtistVideo(
     videoUrl: String,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
     resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
     onClick: (() -> Unit)? = null,
 ) {
@@ -74,7 +75,7 @@ fun ArtistVideo(
                     )
                     volume = 0f
                     repeatMode = Player.REPEAT_MODE_ONE
-                    playWhenReady = true
+                    playWhenReady = isPlaying
                 }
         }
 
@@ -108,7 +109,11 @@ fun ArtistVideo(
         isVideoReady = false
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
-        exoPlayer.playWhenReady = true
+    }
+
+    // En pausa cuando la pantalla no se ve, para no gastar batería.
+    LaunchedEffect(exoPlayer, isPlaying) {
+        exoPlayer.playWhenReady = isPlaying
     }
 
     DisposableEffect(exoPlayer) {

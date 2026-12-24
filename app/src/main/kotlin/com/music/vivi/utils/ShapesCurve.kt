@@ -28,6 +28,8 @@ fun endItemShape(): RoundedCornerShape = RoundedCornerShape(
     bottomEnd = EndCornerRadius.dp
 )
 
+fun detachedItemShape(): RoundedCornerShape = RoundedCornerShape(EndCornerRadius.dp)
+
 fun getGroupedShape(index: Int, count: Int): Shape {
     return when {
         index == 0 -> leadingItemShape()

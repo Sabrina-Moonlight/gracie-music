@@ -1,188 +1,316 @@
+/**
+ * Gracie Music
+ * Carátulas animadas (Apple Music, Tidal y ViviMusic).
+ * La búsqueda y la comprobación de coincidencias siguen la lógica de Vivi Music.
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
 package com.music.vivi.ui.player
 
-import android.view.TextureView
+import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.music.vivi.LocalPlayerConnection
 import com.music.vivi.Motionartwork.Motionartwork
 import com.music.vivi.Motionartwork.apple.AppleMusicMotionartworkProvider
 import com.music.vivi.Motionartwork.normalizeForComparison
 import com.music.vivi.Motionartwork.tidal.TidalMotionartworkProvider
-import com.music.vivi.constants.AnimatedCoversKey
+import com.music.vivi.Motionartwork.vivimusic.ViviMusicMotionartworkProvider
+import com.music.vivi.constants.AlbumCanvasEnabledKey
+import com.music.vivi.constants.CanvasLoadOnlyWifiKey
+import com.music.vivi.constants.CanvasThumbnailAnimationKey
+import com.music.vivi.constants.MotionartworkSource
+import com.music.vivi.constants.MotionartworkSourceKey
 import com.music.vivi.models.MediaMetadata
+import com.music.vivi.utils.isWifiConnected
+import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.util.Locale
 
-/** Vídeos ya encontrados mientras la app está abierta. */
-private val foundCovers = java.util.concurrent.ConcurrentHashMap<String, String>()
+/** Carátulas ya encontradas, para no volver a pedirlas. */
+internal const val ANIMATED_COVER_PREFS = "motion_artwork_map"
 
-/**
- * Vídeo en bucle y sin sonido encima de la carátula. Si está apagado o no hay
- * vídeo para la canción no dibuja nada y se sigue viendo la carátula normal.
- */
-@Composable
-fun AnimatedCover(
-    metadata: MediaMetadata?,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val enabled by rememberPreference(AnimatedCoversKey, false)
-    if (!enabled || metadata == null) return
+private object CoverStore {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
-    if (!rememberIsStarted()) return
-
-    var url by remember(metadata.id) { mutableStateOf(foundCovers[metadata.id]) }
-    LaunchedEffect(metadata.id) {
-        if (url != null) return@LaunchedEffect
-        url = findCover(metadata)?.also { foundCovers[metadata.id] = it }
+    fun get(context: Context, key: String): Motionartwork? {
+        val raw = context.getSharedPreferences(ANIMATED_COVER_PREFS, Context.MODE_PRIVATE)
+            .getString(key, null) ?: return null
+        return runCatching { json.decodeFromString<Motionartwork>(raw) }.getOrNull()
     }
-    url?.let { LoopingVideo(it, isPlaying, modifier) }
+
+    fun put(context: Context, key: String, cover: Motionartwork) {
+        context.getSharedPreferences(ANIMATED_COVER_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(key, json.encodeToString(cover))
+            .apply()
+    }
 }
 
-private suspend fun findCover(metadata: MediaMetadata): String? = withContext(Dispatchers.IO) {
-    val album = metadata.album?.title?.takeIf { it.isNotBlank() } ?: return@withContext null
-    val title = metadata.title
-    val artist = metadata.artists.joinToString { it.name }
-    val storefront = Locale.getDefault().country.lowercase(Locale.ROOT).ifBlank { "us" }
+/** Carátula animada de la canción actual, compartida por todas las vistas del reproductor. */
+private object SongCover {
+    var songId by mutableStateOf<String?>(null)
+    var cover by mutableStateOf<Motionartwork?>(null)
+}
 
-    fun Motionartwork?.validUrl() = this
-        ?.takeIf { validateMotionartworkMatch(it, title, artist, album) }
-        ?.preferredAnimationUrl
-        ?.takeIf { it.isNotBlank() }
+@Composable
+internal fun rememberSongAnimatedCover(metadata: MediaMetadata?, playerOpen: Boolean): Motionartwork? {
+    val context = LocalContext.current
+    val enabled by rememberPreference(CanvasThumbnailAnimationKey, true)
+    val source by rememberEnumPreference(MotionartworkSourceKey, MotionartworkSource.AUTO)
+    val wifiOnly by rememberPreference(CanvasLoadOnlyWifiKey, false)
+    var cover by remember(metadata?.id, source) { mutableStateOf<Motionartwork?>(null) }
 
+    LaunchedEffect(metadata?.id, source, enabled, playerOpen) {
+        val song = metadata ?: return@LaunchedEffect
+        if (!enabled || !playerOpen || cover != null) return@LaunchedEffect
+        val key = "${song.id}:${source.name}"
+        cover = withContext(Dispatchers.IO) {
+            CoverStore.get(context, key)
+                ?: if (wifiOnly && !isWifiConnected(context)) {
+                    null
+                } else {
+                    findSongCover(song, source)?.also { CoverStore.put(context, key, it) }
+                }
+        }
+    }
+
+    val current = if (enabled) cover else null
+    LaunchedEffect(metadata?.id, current) {
+        SongCover.songId = metadata?.id
+        SongCover.cover = current
+    }
+    return current
+}
+
+/** Dibuja la carátula animada encima de la imagen, solo si es la de [songId]. */
+@Composable
+internal fun SongAnimatedCover(
+    songId: String?,
+    modifier: Modifier = Modifier,
+    tall: Boolean = false,
+    visible: Boolean = true,
+) {
+    if (VideoModeState.active) return
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val cover = SongCover.cover.takeIf { songId != null && SongCover.songId == songId } ?: return
+    AnimatedCover(cover, isPlaying && visible, modifier, tall)
+}
+
+@Composable
+internal fun rememberAlbumAnimatedCover(albumTitle: String, artistName: String): Motionartwork? {
+    val context = LocalContext.current
+    val enabled by rememberPreference(AlbumCanvasEnabledKey, false)
+    val wifiOnly by rememberPreference(CanvasLoadOnlyWifiKey, false)
+    var cover by remember(albumTitle, artistName) { mutableStateOf<Motionartwork?>(null) }
+
+    LaunchedEffect(albumTitle, artistName, enabled) {
+        if (!enabled || cover != null || albumTitle.isBlank() || artistName.isBlank()) return@LaunchedEffect
+        val key = "album|$albumTitle|$artistName"
+        cover = withContext(Dispatchers.IO) {
+            CoverStore.get(context, key)
+                ?: if (wifiOnly && !isWifiConnected(context)) {
+                    null
+                } else {
+                    findAlbumCover(albumTitle, artistName)?.also { CoverStore.put(context, key, it) }
+                }
+        }
+    }
+    return if (enabled) cover else null
+}
+
+private fun storefront(): String =
+    Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase(Locale.ROOT) ?: "us"
+
+/** Un proveedor que falla no debe impedir probar el siguiente. */
+private suspend fun attempt(block: suspend () -> Motionartwork?): Motionartwork? =
     try {
-        AppleMusicMotionartworkProvider.getBySongArtist(title, artist, album, storefront).validUrl()
-            ?: TidalMotionartworkProvider.getBySongArtist(title, artist, album).validUrl()
+        block()?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Timber.w(e, "Animated cover lookup failed")
+        Timber.d(e, "Carátula animada: proveedor no disponible")
         null
     }
-}
 
-private fun validateMotionartworkMatch(
-    artwork: Motionartwork,
-    requestedTitle: String,
-    requestedArtist: String,
-    requestedAlbum: String
-): Boolean {
-    val artist = artwork.artist
-    val name = artwork.name
-    val albumName = artwork.albumName
+private suspend fun findSongCover(song: MediaMetadata, source: MotionartworkSource): Motionartwork? {
+    val title = song.title
+    val artist = song.artists.joinToString { it.name }
+    val album = song.album?.title
+    if (title.isBlank() || artist.isBlank()) return null
 
-    val artistMatches = if (artist != null && requestedArtist.isNotBlank()) {
-        val requestedList = splitAndNormalizeArtists(requestedArtist)
-        val resultList = splitAndNormalizeArtists(artist)
-        requestedList.isNotEmpty() && resultList.isNotEmpty() &&
-            requestedList.size == resultList.size &&
-            requestedList.all { req -> resultList.any { res -> res == req } }
-    } else true
+    suspend fun matching(block: suspend () -> Motionartwork?) =
+        attempt(block)?.takeIf { matches(it, title, artist, album.orEmpty()) }
 
-    val songMatches = if (name != null && requestedTitle.isNotBlank()) {
-        name.normalizeForComparison() == requestedTitle.normalizeForComparison()
-    } else true
-
-    val albumMatches = if (albumName != null && requestedAlbum.isNotBlank()) {
-        albumName.normalizeForComparison() == requestedAlbum.normalizeForComparison()
-    } else false
-
-    return artistMatches && songMatches && albumMatches
-}
-
-private fun splitAndNormalizeArtists(raw: String): List<String> {
-    return raw.split(
-        Regex(
-            "(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)",
-            RegexOption.IGNORE_CASE,
-        )
-    ).map { it.normalizeForComparison() }
-        .filter { it.isNotBlank() }
-}
-
-/** Con la app en segundo plano no se descarga ni se reproduce el vídeo. */
-@Composable
-internal fun rememberIsStarted(): Boolean {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var started by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, _ ->
-            started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+    val apple: suspend () -> Motionartwork? = {
+        AppleMusicMotionartworkProvider.getBySongArtist(title, artist, album, storefront())
     }
-    return started
+    val tidal: suspend () -> Motionartwork? = { TidalMotionartworkProvider.getBySongArtist(title, artist, album) }
+    val vivi: suspend () -> Motionartwork? = {
+        ViviMusicMotionartworkProvider.getBySongArtist(title, artist, album.orEmpty())
+    }
+
+    return when (source) {
+        MotionartworkSource.AUTO -> matching(apple) ?: matching(tidal) ?: matching(vivi)
+        MotionartworkSource.APPLE_MUSIC -> matching(apple)
+        MotionartworkSource.TIDAL -> matching(tidal)
+        MotionartworkSource.VIVIMUSIC -> matching(vivi)
+    }
 }
 
-/** Vídeo mudo en bucle que rellena el hueco sin deformarse. */
+private suspend fun findAlbumCover(album: String, artist: String): Motionartwork? {
+    fun Motionartwork.sameAlbum(): Boolean {
+        val wanted = splitArtists(artist)
+        val found = this.artist?.let { splitArtists(it) }
+        val artistOk = found == null || (wanted.isNotEmpty() && found.containsAll(wanted))
+        return artistOk && albumName?.trim().equals(album.trim(), ignoreCase = true)
+    }
+    return attempt { AppleMusicMotionartworkProvider.getByAlbumArtist(album, artist, storefront()) }
+        ?.takeIf { it.sameAlbum() }
+        ?: attempt { TidalMotionartworkProvider.getByAlbumArtist(album, artist) }?.takeIf { it.sameAlbum() }
+}
+
+/** Título, artistas y álbum deben coincidir, para no mostrar la carátula de otra canción. */
+private fun matches(cover: Motionartwork, title: String, artist: String, album: String): Boolean {
+    val foundArtist = cover.artist
+    val artistOk = foundArtist == null || splitArtists(artist).let { wanted ->
+        val found = splitArtists(foundArtist)
+        wanted.isNotEmpty() && wanted.size == found.size && found.containsAll(wanted)
+    }
+    val titleOk = cover.name?.let { it.normalizeForComparison() == title.normalizeForComparison() } ?: true
+    val albumOk = album.isNotBlank() &&
+        cover.albumName?.normalizeForComparison() == album.normalizeForComparison()
+    return artistOk && titleOk && albumOk
+}
+
+private val artistSeparator = Regex(
+    "(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun splitArtists(raw: String): List<String> =
+    raw.split(artistSeparator).map { it.normalizeForComparison() }.filter { it.isNotBlank() }
+
+/** Video en bucle y sin sonido. Si la primera dirección falla, prueba la segunda. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-internal fun LoopingVideo(url: String, isPlaying: Boolean, modifier: Modifier) {
+internal fun AnimatedCover(
+    cover: Motionartwork,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    tall: Boolean = false,
+) {
+    val urls = remember(cover, tall) {
+        listOfNotNull(cover.animatedTall.takeIf { tall }, cover.animated, cover.videoUrl)
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+    if (urls.isEmpty()) return
+
     val context = LocalContext.current
-    var ready by remember(url) { mutableStateOf(false) }
-    var ratio by remember(url) { mutableStateOf(1f) }
-    val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
-            volume = 0f
-            repeatMode = Player.REPEAT_MODE_ONE
-            setMediaItem(MediaItem.fromUri(url))
-            prepare()
+    val cache = LocalPlayerConnection.current?.service?.motionArtworkCache
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    var index by remember(urls) { mutableStateOf(0) }
+    var rendered by remember(urls) { mutableStateOf(false) }
+    var ratio by remember(urls) { mutableFloatStateOf(1f) }
+
+    val player = remember(urls) {
+        val upstream = DefaultDataSource.Factory(context)
+        val dataSource = if (cache != null) {
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            upstream
         }
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
+            .build()
+            .apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .build()
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ONE
+            }
     }
+
     DisposableEffect(player) {
-        player.addListener(object : Player.Listener {
+        val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.height > 0) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
                     ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
                 }
             }
 
             override fun onRenderedFirstFrame() {
-                ready = true
+                rendered = true
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                ready = false
+                Timber.d(error, "Carátula animada: no se pudo reproducir")
+                rendered = false
+                if (index < urls.lastIndex) index++
             }
-        })
-        onDispose { player.release() }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
-    LaunchedEffect(player, isPlaying) { player.playWhenReady = isPlaying }
 
-    val opacity by animateFloatAsState(if (ready) 1f else 0f, label = "animatedCover")
-    androidx.compose.runtime.key(player) {
-        AndroidView(
-            factory = { viewContext ->
-                AspectRatioFrameLayout(viewContext).apply {
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    addView(TextureView(viewContext).also(player::setVideoTextureView))
-                }
-            },
-            update = { it.setAspectRatio(ratio) },
-            modifier = modifier.clipToBounds().alpha(opacity),
-        )
+    LaunchedEffect(player, index) {
+        val url = urls[index]
+        // Apple entrega listas .m3u8; el resto son videos .mp4
+        val type = if (url.substringBefore('?').endsWith(".mp4", ignoreCase = true)) {
+            MimeTypes.VIDEO_MP4
+        } else {
+            MimeTypes.APPLICATION_M3U8
+        }
+        player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(type).build())
+        player.prepare()
     }
+
+    val play = isPlaying && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(player, play) { player.playWhenReady = play }
+
+    val fadeIn by animateFloatAsState(
+        targetValue = if (rendered) 1f else 0f,
+        animationSpec = tween(300),
+        label = "coverFadeIn"
+    )
+    CroppedVideo(player = player, ratio = ratio, modifier = modifier.alpha(fadeIn))
 }

@@ -10,6 +10,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.net.URLEncoder
 import java.util.Locale
@@ -274,6 +275,8 @@ object Lyricsify {
         val pageHtml = try {
             fetchText(pageUrl, cookie, userAgent)
         } catch (e: CloudflareVerificationRequiredException) {
+            throw e
+        } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return null

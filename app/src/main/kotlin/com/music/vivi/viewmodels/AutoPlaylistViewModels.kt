@@ -1,5 +1,24 @@
 package com.music.vivi.viewmodels
 
+import android.content.Context
+import com.music.vivi.constants.HideExplicitKey
+import com.music.vivi.constants.HideVideoSongsKey
+import com.music.vivi.constants.SongSortDescendingKey
+import com.music.vivi.constants.SongSortTypeKey
+import com.music.vivi.extensions.filterExplicit
+import com.music.vivi.extensions.filterVideoSongs
+import com.music.vivi.extensions.toEnum
+import com.music.vivi.utils.SyncUtils
+import com.music.vivi.utils.dataStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,17 +44,63 @@ import javax.inject.Inject
 /** Canciones de la ruta `auto_playlist/{playlist}`: "liked" o "downloaded". */
 @HiltViewModel
 class AutoPlaylistViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     database: MusicDatabase,
     savedStateHandle: SavedStateHandle,
+    private val syncUtils: SyncUtils,
 ) : ViewModel() {
     val playlist = savedStateHandle.get<String>("playlist") ?: "liked"
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
+    /** Vuelve a traer "Me gusta" de la cuenta (sin sesión iniciada no hace nada). */
+    fun refresh() {
+        if (_isRefreshing.value) return
+        _isRefreshing.value = true
+        viewModelScope.launch {
+            try {
+                syncUtils.syncLikedSongsSuspend()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "No se pudo actualizar Me gusta")
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val songs: StateFlow<List<Song>?> =
-        when (playlist) {
-            "downloaded" -> database.downloadedSongs(SongSortType.CREATE_DATE, true)
-            else -> database.likedSongs(SongSortType.CREATE_DATE, true)
-        }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+        context.dataStore.data
+            .map {
+                SongListOptions(
+                    sortType = it[SongSortTypeKey].toEnum(SongSortType.CREATE_DATE),
+                    descending = it[SongSortDescendingKey] ?: true,
+                    hideExplicit = it[HideExplicitKey] ?: false,
+                    hideVideoSongs = it[HideVideoSongsKey] ?: false,
+                )
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { options ->
+                val source = when (playlist) {
+                    "downloaded" -> database.downloadedSongs(options.sortType, options.descending)
+                    else -> database.likedSongs(options.sortType, options.descending)
+                }
+                source.map {
+                    it.filterExplicit(options.hideExplicit).filterVideoSongs(options.hideVideoSongs)
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 }
+
+private data class SongListOptions(
+    val sortType: SongSortType,
+    val descending: Boolean,
+    val hideExplicit: Boolean,
+    val hideVideoSongs: Boolean,
+)
 
 /** Canciones de la ruta `top_playlist/{top}`: las N más reproducidas. */
 @HiltViewModel

@@ -1,28 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <plurals name="n_week">
-        <item quantity="one">%d semana</item>
-        <item quantity="many">%d de semanas</item>
-        <item quantity="other">%d semanas</item>
-    </plurals>
+    <string name="history">Historial</string>
+    <string name="months">Meses</string>
+    <string name="most_played_songs">Canciones más reproducidas</string>
     <plurals name="n_month">
         <item quantity="one">%d mes</item>
         <item quantity="many">%d de meses</item>
         <item quantity="other">%d meses</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d año</item>
-        <item quantity="many">%d de años</item>
-        <item quantity="other">%d años</item>
     </plurals>
     <plurals name="n_time">
         <item quantity="one">%d vez</item>
         <item quantity="many">%d de veces</item>
         <item quantity="other">%d veces</item>
     </plurals>
-    <string name="weeks">Semanas</string>
-    <string name="months">Meses</string>
-    <string name="years">Años</string>
+    <plurals name="n_week">
+        <item quantity="one">%d semana</item>
+        <item quantity="many">%d de semanas</item>
+        <item quantity="other">%d semanas</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%d año</item>
+        <item quantity="many">%d de años</item>
+        <item quantity="other">%d años</item>
+    </plurals>
     <string name="stats">Estadísticas</string>
-    <string name="most_played_songs">Canciones más reproducidas</string>
+    <string name="weeks">Semanas</string>
+    <string name="years">Años</string>
+    <string name="listening_summary">Resumen de escucha</string>
+    <string name="search_history_offline">En el teléfono</string>
+    <string name="search_history_online">En YouTube Music</string>
 </resources>

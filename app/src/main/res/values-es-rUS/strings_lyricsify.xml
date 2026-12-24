@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enable_lyricsify">Lyricsify</string>
+    <string name="enable_lyricsify_desc">Letras sincronizadas (requiere verificación)</string>
+    <string name="lyricsify_verify_title">Verificación de Lyricsify</string>
+    <string name="lyricsify_verify_desc">Lyricsify usa comprobaciones de Cloudflare y hCaptcha. Complétalas si te las pide para guardar tu sesión.</string>
+    <string name="lyricsify_verify_expired_desc">Tu verificación de Lyricsify caducó. Verifica de nuevo para seguir usándolo.</string>
+    <string name="lyricsify_verify_verified_desc">La verificación está guardada y activa. Solo hay que repetirla si caduca.</string>
+    <string name="lyricsify_verify_action">Verificar</string>
+    <string name="lyricsify_verify_success">Verificación de Lyricsify guardada</string>
+    <string name="lyricsify_verify_hint">Completa las comprobaciones si te las pide y toca Aceptar cuando salgan los resultados.</string>
+</resources>

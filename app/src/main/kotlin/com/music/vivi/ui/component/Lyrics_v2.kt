@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.component
 
+import com.music.vivi.ui.player.rememberIsListenTogetherGuest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.view.WindowManager
@@ -245,7 +246,7 @@ fun LyricsV2(
         initial = remember { com.music.vivi.lyrics.LastLyricsCache.lyricsFor(cacheContext, mediaMetadata?.id) }
     )
     
-    val isGuest = false
+    val isGuest = rememberIsListenTogetherGuest()
 
     val scrollLyrics by rememberPreference(LyricsScrollKey, true)
     val lyricsByRealTiming by rememberPreference(com.music.vivi.constants.LyricsActiveByRealTimingKey, true)
@@ -270,11 +271,14 @@ fun LyricsV2(
     val romanizeChineseLyrics by rememberPreference(LyricsRomanizeChineseKey, true)
     val romanizeHindiLyrics by rememberPreference(LyricsRomanizeHindiKey, true)
     val romanizePunjabiLyrics by rememberPreference(LyricsRomanizePunjabiKey, true)
+    val romanizeArabicLyrics by rememberPreference(com.music.vivi.constants.LyricsRomanizeArabicKey, true)
+    val romanizeUrduLyrics by rememberPreference(com.music.vivi.constants.LyricsRomanizeUrduKey, true)
 
-    val playerBackground by com.music.vivi.utils.rememberEnumPreference(
+    val chosenPlayerBackground by com.music.vivi.utils.rememberEnumPreference(
         key = com.music.vivi.constants.PlayerBackgroundStyleKey,
         defaultValue = com.music.vivi.constants.PlayerBackgroundStyle.GRADIENT
     )
+    val playerBackground = com.music.vivi.ui.player.canvasAwareBackground(chosenPlayerBackground)
 
     val isPlusLighter = lyricsPlusLighterPref &&
         playerBackground != com.music.vivi.constants.PlayerBackgroundStyle.DEFAULT
@@ -400,6 +404,7 @@ fun LyricsV2(
                             LyricsSyllables.audioEnvelope = null
                         }
 
+                        val isUrduSong = LyricsUtils.isUrduSong(lyrics)
                         val isRussianLyrics = romanizeRussianLyrics && !romanizeCyrillicByLine && LyricsUtils.isRussian(lyrics)
                         val isUkrainianLyrics = romanizeUkrainianLyrics && !romanizeCyrillicByLine && LyricsUtils.isUkrainian(lyrics)
                         val isSerbianLyrics = romanizeSerbianLyrics && !romanizeCyrillicByLine && LyricsUtils.isSerbian(lyrics)
@@ -448,11 +453,19 @@ fun LyricsV2(
                             else if (romanizePunjabiLyrics && LyricsUtils.isPunjabi(entry.text)) {
                                 coroutineScope.launch(Dispatchers.Default) { newEntry.romanizedTextFlow.value = LyricsUtils.romanizePunjabi(entry.text) }
                             }
+                            else if (LyricsUtils.hasArabicScript(entry.text)) {
+                                coroutineScope.launch(Dispatchers.Default) {
+                                    newEntry.romanizedTextFlow.value = LyricsUtils.romanizeArabicScript(
+                                        entry.text, isUrduSong, romanizeArabicLyrics, romanizeUrduLyrics
+                                    )
+                                }
+                            }
                             newEntry
                         }.let {
                             listOf(LyricsEntry.HEAD_LYRICS_ENTRY) + it
                         }
                     } else {
+                        val isUrduSong = LyricsUtils.isUrduSong(lyrics)
                         val isRussianLyrics = romanizeRussianLyrics && !romanizeCyrillicByLine && LyricsUtils.isRussian(lyrics)
                         val isUkrainianLyrics = romanizeUkrainianLyrics && !romanizeCyrillicByLine && LyricsUtils.isUkrainian(lyrics)
                         val isSerbianLyrics = romanizeSerbianLyrics && !romanizeCyrillicByLine && LyricsUtils.isSerbian(lyrics)
@@ -501,6 +514,13 @@ fun LyricsV2(
                             else if (romanizePunjabiLyrics && LyricsUtils.isPunjabi(line)) {
                                 coroutineScope.launch(Dispatchers.Default) { newEntry.romanizedTextFlow.value = LyricsUtils.romanizePunjabi(line) }
                             }
+                            else if (LyricsUtils.hasArabicScript(line)) {
+                                coroutineScope.launch(Dispatchers.Default) {
+                                    newEntry.romanizedTextFlow.value = LyricsUtils.romanizeArabicScript(
+                                        line, isUrduSong, romanizeArabicLyrics, romanizeUrduLyrics
+                                    )
+                                }
+                            }
                             newEntry
                         }
                     }
@@ -529,6 +549,8 @@ fun LyricsV2(
                         delay(250)
                     }
                 }
+
+                LyricsTranslationEffects(lines, currentLyrics, mediaMetadata?.id.orEmpty())
 
                 val isLyricsProviderShown = currentLyrics?.provider != null && currentLyrics?.provider != "Unknown"
 
@@ -562,8 +584,9 @@ fun LyricsV2(
                                 val lineText = lines[index].text
                                 if (lineText.isBlank() || lineText.isInstrumentalPlaceholder()) return@items
                                 val isSelected = selectedIndices.contains(index)
+                                val translated by lines[index].translatedTextFlow.collectAsState()
                                 Text(
-                                    text = lineText,
+                                    text = listOfNotNull(lineText, translated?.takeIf { it.isNotBlank() }).joinToString("\n"),
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = if (isSelected && isSelectionModeActive) MaterialTheme.colorScheme.primary else adaptivePrimary,
                                     modifier = Modifier

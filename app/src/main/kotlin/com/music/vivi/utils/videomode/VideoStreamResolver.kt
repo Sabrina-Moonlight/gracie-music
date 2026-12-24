@@ -1,17 +1,22 @@
 /**
- * vivimusic Project (C) 2026
+ * Gracie Music
+ * Busca el video de una canción. La búsqueda de coincidencias es la de Vivi Music;
+ * las direcciones se piden con el módulo innertube de la app.
  * Licensed under GPL-3.0 | See git history for contributors
  */
-
 package com.music.vivi.utils.videomode
 
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.ContentMetadata
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
+import com.music.innertube.models.YouTubeClient
+import com.music.innertube.models.response.PlayerResponse
 import com.music.vivi.models.MediaMetadata
-import com.vivimusic.tubex.TubeX
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,18 +25,24 @@ import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
-private const val TAG = "VideoScreen"
+private const val TAG = "VideoMode"
 private const val MAX_VIDEO_HEIGHT = 720
 private const val MAX_DURATION_DIFF_SEC = 180
-private const val STREAM_CACHE_TTL_MS = 10 * 60 * 1000L
 
-private data class CachedStream(
-    val stream: ResolvedVideoStream,
-    val cachedAtMs: Long,
-)
+/** Con más diferencia, el audio de la canción quedaría desfasado del video. */
+private const val SYNC_DURATION_DIFF_SEC = 3
 
 private val counterpartCache = ConcurrentHashMap<String, String>()
-private val streamCache = ConcurrentHashMap<String, CachedStream>()
+
+data class VideoCandidate(val url: String, val userAgent: String, val cacheKey: String)
+
+/** Videos ya vistos (canción -> claves de la caché), para poder verlos sin conexión. */
+const val MUSIC_VIDEO_PREFS = "music_video_map"
+
+/** Las direcciones de YouTube caducan: solo se reutilizan un rato. */
+private const val STREAM_MEMORY_MS = 30 * 60 * 1000L
+
+private val resolvedMemory = ConcurrentHashMap<String, Pair<Long, ResolvedVideo>>()
 
 private val DISQUALIFIED_VARIANTS = listOf(
     "remix", "cover", "karaoke", "instrumental", "slowed", "reverb", "nightcore",
@@ -57,14 +68,6 @@ private fun isDisqualifiedVariant(trackTitle: String, candidateTitle: String): B
         candLower.contains(variant) && !trackLower.contains(variant)
     }
 }
-
-data class ResolvedVideoStream(
-    val url: String,
-    val mimeType: String,
-    val headers: Map<String, String>,
-    val clientName: String,
-    val itag: Int,
-)
 
 fun resolveAdaptiveVideoMaxHeight(context: Context): Int {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return MAX_VIDEO_HEIGHT
@@ -189,56 +192,90 @@ private suspend fun searchMusicVideoId(mediaMetadata: MediaMetadata): String? {
     return best?.first?.id
 }
 
-data class CachedVideoLookup(
-    val targetVideoId: String,
-    val stream: ResolvedVideoStream,
-)
+/** [audioVideoId] no es null cuando hay que oír el audio del video para que vaya sincronizado. */
+data class ResolvedVideo(val candidates: List<VideoCandidate>, val audioVideoId: String?)
 
-/** Synchronous 0ms cache lookup used by MusicService to merge preloaded video before playback starts. */
-fun getCachedVideoStream(mediaId: String): CachedVideoLookup? {
-    val targetId = counterpartCache[mediaId] ?: mediaId
-    val now = System.currentTimeMillis()
-    val stream = streamCache.entries
-        .firstOrNull { (key, value) -> key.startsWith("${targetId}_") && now - value.cachedAtMs < STREAM_CACHE_TTL_MS }
-        ?.value?.stream ?: return null
-    return CachedVideoLookup(targetVideoId = targetId, stream = stream)
+private val NO_VIDEO = ResolvedVideo(emptyList(), null)
+
+/** Olvida las direcciones guardadas de una canción (por ejemplo, si fallaron al reproducir). */
+fun forgetVideo(songId: String) {
+    resolvedMemory.keys.removeAll { it.substringBeforeLast('|') == songId }
 }
 
-suspend fun resolveVideoStream(
-    videoId: String,
-    maxHeight: Int = MAX_VIDEO_HEIGHT,
-): ResolvedVideoStream? =
+/**
+ * Busca el video de una canción. Reutiliza lo buscado hace poco (así la siguiente canción
+ * ya está lista) y, si no hay conexión, usa el video guardado entero en la caché.
+ */
+suspend fun resolveVideo(context: Context, cache: Cache, metadata: MediaMetadata, maxHeight: Int): ResolvedVideo =
     withContext(Dispatchers.IO) {
-        val cacheKey = "${videoId}_$maxHeight"
-        val now = System.currentTimeMillis()
-        streamCache[cacheKey]?.takeIf { now - it.cachedAtMs < STREAM_CACHE_TTL_MS }?.let { cached ->
-            Timber.tag(TAG).d("Stream cache hit: $cacheKey")
-            return@withContext cached.stream
+        val memoryKey = "${metadata.id}|$maxHeight"
+        resolvedMemory[memoryKey]
+            ?.takeIf { System.currentTimeMillis() - it.first < STREAM_MEMORY_MS }
+            ?.let { return@withContext it.second }
+
+        val found = try {
+            searchVideo(metadata, maxHeight)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).d(e, "No se pudo buscar el video")
+            NO_VIDEO
         }
+        val prefs = context.getSharedPreferences(MUSIC_VIDEO_PREFS, Context.MODE_PRIVATE)
+        if (found.candidates.isEmpty()) return@withContext offlineVideo(cache, prefs.getString(metadata.id, null))
 
-        TubeX.cookie = YouTube.cookie
-        TubeX.visitorData = YouTube.visitorData
-        TubeX.gl = YouTube.locale.gl
-        TubeX.hl = YouTube.locale.hl
-        TubeX.proxy = YouTube.proxy
-
-        val data = TubeX.resolveVideoStream(
-            videoId = videoId,
-            maxHeight = maxHeight,
-        ).onFailure {
-            Timber.tag(TAG).w(it, "TubeX resolveVideoStream failed for $videoId")
-        }.getOrNull() ?: return@withContext null
-
-        val mimeType = data.format.mimeType.substringBefore(';').trim().ifBlank { "video/mp4" }
-        Timber.tag(TAG).i(
-            "VIDEO RESOLVED: $videoId | client=${data.streamClient} | itag=${data.format.itag} | ${data.format.height}p | $mimeType"
-        )
-        ResolvedVideoStream(
-            url = data.streamUrl,
-            mimeType = mimeType,
-            headers = data.streamHeaders,
-            clientName = data.streamClient,
-            itag = data.format.itag,
-        ).also { streamCache[cacheKey] = CachedStream(it, now) }
+        resolvedMemory[memoryKey] = System.currentTimeMillis() to found
+        // Sin conexión solo vale un video que va con el audio normal de la canción
+        if (found.audioVideoId == null) {
+            val old = prefs.getString(metadata.id, null)?.split(',').orEmpty()
+            val keys = (found.candidates.map { it.cacheKey } + old).distinct()
+            prefs.edit().putString(metadata.id, keys.joinToString(",")).apply()
+        }
+        found
     }
 
+private fun offlineVideo(cache: Cache, saved: String?): ResolvedVideo {
+    val key = saved?.split(',')?.firstOrNull { key ->
+        val length = ContentMetadata.getContentLength(cache.getContentMetadata(key))
+        length > 0 && cache.isCached(key, 0, length)
+    } ?: return NO_VIDEO
+    // Todo sale de la caché: esta dirección nunca se llega a pedir
+    return ResolvedVideo(listOf(VideoCandidate("https://offline.invalid/$key", "", key)), null)
+}
+
+private suspend fun searchVideo(metadata: MediaMetadata, maxHeight: Int): ResolvedVideo =
+    withContext(Dispatchers.IO) {
+        // Si la canción ya es un video, se usa el suyo: coincide exactamente con el audio.
+        val videoId = if (metadata.isVideoSong) {
+            metadata.id
+        } else {
+            findMusicVideoId(metadata)?.takeIf { it != metadata.id } ?: return@withContext NO_VIDEO
+        }
+        var sameLength = true
+        val candidates = listOf(YouTubeClient.VISIONOS, YouTubeClient.ANDROID_VR_1_65_10, YouTubeClient.IOS)
+            .mapNotNull { client ->
+                val response = YouTube.player(videoId, client = client)
+                    .onFailure { Timber.tag(TAG).d(it, "Sin respuesta de ${client.clientName}") }
+                    .getOrNull()
+                    ?.takeIf { it.playabilityStatus.status == "OK" }
+                    ?: return@mapNotNull null
+                val format = response.streamingData?.adaptiveFormats.orEmpty()
+                    .filter {
+                        !it.isAudio && it.url != null && it.mimeType.startsWith("video/mp4") &&
+                            (it.height ?: Int.MAX_VALUE) <= maxHeight
+                    }
+                    // H.264 (avc1) lo decodifica cualquier teléfono.
+                    .maxWithOrNull(
+                        compareBy<PlayerResponse.StreamingData.Format>({ "avc1" in it.mimeType }, { it.height ?: 0 })
+                    )
+                    ?: return@mapNotNull null
+                val url = format.url ?: return@mapNotNull null
+                if (videoId != metadata.id) {
+                    val length = response.videoDetails?.lengthSeconds?.toIntOrNull()
+                    sameLength = length != null && metadata.duration > 0 &&
+                        abs(length - metadata.duration) <= SYNC_DURATION_DIFF_SEC
+                }
+                VideoCandidate(url, client.userAgent, "${videoId}_${format.itag}")
+            }
+        ResolvedVideo(candidates, videoId.takeUnless { sameLength })
+    }

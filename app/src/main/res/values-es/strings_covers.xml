@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="animated_covers">Carátulas animadas</string>
+    <string name="animated_covers_desc">Muestra la carátula en movimiento en el reproductor, si el álbum tiene una</string>
+    <string name="album_animated_covers">Carátulas animadas en álbumes</string>
+    <string name="album_animated_covers_desc">Muestra la carátula en movimiento en la pantalla del álbum</string>
+    <string name="animated_cover_source">Fuente de carátulas animadas</string>
+    <string name="animated_cover_source_auto">Automática</string>
+    <string name="video_wifi_only">Videos solo con Wi‑Fi</string>
+    <string name="video_wifi_only_desc">No busca carátulas animadas, videos de artista ni Canvas nuevos con datos móviles</string>
+    <string name="animated_cover_cache">Caché de carátulas animadas</string>
+    <string name="max_animated_cover_cache_size">Tamaño máximo de la caché de carátulas animadas</string>
+    <string name="clear_animated_cover_cache">Borrar caché de carátulas animadas</string>
+    <string name="clear_animated_cover_cache_dialog">¿Borrar las carátulas animadas guardadas?</string>
+</resources>

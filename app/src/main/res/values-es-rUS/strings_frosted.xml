@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="frosted_nav_bar">Barras esmeriladas</string>
+    <string name="frosted_nav_bar_desc">Difumina el contenido detrás de las barras de arriba y abajo</string>
+    <string name="frosted_mini_player">Mini reproductor esmerilado</string>
+    <string name="frosted_mini_player_desc">Difumina el contenido detrás del mini reproductor (reemplaza su estilo de fondo)</string>
+</resources>
