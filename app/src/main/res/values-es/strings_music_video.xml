@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="music_video">Vídeo musical (experimental)</string>
-    <string name="music_video_desc">Solo en Apple player v3. Muestra el videoclip oficial sobre la carátula, si existe. Gasta más datos y batería.</string>
-</resources>

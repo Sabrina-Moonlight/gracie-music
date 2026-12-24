@@ -58,7 +58,7 @@ fun SponsorBlockSettings(
 ) {
     val (sponsorBlockEnabled, onSponsorBlockEnabledChange) = rememberPreference(
         EnableSponsorBlockKey,
-        defaultValue = false
+        defaultValue = true
     )
     val (skipNonMusic, onSkipNonMusicChange) = rememberPreference(
         SponsorBlockSkipNonMusicKey,
@@ -91,8 +91,8 @@ fun SponsorBlockSettings(
 
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
         Text(
@@ -151,7 +151,6 @@ fun SponsorBlockSettings(
             items = listOf(
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_non_music)) },
-                    searchKey = R.string.sponsorblock_skip_non_music,
                     description = { Text(stringResource(R.string.sponsorblock_skip_non_music_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -165,7 +164,6 @@ fun SponsorBlockSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_sponsor)) },
-                    searchKey = R.string.sponsorblock_skip_sponsor,
                     description = { Text(stringResource(R.string.sponsorblock_skip_sponsor_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -179,7 +177,6 @@ fun SponsorBlockSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_selfpromo)) },
-                    searchKey = R.string.sponsorblock_skip_selfpromo,
                     description = { Text(stringResource(R.string.sponsorblock_skip_selfpromo_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -193,7 +190,6 @@ fun SponsorBlockSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_interaction)) },
-                    searchKey = R.string.sponsorblock_skip_interaction,
                     description = { Text(stringResource(R.string.sponsorblock_skip_interaction_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -207,7 +203,6 @@ fun SponsorBlockSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_intro_outro)) },
-                    searchKey = R.string.sponsorblock_skip_intro_outro,
                     description = { Text(stringResource(R.string.sponsorblock_skip_intro_outro_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -221,7 +216,6 @@ fun SponsorBlockSettings(
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_skip_preview_filler)) },
-                    searchKey = R.string.sponsorblock_skip_preview_filler,
                     description = { Text(stringResource(R.string.sponsorblock_skip_preview_filler_desc)) },
                     trailingContent = {
                         ModernSwitch(
@@ -244,7 +238,6 @@ fun SponsorBlockSettings(
             items = listOf(
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.sponsorblock_show_toast)) },
-                    searchKey = R.string.sponsorblock_show_toast,
                     description = { Text(stringResource(R.string.sponsorblock_show_toast_desc)) },
                     trailingContent = {
                         ModernSwitch(

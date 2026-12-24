@@ -40,10 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.music.innertube.YouTube
-import com.music.innertube.utils.parseCookieString
-import io.ktor.client.statement.bodyAsText
-import timber.log.Timber
 import com.music.vivi.App
+import com.music.innertube.utils.parseCookieString
 import com.music.vivi.LocalDatabase
 import com.music.vivi.R
 import com.music.vivi.constants.AddToPlaylistSortDescendingKey
@@ -63,6 +61,19 @@ import com.music.vivi.utils.rememberPreference
 import com.music.vivi.viewmodels.PlaylistsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+
+/**
+ * Envía las canciones a la playlist de YouTube en un proceso de la app,
+ * para que el envío no se corte si el diálogo se cierra.
+ */
+private fun syncSongsToYouTube(browseId: String, songIds: List<String>) {
+    if (songIds.isEmpty()) return
+    App.applicationScope.launch(Dispatchers.IO) {
+        songIds.forEach { songId ->
+            YouTube.addToPlaylist(browseId, songId)
+        }
+    }
+}
 
 @Composable
 fun AddToPlaylistDialog(
@@ -229,37 +240,19 @@ fun AddToPlaylistDialog(
                     shape = listItemShape(index = index + 1, count = totalItemsCount),
                     modifier = Modifier.clickable {
                         selectedPlaylist = playlist
-                        Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Selected playlist: id=${playlist.id}, name=${playlist.playlist.name}, browseId=${playlist.playlist.browseId}, isLoggedIn=$isLoggedIn")
                         coroutineScope.launch(Dispatchers.IO) {
                             if (songIds == null) {
                                 songIds = onGetSong(playlist)
                             }
-                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: onGetSong returned ${songIds?.size ?: 0} songs: $songIds")
                             duplicates = database.playlistDuplicates(playlist.id, songIds!!)
-                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: duplicates check returned ${duplicates.size} songs: $duplicates")
                             if (duplicates.isNotEmpty()) {
                                 showDuplicateDialog = true
                             } else {
                                 onDismiss()
                                 database.addSongToPlaylist(playlist, songIds!!)
-                                Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Added ${songIds?.size ?: 0} songs to local DB")
 
                                 playlist.playlist.browseId?.let { plist ->
-                                    val idsToSync = songIds!!.toList()
-                                    App.applicationScope.launch(Dispatchers.IO) {
-                                        Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Logged in - syncing ${idsToSync.size} songs to YouTube browseId=$plist")
-                                        idsToSync.forEach { songId ->
-                                            val result = YouTube.addToPlaylist(plist, songId)
-                                            result.onSuccess { response ->
-                                                val body = runCatching { response.bodyAsText() }.getOrDefault("")
-                                                Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: YouTube.addToPlaylist success for song=$songId, status=${response.status}, body=$body")
-                                            }.onFailure { e ->
-                                                Timber.tag("PlaylistAdd").e(e, "AddToPlaylistDialog: YouTube.addToPlaylist failed for song=$songId")
-                                            }
-                                        }
-                                    }
-                                } ?: run {
-                                    Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: playlist has no browseId (local only)")
+                                    syncSongsToYouTube(plist, songIds!!.toList())
                                 }
                             }
                         }
@@ -287,23 +280,11 @@ fun AddToPlaylistDialog(
                             showDuplicateDialog = false
                             onDismiss()
                             val filteredIds = songIds!!.filter { !duplicates.contains(it) }
-                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Skip duplicates selected, adding ${filteredIds.size} songs to DB: $filteredIds")
                             database.transaction {
                                 addSongToPlaylist(selectedPlaylist!!, filteredIds)
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
-                                Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Logged in - syncing ${filteredIds.size} filtered songs to YouTube browseId=$plist")
-                                App.applicationScope.launch(Dispatchers.IO) {
-                                    filteredIds.forEach { songId ->
-                                        val result = YouTube.addToPlaylist(plist, songId)
-                                        result.onSuccess { response ->
-                                            val body = runCatching { response.bodyAsText() }.getOrDefault("")
-                                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: YouTube.addToPlaylist (skip duplicates) success for song=$songId, status=${response.status}, body=$body")
-                                        }.onFailure { e ->
-                                            Timber.tag("PlaylistAdd").e(e, "AddToPlaylistDialog: YouTube.addToPlaylist (skip duplicates) failed for song=$songId")
-                                        }
-                                    }
-                                }
+                                syncSongsToYouTube(plist, filteredIds)
                             }
                         }
                     ) {
@@ -315,23 +296,11 @@ fun AddToPlaylistDialog(
                             showDuplicateDialog = false
                             onDismiss()
                             val idsToSync = songIds!!.toList()
-                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Add anyway selected, adding ${idsToSync.size} songs to DB: $idsToSync")
                             database.transaction {
                                 addSongToPlaylist(selectedPlaylist!!, idsToSync)
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
-                                Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: Logged in - syncing all ${idsToSync.size} songs to YouTube browseId=$plist")
-                                App.applicationScope.launch(Dispatchers.IO) {
-                                    idsToSync.forEach { songId ->
-                                        val result = YouTube.addToPlaylist(plist, songId)
-                                        result.onSuccess { response ->
-                                            val body = runCatching { response.bodyAsText() }.getOrDefault("")
-                                            Timber.tag("PlaylistAdd").d("AddToPlaylistDialog: YouTube.addToPlaylist (add anyway) success for song=$songId, status=${response.status}, body=$body")
-                                        }.onFailure { e ->
-                                            Timber.tag("PlaylistAdd").e(e, "AddToPlaylistDialog: YouTube.addToPlaylist (add anyway) failed for song=$songId")
-                                        }
-                                    }
-                                }
+                                syncSongsToYouTube(plist, idsToSync)
                             }
                         }
                     ) {

@@ -64,8 +64,8 @@ fun JioSettings(
 
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
         // Description text

@@ -39,12 +39,10 @@ constructor(
     @ApplicationContext val context: Context,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val query = savedStateHandle.get<String>("query").orEmpty().let { rawQuery ->
-        try {
-            URLDecoder.decode(rawQuery, "UTF-8")
-        } catch (_: Exception) {
-            rawQuery
-        }
+    val query = try {
+        URLDecoder.decode(savedStateHandle.get<String>("query")!!, "UTF-8")
+    } catch (e: IllegalArgumentException) {
+        savedStateHandle.get<String>("query")!!
     }
     val filter = MutableStateFlow<YouTube.SearchFilter?>(null)
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)

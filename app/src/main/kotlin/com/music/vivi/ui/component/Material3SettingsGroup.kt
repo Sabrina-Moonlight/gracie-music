@@ -410,6 +410,5 @@ data class Material3SettingsItem(
     val onClick: (() -> Unit)? = null,
     val isExpressive: Boolean = false,
     val descriptionBelow: Boolean = true,
-    val isExternalLink: Boolean = false,
-    val searchKey: Int? = null
+    val isExternalLink: Boolean = false
 )

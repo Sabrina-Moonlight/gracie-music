@@ -185,7 +185,7 @@ fun LocalSearchScreen(
 
             items(
                 items = items.distinctBy { it.id },
-                key = { "${filter.name}_${it.id}" },
+                key = { it.id },
                 contentType = { CONTENT_TYPE_LIST },
             ) { item ->
                 when (item) {

@@ -8,27 +8,24 @@ import android.content.Context
 import android.net.ConnectivityManager
 import com.music.innertube.models.Thumbnail
 import com.music.innertube.models.response.PlayerResponse
-import com.vivimusic.tubex.InnerTube
-import com.vivimusic.tubex.InnerTubeLogLevel
-import com.vivimusic.tubex.InnerTubeLogger
-import com.vivimusic.tubex.cipher.PlayerConfigRepository
-import com.vivimusic.tubex.cipher.RemotePlayerConfigStore
-import com.vivimusic.tubex.cipher.YouTubeCipherService
-import com.vivimusic.tubex.extraction.AudioQuality as InnerTubeXAudioQuality
-import com.vivimusic.tubex.extraction.ContentHints
-import com.vivimusic.tubex.extraction.ExtractedStream
-import com.vivimusic.tubex.extraction.InnerTubeExtractor
-import com.vivimusic.tubex.extraction.PoTokenResult
-import com.vivimusic.tubex.extraction.StreamResolveException
-import com.vivimusic.tubex.extraction.TokenProvider
-import com.vivimusic.tubex.extraction.TokenProviderCapabilities
-import com.vivimusic.tubex.extraction.YtConfigParserImpl
-import com.vivimusic.tubex.extraction.generateClientPlaybackNonce
-import com.vivimusic.tubex.extraction.strategy.PoTokenProviderKind
-import com.music.innertube.SmartDns
-import com.music.innertube.YouTube
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeLogLevel
+import com.metrolist.innertubex.InnerTubeLogger
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.AudioQuality as InnerTubeXAudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.music.innertube.models.IpVersion
-import com.music.vivi.constants.AdaptiveNetworkStreamingKey
 import com.music.vivi.constants.AudioQuality
 import com.music.vivi.utils.potoken.PoTokenGenerator
 import java.net.Inet4Address
@@ -75,12 +72,6 @@ object InnerTubeXPlayer {
     @Volatile
     var disabledStreamClients: Set<String> = emptySet()
 
-    @Volatile
-    private var lastKnownCookie: String? = null
-
-    @Volatile
-    private var isAccountPremiumConfirmed: Boolean? = null
-
     // Isolated Streaming HttpClient & InnerTube instance
     private val httpClient = HttpClient(OkHttp) {
         engine {
@@ -88,10 +79,10 @@ object InnerTubeXPlayer {
                 dns(object : Dns {
                     override fun lookup(hostname: String): List<InetAddress> {
                         val addresses = Dns.SYSTEM.lookup(hostname)
-                        return when (YouTube.ipVersion) {
+                        return when (com.music.innertube.YouTube.ipVersion) {
                             IpVersion.IPV4 -> addresses.filterIsInstance<Inet4Address>().ifEmpty { addresses }
                             IpVersion.IPV6 -> addresses.filterIsInstance<Inet6Address>().ifEmpty { addresses }
-                            IpVersion.AUTO -> SmartDns.resolveAuto(hostname, addresses)
+                            IpVersion.AUTO -> addresses
                         }
                     }
                 })
@@ -135,36 +126,12 @@ object InnerTubeXPlayer {
         val youtube = com.music.innertube.YouTube
         innerTubeX.cookie = youtube.cookie
         innerTubeX.visitorData = youtube.visitorData
-        innerTubeX.locale = com.vivimusic.tubex.models.YouTubeLocale(
+        innerTubeX.locale = com.metrolist.innertubex.models.YouTubeLocale(
             gl = youtube.locale.gl,
             hl = youtube.locale.hl
         )
         bundle().extractor.prewarm()
         tokenProvider.prewarm(youtube.cookie)
-
-        // Warm up connection, ClientHealthTracker, and Premium status in background before first song click
-        try {
-            val isLoggedIn = !youtube.cookie.isNullOrBlank()
-            if (isLoggedIn && isAccountPremiumConfirmed == null) {
-                val candidate = bundle().extractor.extract(
-                    videoId = POTOKEN_WARMUP_VIDEO_ID,
-                    hints = ContentHints(playbackClientOverrideId = "WEB_REMIX").withPremium(true),
-                    excludedClients = disabledStreamClients,
-                    audioQuality = InnerTubeXAudioQuality.HIGH,
-                )
-                isAccountPremiumConfirmed = candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)
-            }
-            if (isAccountPremiumConfirmed != true) {
-                bundle().extractor.extract(
-                    videoId = POTOKEN_WARMUP_VIDEO_ID,
-                    excludedClients = disabledStreamClients + "WEB_REMIX",
-                    audioQuality = InnerTubeXAudioQuality.AUTO,
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
     }
 
     suspend fun playerResponseForPlayback(
@@ -180,23 +147,16 @@ object InnerTubeXPlayer {
             val youtube = com.music.innertube.YouTube
             innerTubeX.cookie = youtube.cookie
             innerTubeX.visitorData = youtube.visitorData
-            innerTubeX.locale = com.vivimusic.tubex.models.YouTubeLocale(
+            innerTubeX.locale = com.metrolist.innertubex.models.YouTubeLocale(
                 gl = youtube.locale.gl,
                 hl = youtube.locale.hl
             )
 
-            val isHighQualityWanted = audioQuality != AudioQuality.LOW
+            val isHighQualityWanted = audioQuality == AudioQuality.HIGH ||
+                (audioQuality == AudioQuality.AUTO && !connectivityManager.isActiveNetworkMetered)
             val isUserLoggedIn = !youtube.cookie.isNullOrBlank()
-            if (youtube.cookie != lastKnownCookie) {
-                lastKnownCookie = youtube.cookie
-                isAccountPremiumConfirmed = null
-            }
             val failedClients = failedStreamClients(videoId)
-            val shouldTryPremium =
-                isHighQualityWanted &&
-                    isUserLoggedIn &&
-                    isAccountPremiumConfirmed != false &&
-                    "WEB_REMIX" !in failedClients
+            val shouldTryPremium = isHighQualityWanted && isUserLoggedIn && "WEB_REMIX" !in failedClients
 
             var stream: ExtractedStream? = null
 
@@ -220,18 +180,16 @@ object InnerTubeXPlayer {
                             videoId = videoId,
                             hints = premiumHints,
                             excludedClients = failedClients + disabledStreamClients,
-                            audioQuality = InnerTubeXAudioQuality.HIGH,
+                            audioQuality = audioQuality.toInnerTubeX(connectivityManager),
                             clientPlaybackNonce = generateClientPlaybackNonce(),
                         )
                     // Only accept WEB_REMIX if it actually returned a Premium 256+ kbps stream (itag 141 or >= 250kbps)
                     // Free accounts or videos lacking 256k return itag 251/140 on WEB_REMIX, which fail with 403 on Google Video CDN
                     if (candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)) {
-                        isAccountPremiumConfirmed = true
                         stream = candidate
                         Timber.tag(TAG).i("Extracted YouTube Premium 256+ kbps stream for $videoId (client=${candidate.clientName}, itag=${candidate.itag}, bitrate=${candidate.bitrate})")
                     } else {
                         if (candidate != null) {
-                            isAccountPremiumConfirmed = false
                             Timber.tag(TAG).d("WEB_REMIX returned non-premium stream (itag=${candidate.itag}, bitrate=${candidate.bitrate}); falling back to standard extraction")
                         }
                         markStreamClientFailed(videoId, "WEB_REMIX")
@@ -296,10 +254,6 @@ object InnerTubeXPlayer {
         }
     }
 
-    fun clearStreamClientFailures() {
-        streamClientFailures.clear()
-    }
-
     suspend fun refreshAfterStreamRejection(): Boolean = bundle().cipherService.refreshAfterStreamRejection()
 
     fun failedStreamClients(
@@ -325,7 +279,7 @@ object InnerTubeXPlayer {
                 throw error
             } catch (error: Exception) {
                 logger.log(
-                    com.vivimusic.tubex.InnerTubeLogEvent(
+                    com.metrolist.innertubex.InnerTubeLogEvent(
                         level = InnerTubeLogLevel.WARN,
                         tag = TAG,
                         message = "old cipher disposal failed",
@@ -446,12 +400,7 @@ object InnerTubeXPlayer {
         when (this) {
             AudioQuality.HIGH -> InnerTubeXAudioQuality.HIGH
             AudioQuality.LOW -> InnerTubeXAudioQuality.LOW
-            AudioQuality.AUTO -> {
-                val adaptive = applicationContext?.let {
-                    kotlinx.coroutines.runBlocking { it.dataStore.get(AdaptiveNetworkStreamingKey, true) }
-                } == true
-                if (adaptive) NetworkStreamingProfile.current(connectivityManager).autoQuality else InnerTubeXAudioQuality.AUTO
-            }
+            AudioQuality.AUTO -> InnerTubeXAudioQuality.AUTO
         }
 
 

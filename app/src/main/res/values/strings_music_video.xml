@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="music_video">Music video (experimental)</string>
-    <string name="music_video_desc">Apple player v3 only. Shows the official video over the cover, if there is one. Uses more data and battery.</string>
-</resources>

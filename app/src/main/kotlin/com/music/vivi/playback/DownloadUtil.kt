@@ -105,7 +105,7 @@ constructor(
                                     return when (this@DownloadUtil.ipVersion) {
                                         IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
                                         IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                                        IpVersion.AUTO -> com.music.innertube.SmartDns.resolveAuto(hostname, addresses)
+                                        IpVersion.AUTO -> addresses
                                     }
                                 }
                             })

@@ -8,27 +8,21 @@ package com.music.vivi.ui.screens.wrapped.pages
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,9 +42,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.vivi.R
-import com.music.vivi.ui.screens.wrapped.WrappedConstants
-import com.music.vivi.ui.theme.OutfitFontFamily
+import com.music.vivi.ui.screens.wrapped.components.WrappedBackground
+import com.music.vivi.ui.theme.bbhBartle
 import kotlinx.coroutines.delay
+
+private const val FADE_IN_DURATION = 1000
+private const val SLIDE_IN_DURATION = 1000
+private const val INITIAL_DELAY = 200
+private const val ICON_DELAY = 200
+private const val TITLE_DELAY = 400
+private const val SUBTITLE_DELAY = 600
+private const val BUTTON_DELAY = 1000
+private val BOTTOM_PADDING = 64.dp
 
 @Composable
 fun AutoResizingText(
@@ -86,118 +89,102 @@ fun AutoResizingText(
 fun WrappedIntro(onNext: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(100)
+        delay(INITIAL_DELAY.toLong())
         visible = true
     }
 
-    val cookie9 = MaterialShapes.Cookie9Sided.toShape()
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 28.dp)
-    ) {
+    WrappedBackground(modifier = Modifier.fillMaxSize()) {
+        // Main Content Column
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            // App Icon
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(600)) + scaleIn(initialScale = 0.85f, animationSpec = tween(600))
+                enter = fadeIn(animationSpec = tween(FADE_IN_DURATION, delayMillis = ICON_DELAY)) +
+                        slideInVertically(animationSpec = tween(SLIDE_IN_DURATION, delayMillis = ICON_DELAY))
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.icon),
+                    contentDescription = stringResource(id = R.string.wrapped_logo_content_description),
                     modifier = Modifier
-                        .size(120.dp)
-                        .clip(cookie9)
-                        .background(Color(0xFF38BDF8)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.icon),
-                        contentDescription = stringResource(id = R.string.wrapped_logo_content_description),
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, delayMillis = 140)) + slideInVertically(tween(600, delayMillis = 140)) { 20 }
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFB7185)
-                ) {
-                    Text(
-                        text = "${WrappedConstants.YEAR} WRAPPED",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = Color(0xFF090D16),
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.5.sp
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(700, delayMillis = 240)) + slideInVertically(tween(700, delayMillis = 240)) { 24 }
-            ) {
-                AutoResizingText(
-                    text = stringResource(id = R.string.wrapped_intro_title),
-                    style = TextStyle(
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        letterSpacing = (-1.5).sp,
-                        fontSize = 56.sp,
-                        color = Color.White
-                    )
+                        .size(100.dp)
+                        .clip(CircleShape)
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
+            // vivimusic Title with Layered Effect
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(700, delayMillis = 360)) + slideInVertically(tween(700, delayMillis = 360)) { 24 }
+                enter = fadeIn(animationSpec = tween(FADE_IN_DURATION, delayMillis = TITLE_DELAY)) +
+                        slideInVertically(animationSpec = tween(SLIDE_IN_DURATION, delayMillis = TITLE_DELAY))
+            ) {
+                Box {
+                    val baseStyle = TextStyle(
+                        fontFamily = bbhBartle,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 2.sp,
+                        fontSize = 50.sp
+                    )
+                    AutoResizingText(
+                        text = stringResource(id = R.string.wrapped_intro_title),
+                        style = baseStyle.copy(color = Color.DarkGray),
+                        modifier = Modifier
+                            .padding(start = 2.dp, top = 2.dp)
+                    )
+                    AutoResizingText(
+                        text = stringResource(id = R.string.wrapped_intro_title),
+                        style = baseStyle.copy(color = Color.Gray),
+                        modifier = Modifier
+                            .padding(start = 1.dp, top = 1.dp)
+                    )
+                    AutoResizingText(
+                        text = stringResource(id = R.string.wrapped_intro_title),
+                        style = baseStyle.copy(color = Color.White)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Subtitle
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(animationSpec = tween(FADE_IN_DURATION, delayMillis = SUBTITLE_DELAY)) +
+                        slideInVertically(animationSpec = tween(SLIDE_IN_DURATION, delayMillis = SUBTITLE_DELAY))
             ) {
                 Text(
                     text = stringResource(id = R.string.wrapped_intro_subtitle),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color.White.copy(alpha = 0.78f),
-                        textAlign = TextAlign.Center
-                    )
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center
                 )
             }
         }
 
+        // "Let's go!" Button at the bottom
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(700, delayMillis = 500)) + slideInVertically(tween(700, delayMillis = 500)) { 40 },
+            enter = fadeIn(animationSpec = tween(FADE_IN_DURATION, delayMillis = BUTTON_DELAY)) +
+                    slideInVertically(animationSpec = tween(SLIDE_IN_DURATION, delayMillis = BUTTON_DELAY)) { it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 56.dp)
+                .padding(bottom = BOTTOM_PADDING)
         ) {
             Button(
                 onClick = onNext,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 16.dp)
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White)
             ) {
                 Text(
                     text = stringResource(id = R.string.wrapped_intro_button),
-                    color = Color(0xFF090D16),
+                    color = Color.Black,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                 )
             }
         }

@@ -5,16 +5,6 @@
 
 package com.music.vivi.ui.component
 
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -48,18 +38,6 @@ import com.music.vivi.utils.listItemShape
  * - Top curve, middle flat, bottom curve per item position
  * - Uses ListItem so icons auto-align: centered on title-only, top-aligned when description present
  */
-/** Opción elegida en el buscador de Ajustes: la pantalla baja hasta ella y la ilumina. */
-object SettingsHighlight {
-    var target by mutableStateOf<Int?>(null)
-}
-
-/** Si la opción buscada está oculta, que no quede pendiente al salir de la pantalla. */
-@Composable
-fun ClearSettingsHighlightOnExit() {
-    DisposableEffect(Unit) { onDispose { SettingsHighlight.target = null } }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExpressiveSettingGroup(
     title: String? = null,
@@ -81,29 +59,13 @@ fun ExpressiveSettingGroup(
         }
         items.forEachIndexed { index, item ->
             val shape = listItemShape(index, items.size)
-            val requester = remember { BringIntoViewRequester() }
-            var flash by remember { mutableStateOf(false) }
-            val isTarget = item.searchKey != null && SettingsHighlight.target == item.searchKey
-            LaunchedEffect(isTarget) {
-                if (isTarget) {
-                    delay(350) // que termine de abrirse la pantalla
-                    requester.bringIntoView()
-                    flash = true
-                    delay(1600)
-                    flash = false
-                    SettingsHighlight.target = null
-                }
-            }
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bringIntoViewRequester(requester)
                     .animateContentSize(),
                 shape = shape,
-                color = if (flash) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else if (androidx.compose.foundation.isSystemInDarkTheme()) {
+                color = if (androidx.compose.foundation.isSystemInDarkTheme()) {
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
