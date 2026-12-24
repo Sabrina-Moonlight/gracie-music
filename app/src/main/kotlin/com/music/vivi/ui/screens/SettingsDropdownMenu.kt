@@ -91,7 +91,7 @@ fun SettingsDropdownMenu(
             .background(MaterialTheme.colorScheme.surface),
     ) {
         // --- Section 1: Account, Sync & Integrations ---
-        val section1Count = if (isLoggedIn) 2 else 1
+        val section1Count = if (isLoggedIn) 3 else 2
         Surface(
             shape = listItemShape(0, section1Count, 16.dp),
             color = itemContainerColor,
@@ -143,18 +143,71 @@ fun SettingsDropdownMenu(
         }
         
         if (isLoggedIn) {
-            DropdownMenuIconItem(
-                title = if (isSyncing) stringResource(R.string.library_syncing) else stringResource(R.string.library_force_sync),
-                icon = R.drawable.sync,
-                shape = listItemShape(1, section1Count, 16.dp),
-                containerColor = itemContainerColor,
-                onClick = {
-                    if (!isSyncing) accountSettingsViewModel.forceSyncLibrary()
+            val triggerSync = {
+                if (!isSyncing) accountSettingsViewModel.forceSyncLibrary()
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 1.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    onClick = triggerSync,
+                    shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
+                    color = itemContainerColor,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isSyncing) {
+                            LoadingIndicator(modifier = Modifier.size(22.dp))
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.sync),
+                                contentDescription = stringResource(R.string.library_force_sync),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
                 }
-            )
+                Surface(
+                    onClick = triggerSync,
+                    shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+                    color = itemContainerColor,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Text(
+                            text = if (isSyncing) stringResource(R.string.library_syncing) else stringResource(R.string.library_force_sync),
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
-        
 
+        DropdownMenuIconItem(
+            title = stringResource(R.string.integrations),
+            icon = R.drawable.extension,
+            shape = listItemShape(section1Count - 1, section1Count, 16.dp),
+            containerColor = itemContainerColor,
+            onClick = {
+                onDismissRequest()
+                onNavigate("settings/integrations")
+            }
+        )
 
         Spacer(modifier = Modifier.height(6.dp))
 

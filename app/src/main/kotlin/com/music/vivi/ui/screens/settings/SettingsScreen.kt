@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.screens.settings
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.music.vivi.R
 import android.os.Build
@@ -53,9 +54,14 @@ import com.music.vivi.ui.utils.backToMain
 fun SettingsScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    homeViewModel: com.music.vivi.viewmodels.HomeViewModel,
 ) {
+    val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
+    val (innerTubeCookie) = com.music.vivi.utils.rememberPreference(com.music.vivi.constants.InnerTubeCookieKey, "")
+    val isLoggedIn = "SAPISID" in innerTubeCookie
     val context = LocalContext.current
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val (enableSettingsPopup) = com.music.vivi.utils.rememberPreference(com.music.vivi.constants.EnableSettingsPopupKey, true)
     val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     Column(
@@ -74,7 +80,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
         )
 
-        SettingsSearchField(searchQuery) { searchQuery = it }
+        SettingsSearchField(searchQuery, accountImageUrl.takeIf { isLoggedIn }) { searchQuery = it }
 
         if (searchQuery.isNotBlank()) {
             SettingsSearchResults(navController, searchQuery)
@@ -100,7 +106,7 @@ fun SettingsScreen(
                 items = buildList {
                     add(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.palette),
+                            icon = painterResource(R.drawable.rounded_mobile_layout_24),
                             title = { Text(stringResource(R.string.appearance)) },
                             description = { Text(stringResource(R.string.setting_appearance_desc)) },
                             onClick = { navController.navigate("settings/appearance") }
@@ -112,6 +118,14 @@ fun SettingsScreen(
                             title = { Text(stringResource(R.string.player_and_audio)) },
                             description = { Text(stringResource(R.string.setting_player_desc)) },
                             onClick = { navController.navigate("settings/player") }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.group),
+                            title = { Text(stringResource(R.string.listen_together)) },
+                            description = { Text(stringResource(R.string.setting_listen_together_desc)) },
+                            onClick = { navController.navigate("listen_together_from_topbar") }
                         )
                     )
                     add(
@@ -130,7 +144,8 @@ fun SettingsScreen(
                             onClick = { navController.navigate("settings/ai") }
                         )
                     )
-                    add(
+                    // Integrations vive en el menú de la cuenta; aquí solo si ese menú está desactivado.
+                    if (!enableSettingsPopup) add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.lastfm),
                             title = { Text(stringResource(R.string.integrations)) },

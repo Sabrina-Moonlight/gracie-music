@@ -785,7 +785,7 @@ fun ArtistGridItem(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
+                .clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape())
         )
     },
     fillMaxWidth = fillMaxWidth,

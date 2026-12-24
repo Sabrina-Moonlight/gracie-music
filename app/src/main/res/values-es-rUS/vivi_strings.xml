@@ -370,4 +370,8 @@
     <string name="enable_genius_lyrics_desc">Letra sin sincronizar, solo si ningún proveedor sincronizado la encuentra</string>
     <string name="enable_youtube_lyrics">YouTube Music</string>
     <string name="enable_youtube_lyrics_desc">Letra oficial de YouTube Music (sincronizada cuando está disponible)</string>
+    <string name="lyrics_global_offset">Ajuste global del tiempo de las letras</string>
+    <string name="lyrics_global_offset_desc">Se aplica a todas las canciones, además del ajuste de cada una. Los valores positivos adelantan la letra; los negativos la atrasan.</string>
+    <string name="lyrics_line_scale">Tamaño de líneas como Metrolist</string>
+    <string name="lyrics_line_scale_desc">Las líneas lejos de la que suena se ven más pequeñas</string>
 </resources>

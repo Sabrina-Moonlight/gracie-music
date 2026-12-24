@@ -313,6 +313,62 @@ fun LibraryMixScreen(
                         headerContent()
                     }*/
                         item(
+                            key = "filter_chips",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                val entries = LibraryFilterType.entries
+                                entries.forEachIndexed { index, filterType ->
+                                    val selected = activeFilter == filterType
+                                    val chipShape = when {
+                                        selected -> CircleShape
+                                        index == 0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                                        index == entries.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                                        else -> RoundedCornerShape(6.dp)
+                                    }
+                                    val label = stringResource(
+                                        when (filterType) {
+                                            LibraryFilterType.ALL -> R.string.all
+                                            LibraryFilterType.SONG -> R.string.songs
+                                            LibraryFilterType.ARTIST -> R.string.artists
+                                            LibraryFilterType.ALBUM -> R.string.albums
+                                            LibraryFilterType.PLAYLIST -> R.string.playlists
+                                        }
+                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            // Las palabras largas reciben más ancho para no cortarse
+                                            .weight(label.length + 3f)
+                                            .height(38.dp)
+                                            .clip(chipShape)
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.primaryContainer
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                                            )
+                                            .clickable { activeFilter = filterType }
+                                            .padding(horizontal = 4.dp)
+                                    ) {
+                                        androidx.compose.material3.Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item(
                             key = "search_bar",
                             span = { GridItemSpan(maxLineSpan) },
                             contentType = CONTENT_TYPE_HEADER,
@@ -324,7 +380,7 @@ fun LibraryMixScreen(
                                 onSearchActiveChange = { isSearchActive = it },
                                 isGridView = isGridView.value,
                                 onToggleViewChange = { isGridView.value = !isGridView.value },
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 sortContent = {
                                     when (activeFilter) {
                                         LibraryFilterType.ALL -> com.music.vivi.ui.component.SortDropdownMenu(
@@ -411,37 +467,6 @@ fun LibraryMixScreen(
                             )
                         }
 
-                        item(
-                            key = "filter_chips",
-                            span = { GridItemSpan(maxLineSpan) },
-                            contentType = CONTENT_TYPE_HEADER,
-                        ) {
-                            androidx.compose.foundation.lazy.LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                items(LibraryFilterType.entries.toTypedArray()) { filterType ->
-                                    androidx.compose.material3.FilterChip(
-                                        selected = activeFilter == filterType,
-                                        onClick = { activeFilter = filterType },
-                                        label = {
-                                            androidx.compose.material3.Text(
-                                                text = when (filterType) {
-                                                    LibraryFilterType.ALL -> stringResource(R.string.all) 
-                                                    LibraryFilterType.SONG -> stringResource(R.string.songs)
-                                                    LibraryFilterType.ARTIST -> stringResource(R.string.artists)
-                                                    LibraryFilterType.ALBUM -> stringResource(R.string.albums)
-                                                    LibraryFilterType.PLAYLIST -> stringResource(R.string.playlists)
-                                                }
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    
                     if (showQuickAccess && activeFilter == LibraryFilterType.ALL) {
                         item(
                             key = "quick_access_group",

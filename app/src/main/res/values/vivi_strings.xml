@@ -731,4 +731,9 @@
     <string name="enable_genius_lyrics_desc">Fallback plain-text scraper when all synced lyrics providers miss</string>
     <string name="enable_youtube_lyrics">YouTube Music</string>
     <string name="enable_youtube_lyrics_desc">Fetch official lyrics from YouTube Music (synced when available)</string>
+    <string name="setting_listen_together_desc">Listen with friends</string>
+    <string name="lyrics_global_offset">Global lyrics offset</string>
+    <string name="lyrics_global_offset_desc">Applies to all songs, added to each song\'s own adjustment. Positive values show lyrics earlier; negative values show them later.</string>
+    <string name="lyrics_line_scale">Line size like Metrolist</string>
+    <string name="lyrics_line_scale_desc">Lines far from the one playing look smaller</string>
 </resources>

@@ -92,7 +92,16 @@ object Paxsenix {
     private val httpClient: HttpClient
         get() = client ?: throw IllegalStateException("Paxsenix.init() must be called before using Paxsenix")
 
-    private const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog/us"
+    private const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog"
+    private const val DEFAULT_STOREFRONT = "us"
+    private const val DEFAULT_LANGUAGE = "en-US"
+
+    /** País e idioma del usuario (como Metrolist); los pone PaxSenixLyricsProvider. */
+    @Volatile
+    var storefront: String = DEFAULT_STOREFRONT
+
+    @Volatile
+    var languageTag: String = DEFAULT_LANGUAGE
     private const val APPLE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:95.0) Gecko/20100101 Firefox/95.0"
     private const val MAX_MATCH_INPUT_CHARS = 1_024
     private const val MAX_LYRICS_RESPONSE_CHARS = 1024 * 1024
@@ -154,13 +163,13 @@ object Paxsenix {
 
     // ---------------------------------------------------------------- búsqueda
 
-    private suspend fun search(query: String): List<SearchResult> = runCatching {
-        Timber.d("Searching Apple Music for: $query")
-        searchWithToken(tokenManager.getToken(), query)
+    private suspend fun search(query: String, country: String, language: String): List<SearchResult> = runCatching {
+        Timber.d("Searching Apple Music ($country) for: $query")
+        searchWithToken(tokenManager.getToken(), query, country, language)
     }.getOrElse { e ->
         if (e is ClientRequestException && e.response.status.value == 401) {
             tokenManager.clearToken()
-            return@getOrElse runCatching { searchWithToken(tokenManager.getToken(), query) }.getOrElse { e2 ->
+            return@getOrElse runCatching { searchWithToken(tokenManager.getToken(), query, country, language) }.getOrElse { e2 ->
                 Timber.e(e2, "Search retry error: ${e2.message}")
                 emptyList()
             }
@@ -169,9 +178,14 @@ object Paxsenix {
         emptyList()
     }
 
-    private suspend fun searchWithToken(token: String, query: String): List<SearchResult> {
+    private suspend fun searchWithToken(
+        token: String,
+        query: String,
+        country: String,
+        language: String,
+    ): List<SearchResult> {
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
-        val response = httpClient.get("$APPLE_MUSIC_API_BASE/search?term=$encodedQuery&types=songs&limit=25&l=en-US&platform=web&format[resources]=map&include[songs]=artists&extend=artistUrl") {
+        val response = httpClient.get("$APPLE_MUSIC_API_BASE/$country/search?term=$encodedQuery&types=songs&limit=25&l=$language&platform=web&format[resources]=map&include[songs]=artists&extend=artistUrl") {
             header("Authorization", "Bearer $token")
             header("Origin", "https://music.apple.com")
             header("Referer", "https://music.apple.com/")
@@ -217,14 +231,26 @@ object Paxsenix {
             add(cleanTitle)
             if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
         }
-        val resultsById = LinkedHashMap<String, Pair<SearchResult, Double>>()
-        for (query in queries) {
-            for ((result, score) in scoreAndFilterResults(search(query), title, artist, durationMs, album)) {
-                val existing = resultsById[result.id]
-                if (existing == null || score > existing.second) resultsById[result.id] = result to score
+        suspend fun searchIn(country: String, language: String): List<Pair<SearchResult, Double>> {
+            val resultsById = LinkedHashMap<String, Pair<SearchResult, Double>>()
+            for (query in queries) {
+                val found = search(query, country, language)
+                for ((result, score) in scoreAndFilterResults(found, title, artist, durationMs, album)) {
+                    val existing = resultsById[result.id]
+                    if (existing == null || score > existing.second) resultsById[result.id] = result to score
+                }
             }
+            return resultsById.values.sortedByDescending { it.second }
         }
-        return resultsById.values.sortedByDescending { it.second }
+
+        // Primero el catálogo del país del usuario; si no hay nada, el de EE. UU. como antes.
+        val country = storefront
+        val local = searchIn(country, languageTag)
+        return if (local.isNotEmpty() || country == DEFAULT_STOREFRONT) {
+            local
+        } else {
+            searchIn(DEFAULT_STOREFRONT, DEFAULT_LANGUAGE)
+        }
     }
 
     suspend fun getLyrics(

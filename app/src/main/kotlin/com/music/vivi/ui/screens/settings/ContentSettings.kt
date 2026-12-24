@@ -79,6 +79,8 @@ import com.music.vivi.constants.EnableLrcRedKey
 import com.music.vivi.constants.EnableYouLyPlusKey
 import com.music.vivi.constants.EnablePaxsenixKey
 import com.music.vivi.constants.EnableUnisonKey
+import com.music.vivi.constants.EnableLimusicKey
+import com.music.vivi.constants.EnableSimpMusicKey
 import com.music.vivi.constants.EnableBiniLyricsKey
 import com.music.vivi.constants.EnableBetterLyricsPortatoKey
 import com.music.vivi.constants.EnableGeniusLyricsKey
@@ -215,6 +217,8 @@ fun ContentSettings(
     val (enableBetterLyrics, onEnableBetterLyricsChange) = rememberPreference(key = EnableBetterLyricsKey, defaultValue = true)
     val (enablePaxsenix, onEnablePaxsenixChange) = rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
     val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
+    val (enableLimusic, onEnableLimusicChange) = rememberPreference(key = EnableLimusicKey, defaultValue = true)
+    val (enableSimpMusic, onEnableSimpMusicChange) = rememberPreference(key = EnableSimpMusicKey, defaultValue = true)
     val (enableBiniLyrics, onEnableBiniLyricsChange) = rememberPreference(key = EnableBiniLyricsKey, defaultValue = true)
     val (enableLrcCx, onEnableLrcCxChange) = rememberPreference(key = EnableLrcCxKey, defaultValue = true)
     val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) = rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
@@ -433,7 +437,7 @@ fun ContentSettings(
     if (showProviderPriorityDialog) {
         val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
         // User-toggleable provider names (YouTube Subtitle is the only always-on provider)
-        val userToggleable = setOf("YouTubeMusic", "YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyricsPortato", "LrcLib", "LrcRed", "LrcCx", "Kugou", "Unison", "BiniLyrics", "Genius", "Spotify", "Lyricsify")
+        val userToggleable = setOf("YouTubeMusic", "YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyricsPortato", "LrcLib", "LrcRed", "LrcCx", "Kugou", "Unison", "Limusic", "SimpMusic", "BiniLyrics", "Genius", "Spotify", "Lyricsify")
         val enabledProviders = setOfNotNull(
             "YouLyPlus".takeIf { enableYouLyPlus },
             "LrcLib".takeIf { enableLrclib },
@@ -442,6 +446,8 @@ fun ContentSettings(
             "BetterLyrics".takeIf { enableBetterLyrics },
             "Paxsenix".takeIf { enablePaxsenix },
             "Unison".takeIf { enableUnison },
+            "Limusic".takeIf { enableLimusic },
+            "SimpMusic".takeIf { enableSimpMusic },
             "BiniLyrics".takeIf { enableBiniLyrics },
             "LrcCx".takeIf { enableLrcCx },
             "BetterLyricsPortato".takeIf { enableBetterLyricsPortato },
@@ -1327,6 +1333,48 @@ fun ContentSettings(
                         )
                     },
                     onClick = { onEnableUnisonChange(!enableUnison) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Limusic") },
+                    description = { Text("Word-synced lyrics matched by video") },
+                    trailingContent = {
+                        Switch(
+                            checked = enableLimusic,
+                            onCheckedChange = onEnableLimusicChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableLimusic) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableLimusicChange(!enableLimusic) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("SimpMusic") },
+                    description = { Text("Community lyrics matched by video") },
+                    trailingContent = {
+                        Switch(
+                            checked = enableSimpMusic,
+                            onCheckedChange = onEnableSimpMusicChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableSimpMusic) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableSimpMusicChange(!enableSimpMusic) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),

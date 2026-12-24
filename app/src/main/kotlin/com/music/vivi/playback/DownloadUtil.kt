@@ -43,6 +43,7 @@ import com.music.vivi.db.entities.SongEntity
 import com.music.vivi.di.DownloadCache
 import com.music.vivi.di.PlayerCache
 import com.music.vivi.ui.utils.resize
+import com.music.vivi.utils.InnerTubeXPlayer
 import com.music.vivi.utils.YTPlayerUtils
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.enumPreference
@@ -269,6 +270,10 @@ constructor(
                         )
                         
                         if (download.state == Download.STATE_FAILED && finalException.isExpiredStreamError()) {
+                            // Se anota la "puerta" rechazada para que al volver a descargar use otra.
+                            songUrlCache.clientName(download.request.id)?.let { client ->
+                                InnerTubeXPlayer.markStreamClientFailed(download.request.id, client)
+                            }
                             songUrlCache.invalidate(download.request.id)
                         }
 
@@ -449,7 +454,7 @@ constructor(
         var current = this
         while (current != null) {
             if (current is HttpDataSource.InvalidResponseCodeException &&
-                (current.responseCode == 403 || current.responseCode == 410)
+                current.responseCode in setOf(401, 403, 404, 410)
             ) {
                 return true
             }

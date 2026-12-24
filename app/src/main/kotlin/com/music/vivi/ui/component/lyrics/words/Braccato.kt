@@ -8,6 +8,7 @@
 
 package com.music.vivi.ui.component.lyrics.words
 
+import com.music.vivi.LocalPlayerConnection
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.Canvas
@@ -217,6 +218,7 @@ private fun buildBraccatoStatics(
             val timeWhereStart = { v: Float -> sd * (v - SWIPE_START_FROM) / (SWIPE_START_TO - SWIPE_START_FROM) }
             out.begin[i] = timeWhereEnd(index.toFloat() / letters).coerceIn(0f, sd)
             out.finish[i] = timeWhereStart((index + 1f) / letters).coerceIn(0f, sd)
+            out.lineEndMs = max(out.lineEndMs, (startMs + braccatoSwipeCompletionElapsedMs(animationDur)).toLong())
         }
 
         if (kind == KIND_LETTER) {
@@ -276,6 +278,14 @@ private fun buildBraccatoStatics(
     return out
 }
 
+internal fun braccatoSwipeCompletionElapsedMs(animationDurMs: Float): Float {
+    val swipeDur = animationDurMs * SWIPE_DURATION_RATIO
+    if (swipeDur <= 0f) return 0f
+    val lead = animationDurMs * SWIPE_LEAD_RATIO
+    val finish = (swipeDur * (1f - SWIPE_START_FROM) / (SWIPE_START_TO - SWIPE_START_FROM)).coerceIn(0f, swipeDur)
+    return max(0f, finish - lead)
+}
+
 private fun braccatoEdge(
     b: BraccatoStatics,
     i: Int,
@@ -303,7 +313,10 @@ private fun braccatoCoverage(
     return area.coerceIn(0f, 1f)
 }
 
-internal fun braccatoExitOpacity(elapsedMs: Float): Float = 1f - BraccatoEase.transform((elapsedMs / FADE_OUT_MS).coerceIn(0f, 1f))
+internal fun braccatoExitOpacity(
+    elapsedMs: Float,
+    completionMs: Float = 0f,
+): Float = 1f - BraccatoEase.transform(((elapsedMs - completionMs) / FADE_OUT_MS).coerceIn(0f, 1f))
 
 private class BraccatoRuntime {
     var hadActive = false
@@ -333,6 +346,7 @@ internal fun BraccatoWordAnimation(
     prewarmMasks: Boolean = isActiveLine,
 ) {
     val latestPosition by rememberUpdatedState(positionProvider)
+    val playerConnection = LocalPlayerConnection.current
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle, density) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 0.4f
@@ -603,30 +617,38 @@ internal fun BraccatoWordAnimation(
                     runtime.exitPos = runtime.lastPos
                     runtime.exitWall = wallMs
                 }
-                val speed = 1f.coerceAtLeast(0.1f)
-                val exitPos = runtime.exitPos
-                val started = exitPos > bst.lineStartMs
-                val needsFinish = started && exitPos < bst.lineEndMs
-                val finishMs = if (needsFinish) FINISH_MS else 0f
-                val fxRemainingMs = if (started) max(0f, (bst.fxEndMs - exitPos) / speed) else 0f
-                val holdMs = max(finishMs, fxRemainingMs)
-                val elapsed = (wallMs - runtime.exitWall).toFloat()
-                fadeOpacity = braccatoExitOpacity(elapsed)
-                if (elapsed >= max(holdMs, FADE_OUT_MS)) {
+                // Tempo elegido en el menú del reproductor
+                val speed = (playerConnection?.player?.playbackParameters?.speed ?: 1f).coerceAtLeast(0.1f)
+                val elapsed = (wallMs - runtime.exitWall).toFloat().coerceAtLeast(0f)
+                val curPos = latestPosition()
+                val maxExpectedPos = runtime.exitPos + (if (isPlaying) (elapsed * speed).toLong() else 0L) + 500L
+                if (curPos < runtime.lastPos - 80L || curPos > maxExpectedPos) {
+                    // Salto en la canción: no seguir animando la línea anterior
                     runtime.hadActive = false
-                } else if (elapsed < holdMs) {
-                    mode = 1
-                    fxPos = exitPos + (elapsed * speed).toLong()
-                    pos =
-                        if (elapsed < finishMs) {
-                            val t = LinearOutSlowInEasing.transform(elapsed / finishMs)
-                            exitPos + ((bst.lineEndMs - exitPos) * t).toLong()
-                        } else {
-                            max(exitPos, bst.lineEndMs)
-                        }
                 } else {
-                    mode = 2
-                    pos = if (needsFinish) bst.lineEndMs else exitPos
+                    val exitPos = runtime.exitPos
+                    val started = exitPos > bst.lineStartMs
+                    val needsFinish = started && exitPos < bst.lineEndMs
+                    val finishMs = if (needsFinish) FINISH_MS else 0f
+                    val fxRemainingMs = if (started) max(0f, (bst.fxEndMs - exitPos) / speed) else 0f
+                    val holdMs = max(finishMs, fxRemainingMs)
+                    fadeOpacity = braccatoExitOpacity(elapsed, finishMs)
+                    if (elapsed >= max(holdMs, finishMs + FADE_OUT_MS)) {
+                        runtime.hadActive = false
+                    } else if (elapsed < holdMs) {
+                        mode = 1
+                        fxPos = exitPos + (elapsed * speed).toLong()
+                        pos =
+                            if (elapsed < finishMs) {
+                                val t = LinearOutSlowInEasing.transform(elapsed / finishMs)
+                                exitPos + ((bst.lineEndMs - exitPos) * t).toLong()
+                            } else {
+                                max(exitPos, bst.lineEndMs)
+                            }
+                    } else {
+                        mode = 2
+                        pos = if (needsFinish) bst.lineEndMs else exitPos
+                    }
                 }
             }
 

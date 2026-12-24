@@ -1,5 +1,7 @@
 package com.music.vivi.ui.screens.settings
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,7 +83,9 @@ private val settingEntries = listOf(
     SettingEntry(R.string.lyrics_plus_lighter, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_text_size, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_line_spacing, R.string.appearance, "settings/appearance", R.drawable.palette),
+    SettingEntry(R.string.lyrics_global_offset, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_click_change, R.string.appearance, "settings/appearance", R.drawable.palette),
+    SettingEntry(R.string.lyrics_line_scale, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_auto_scroll, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_swipe_to_change_song, R.string.appearance, "settings/appearance", R.drawable.palette),
     SettingEntry(R.string.lyrics_thumbnail_play_pause, R.string.appearance, "settings/appearance", R.drawable.palette),
@@ -291,14 +295,28 @@ private fun String.searchable(): String =
     Normalizer.normalize(this, Normalizer.Form.NFD).replace(accents, "").lowercase()
 
 @Composable
-fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) {
+fun SettingsSearchField(query: String, avatarUrl: String? = null, onQueryChange: (String) -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
         shape = CircleShape,
         placeholder = { Text(stringResource(R.string.search)) },
-        leadingIcon = { Icon(painterResource(R.drawable.search), contentDescription = null) },
+        leadingIcon = {
+            if (avatarUrl.isNullOrBlank()) {
+                Icon(painterResource(R.drawable.search), contentDescription = null)
+            } else {
+                coil3.compose.AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                )
+            }
+        },
         trailingIcon = if (query.isEmpty()) null else {
             {
                 androidx.compose.material3.IconButton(onClick = { onQueryChange("") }) {

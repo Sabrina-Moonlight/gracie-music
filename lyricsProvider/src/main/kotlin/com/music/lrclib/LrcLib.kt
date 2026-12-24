@@ -18,6 +18,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 
@@ -91,10 +92,55 @@ object LrcLib {
         }.body<List<Track>>()
     }.getOrDefault(emptyList())
 
+    // Como Metrolist: en la búsqueda automática, la letra debe ser de la misma canción y artista.
+    private val COMBINING_ACCENTS = Regex("""\p{InCombiningDiacriticalMarks}+""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{M}\p{N}]+""")
+    private val BRACKETS = Regex("""\(.*?\)|\[.*?\]|【.*?】""")
+    private val FEAT_TAIL = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
+    private val ARTIST_SPLIT = Regex("""[,&/+、]|\b(?:feat\.?|ft\.?|featuring|with|and|x)\b""", RegexOption.IGNORE_CASE)
+    private val CHANNEL_SUFFIX = Regex("""\s*-\s*topic$|vevo$""", RegexOption.IGNORE_CASE)
+
+    private fun normalizeForMatch(text: String): String =
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(COMBINING_ACCENTS, "")
+            .replace(NOT_WORD, " ")
+            .trim()
+
+    private fun coreTitle(title: String): String {
+        val core = normalizeForMatch(title.replace(BRACKETS, " ").replace(FEAT_TAIL, ""))
+        return core.ifEmpty { normalizeForMatch(title) }
+    }
+
+    private fun containsWords(text: String, words: String): Boolean = " $text ".contains(" $words ")
+
+    internal fun isSameSong(
+        wantedTitle: String,
+        wantedArtist: String,
+        foundTitle: String,
+        foundArtist: String,
+    ): Boolean {
+        val wanted = coreTitle(wantedTitle)
+        val found = coreTitle(foundTitle)
+        if (wanted.isEmpty() || found.isEmpty()) return false
+        if (!containsWords(wanted, found) && !containsWords(found, wanted)) return false
+
+        fun artists(raw: String) =
+            raw.replace(CHANNEL_SUFFIX, "").split(ARTIST_SPLIT).map(::normalizeForMatch).filter { it.isNotEmpty() }
+        val wantedArtists = artists(wantedArtist)
+        if (wantedArtists.isEmpty()) return true
+        val foundArtists = artists(foundArtist)
+        return wantedArtists.any { w ->
+            foundArtists.any { f ->
+                w.replace(" ", "") == f.replace(" ", "") || (w.length >= 4 && f.length >= 4 && (w.contains(f) || f.contains(w)))
+            }
+        }
+    }
+
     private suspend fun queryLyrics(
         artist: String,
         title: String,
         album: String? = null,
+        accept: (Track) -> Boolean = { true },
     ): List<Track> {
         val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
@@ -104,28 +150,28 @@ object LrcLib {
             trackName = cleanedTitle,
             artistName = cleanedArtist,
             albumName = album
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+        ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         
         if (results.isNotEmpty()) return results
         
         // Strategy 2: Search with cleaned title only (artist might be different)
         results = queryLyricsWithParams(
             trackName = cleanedTitle
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+        ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         
         if (results.isNotEmpty()) return results
         
         // Strategy 3: Use q parameter with combined search
         results = queryLyricsWithParams(
             query = "$cleanedArtist $cleanedTitle"
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+        ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         
         if (results.isNotEmpty()) return results
         
         // Strategy 4: Use q parameter with just title
         results = queryLyricsWithParams(
             query = cleanedTitle
-        ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+        ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         
         if (results.isNotEmpty()) return results
         
@@ -134,7 +180,7 @@ object LrcLib {
             results = queryLyricsWithParams(
                 trackName = title.trim(),
                 artistName = artist.trim()
-            ).filter { it.syncedLyrics != null || it.plainLyrics != null }
+            ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         }
         
         return results
@@ -146,7 +192,7 @@ object LrcLib {
         duration: Int,
         album: String? = null,
     ) = runCatching {
-        val tracks = queryLyrics(artist, title, album)
+        val tracks = queryLyrics(artist, title, album) { isSameSong(title, artist, it.trackName, it.artistName) }
         val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
 

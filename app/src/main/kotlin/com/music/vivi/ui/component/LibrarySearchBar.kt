@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.music.vivi.R
 
 @Composable
@@ -51,7 +53,7 @@ fun LibrarySearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Artists, Songs, Lyrics, and More",
+    placeholder: String = stringResource(R.string.search),
     isSearchActive: Boolean = false,
     onSearchActiveChange: (Boolean) -> Unit = {},
     keyboardController: SoftwareKeyboardController? = null,
@@ -70,17 +72,26 @@ fun LibrarySearchBar(
         }
     }
 
+    val start = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+    val middle = RoundedCornerShape(6.dp)
+    val end = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .weight(1f)
+            .height(48.dp)
+            .clip(if (sortContent == null && onToggleViewChange == null) RoundedCornerShape(24.dp) else start)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable {
                 if (!isSearchActive) onSearchActiveChange(true)
             }
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 14.dp)
     ) {
         Icon(
             painter = painterResource(R.drawable.search),
@@ -140,25 +151,36 @@ fun LibrarySearchBar(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+    }
 
-        onToggleViewChange?.let { onToggle ->
-            IconButton(
-                onClick = onToggle,
-                modifier = Modifier.size(24.dp)
+        sortContent?.let { content ->
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(if (onToggleViewChange == null) end else middle)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
-                Icon(
-                    painter = painterResource(if (isGridView) R.drawable.list else R.drawable.grid_view),
-                    contentDescription = "Toggle View",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
+                content()
             }
         }
 
-        sortContent?.let { content ->
-            Spacer(modifier = Modifier.width(10.dp))
-            content()
+        onToggleViewChange?.let { onToggle ->
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(end)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .clickable(onClick = onToggle)
+            ) {
+                Icon(
+                    painter = painterResource(if (isGridView) R.drawable.grid_view else R.drawable.list),
+                    contentDescription = "Toggle View",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

@@ -331,6 +331,7 @@ fun AppearanceSettings(
         defaultValue = LyricsPosition.LEFT
     )
     val (lyricsClick, onLyricsClickChange) = rememberPreference(LyricsClickKey, defaultValue = true)
+    val (lyricsLineScale, onLyricsLineScaleChange) = rememberPreference(com.music.vivi.constants.LyricsLineScaleKey, defaultValue = true)
     val (lyricsScroll, onLyricsScrollChange) = rememberPreference(
         LyricsScrollKey,
         defaultValue = true
@@ -350,6 +351,8 @@ fun AppearanceSettings(
     val (lyricsPlusLighter, onLyricsPlusLighterChange) = rememberPreference(com.music.vivi.constants.LyricsPlusLighterKey, defaultValue = false)
     val (lyricsAutoSyllables, onLyricsAutoSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAutoSyllablesKey, defaultValue = true)
     val (lyricsAudioSyllables, onLyricsAudioSyllablesChange) = rememberPreference(com.music.vivi.constants.LyricsAudioSyllablesKey, defaultValue = true)
+    val (globalLyricsOffset, onGlobalLyricsOffsetChange) = rememberPreference(com.music.vivi.constants.LyricsGlobalOffsetKey, defaultValue = 0)
+    var showGlobalLyricsOffsetDialog by rememberSaveable { mutableStateOf(false) }
     val (swipeLyrics, onSwipeLyricsChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)
     val (enableLyricsThumbnailPlayPause, onEnableLyricsThumbnailPlayPauseChange) = rememberPreference(EnableLyricsThumbnailPlayPauseKey, defaultValue = false)
 
@@ -718,6 +721,71 @@ fun AppearanceSettings(
                     onValueChange = { tempLineSpacing = it },
                     valueRange = 1.0f..4.0f,
                     steps = 59,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+
+    if (showGlobalLyricsOffsetDialog) {
+        var tempOffset by remember { mutableFloatStateOf(globalLyricsOffset.toFloat()) }
+
+        DefaultDialog(
+            onDismiss = { showGlobalLyricsOffsetDialog = false },
+            buttons = {
+                TextButton(onClick = { tempOffset = 0f }) {
+                    Text(stringResource(R.string.reset))
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                TextButton(onClick = { showGlobalLyricsOffsetDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        onGlobalLyricsOffsetChange(tempOffset.roundToInt())
+                        showGlobalLyricsOffsetDialog = false
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.lyrics_global_offset),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                Text(
+                    text = stringResource(R.string.lyrics_global_offset_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { tempOffset = (tempOffset - 50f).coerceAtLeast(-3000f) }) {
+                        Text("−50")
+                    }
+                    Text(
+                        text = "${if (tempOffset.roundToInt() > 0) "+" else ""}${tempOffset.roundToInt()} ms",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                    TextButton(onClick = { tempOffset = (tempOffset + 50f).coerceAtMost(3000f) }) {
+                        Text("+50")
+                    }
+                }
+
+                Slider(
+                    value = tempOffset,
+                    onValueChange = { tempOffset = (it / 50f).roundToInt() * 50f },
+                    valueRange = -3000f..3000f,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -2036,6 +2104,12 @@ fun AppearanceSettings(
                     onClick = { showLyricsLineSpacingDialog = true }
                 ),
                 Material3SettingsItem(
+                    icon = painterResource(R.drawable.fast_forward),
+                    title = { Text(stringResource(R.string.lyrics_global_offset)) },
+                    description = { Text("${if (globalLyricsOffset > 0) "+" else ""}$globalLyricsOffset ms") },
+                    onClick = { showGlobalLyricsOffsetDialog = true }
+                ),
+                Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_click_change)) },
                     trailingContent = {
@@ -2054,6 +2128,27 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onLyricsClickChange(!lyricsClick) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.lyrics_line_scale)) },
+                    description = { Text(stringResource(R.string.lyrics_line_scale_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = lyricsLineScale,
+                            onCheckedChange = onLyricsLineScaleChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (lyricsLineScale) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onLyricsLineScaleChange(!lyricsLineScale) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),

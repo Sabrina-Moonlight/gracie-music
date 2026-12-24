@@ -7,6 +7,9 @@
  */
 package com.music.vivi.ui.component
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import com.music.vivi.constants.LyricsLineScaleKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
@@ -178,13 +181,28 @@ fun MetroLyricsLine(
                 else -> 0.08f
             }
         }
-        else -> 0.2f
+        // Al deslizar para leer, las líneas se ven más claras (como en Metrolist).
+        else -> if (isPlusLighter) 0.2f else 0.35f
     }
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
         animationSpec = tween(durationMillis = 300),
         label = "lineAlpha"
+    )
+
+    // Tamaño según la distancia a la línea que suena (como en Metrolist). Al deslizar, todas completas.
+    val lineScaleEnabled by rememberPreference(LyricsLineScaleKey, true)
+    val lineScale by animateFloatAsState(
+        targetValue = if (!lineScaleEnabled || !isSynced || isActive || !isAutoScrollActive || isSelectionModeActive) 1f
+        else when (distanceFromCurrent) {
+            0, 1 -> 0.97f
+            2, 3 -> 0.93f
+            4 -> 0.90f
+            else -> 0.85f
+        },
+        animationSpec = tween(durationMillis = 800),
+        label = "lineScale"
     )
 
     val lyricsTextSize = 36f
@@ -251,7 +269,19 @@ fun MetroLyricsLine(
     @Composable
     fun LyricContent() {
         Column(
-            modifier = itemModifier,
+            modifier = itemModifier.graphicsLayer {
+                scaleX = lineScale
+                scaleY = lineScale
+                // Cada línea se encoge hacia su lado, para que no se mueva de su margen.
+                transformOrigin = TransformOrigin(
+                    when (agentTextAlign) {
+                        TextAlign.Right -> 1f
+                        TextAlign.Center -> 0.5f
+                        else -> 0f
+                    },
+                    0.5f
+                )
+            },
             horizontalAlignment = agentAlignment
         ) {
             val wordList = entry.words

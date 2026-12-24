@@ -612,7 +612,7 @@ fun PlayerV2(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 48.dp, height = 6.dp)
+                            .size(width = 36.dp, height = 5.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .background(adaptivePrimary.copy(alpha = 0.3f))
                     )
@@ -633,35 +633,41 @@ fun PlayerV2(
                                 Column(
                                     modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)
                                 ) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    CoverArt(
-                                        corner = 12.dp,
+                                    Box(
                                         modifier = Modifier
+                                            .weight(1f)
                                             .fillMaxWidth()
-                                            .aspectRatio(1f)
-                                            .customSoftShadow(
-                                                elevation = playerThumbnailShadowElevation.dp,
-                                                cornerRadius = 12.dp,
-                                                enabled = showPlayerThumbnailShadow
-                                            )
-                                            .sharedBounds(
-                                                sharedContentState = rememberSharedContentState("coverArt"),
-                                                animatedVisibilityScope = this@AnimatedContent,
-                                                boundsTransform = boundsTransform
-                                            )
-                                            .then(
-                                                if (SpotifyCanvasState.ready) Modifier.clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                ) { hiddenForCanvas = true } else Modifier
-                                            )
-                                            .SwipeGesture(
-                                                enabled = true,
-                                                onSwipeLeft = { if (canSkipNext && !isGuest) playerConnection.seekToNext() },
-                                                onSwipeRight = { if (canSkipPrevious && !isGuest) playerConnection.seekToPrevious() }
-                                            )
-                                    )
-                                    Spacer(modifier = Modifier.height(20.dp))
+                                            .padding(top = 15.dp),
+                                        contentAlignment = Alignment.TopCenter
+                                    ) {
+                                        CoverArt(
+                                            corner = 3.dp,
+                                            modifier = Modifier
+                                                .aspectRatio(1f)
+                                                .customSoftShadow(
+                                                    elevation = playerThumbnailShadowElevation.dp,
+                                                    cornerRadius = 3.dp,
+                                                    enabled = showPlayerThumbnailShadow
+                                                )
+                                                .sharedBounds(
+                                                    sharedContentState = rememberSharedContentState("coverArt"),
+                                                    animatedVisibilityScope = this@AnimatedContent,
+                                                    boundsTransform = boundsTransform
+                                                )
+                                                .then(
+                                                    if (SpotifyCanvasState.ready) Modifier.clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                    ) { hiddenForCanvas = true } else Modifier
+                                                )
+                                                .SwipeGesture(
+                                                    enabled = true,
+                                                    onSwipeLeft = { if (canSkipNext && !isGuest) playerConnection.seekToNext() },
+                                                    onSwipeRight = { if (canSkipPrevious && !isGuest) playerConnection.seekToPrevious() }
+                                                )
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -686,7 +692,7 @@ fun PlayerV2(
                                             )
                                             Text(
                                                 text = displayedMetadata?.artists?.joinToString { it.name }.orEmpty(),
-                                                style = MaterialTheme.typography.titleMedium,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                                                 color = adaptiveSecondary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -713,7 +719,7 @@ fun PlayerV2(
                                             )
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Spacer(modifier = Modifier.height(24.dp))
                                 }
                             } else {
                                 Column(modifier = Modifier.fillMaxSize()) {
@@ -864,25 +870,25 @@ fun PlayerV2(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp),
+                                .padding(start = 4.dp, end = 4.dp, top = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = makeTimeString(currentPos),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = adaptiveSecondary
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = adaptivePrimary
                             )
                             Text(
-                                text = "-" + makeTimeString((duration - currentPos).coerceAtLeast(0L)),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = adaptiveSecondary
+                                text = if (duration > 0L) makeTimeString(duration) else "",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = adaptivePrimary
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(27.dp))
 
                         // Anterior · Play/Pausa · Siguiente
                         PlayerV2Transport(
@@ -914,7 +920,7 @@ fun PlayerV2(
                             },
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
 
                         if (!hideVolumeSlider) {
                             // Volumen

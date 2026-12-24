@@ -201,6 +201,14 @@ object LyricsSyllables {
         val first = pieces[0]
         if (pieces.any { it.isLineTimed || it.isBackground != first.isBackground }) return null
         val text = pieces.joinToString("") { it.text }
+        // Dicha rápido (be|ing): se junta, con el inicio y el fin del proveedor
+        if (pieces.size > 1 && text.none { it == '-' } &&
+            pieces.last().endTime - first.startTime < pieces.size * FAST_SYLLABLE_SECONDS
+        ) {
+            return listOf(
+                first.copy(text = text, endTime = pieces.last().endTime, hasTrailingSpace = pieces.last().hasTrailingSpace),
+            )
+        }
         var start = 0
         while (start < text.length && !text[start].isLetter()) start++
         var end = text.length
@@ -246,6 +254,9 @@ object LyricsSyllables {
     }
 
     private const val MIN_SYLLABLE_SECONDS = 0.06
+
+    /** Si de media cada sílaba dura menos que esto, la palabra se dijo rápido y natural: va entera. */
+    private const val FAST_SYLLABLE_SECONDS = 0.22
 
     /** Palabras españolas de 3 letras y 2 sílabas sin tilde (en inglés "one", "are", "ice" no entran). */
     private val ES_THREE_LETTER = setOf(
@@ -357,8 +368,8 @@ object LyricsSyllables {
         bounds.add(text.length)
 
         val n = bounds.size - 1
-        // Tan corta que las sílabas no caben (menos de MIN_SYLLABLE_SECONDS cada una): se deja entera
-        if (duration < n * MIN_SYLLABLE_SECONDS) return null
+        // Dicha rápido: se ve entera, sin sílaba por sílaba
+        if (duration < n * FAST_SYLLABLE_SECONDS) return null
         val sylTexts = List(n) { k -> text.substring(maxOf(bounds[k], start), minOf(bounds[k + 1], end)) }
         // Letra alargada (loooove) o palabra con guion: la sílaba que se sostiene es la última
         val plain = !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')

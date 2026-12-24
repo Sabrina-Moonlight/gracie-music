@@ -45,6 +45,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import kotlin.time.Clock
@@ -54,7 +55,10 @@ object InnerTubeXPlayer {
     private const val TAG = "InnerTubeXPlayer"
     private const val STREAM_CLIENT_FAILURE_TTL_MS = 5 * 60 * 1000L
     private const val DEFAULT_STREAM_TTL_SECONDS = 5 * 60
+    private const val CONFIG_REFRESH_TIMEOUT_MS = 8_000L
     private const val POTOKEN_WARMUP_VIDEO_ID = "jNQXAC9IVRw"
+    private const val PLAYER_CONFIG_URL =
+        "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 
     @Volatile
     private var applicationContext: Context? = null
@@ -155,77 +159,102 @@ object InnerTubeXPlayer {
             val isHighQualityWanted = audioQuality == AudioQuality.HIGH ||
                 (audioQuality == AudioQuality.AUTO && !connectivityManager.isActiveNetworkMetered)
             val isUserLoggedIn = !youtube.cookie.isNullOrBlank()
-            val failedClients = failedStreamClients(videoId)
-            val shouldTryPremium = isHighQualityWanted && isUserLoggedIn && "WEB_REMIX" !in failedClients
+            suspend fun extractStream(): ExtractedStream {
+                val failedClients = failedStreamClients(videoId)
+                val shouldTryPremium = isHighQualityWanted && isUserLoggedIn && "WEB_REMIX" !in failedClients
 
-            var stream: ExtractedStream? = null
+                var stream: ExtractedStream? = null
 
-            if (shouldTryPremium) {
-                val premiumHints =
-                    contentHints.copy(
-                        isUploaded =
-                            contentHints.isUploaded == true ||
-                                playlistId == "MLPT" ||
-                                playlistId?.contains("MLPT") == true,
-                        playbackClientOverrideId = "WEB_REMIX",
-                    ).withStreamCapabilities(
-                        allowHls = false,
-                        allowSabr = false,
-                        allowBoundedRange = allowBoundedRange,
-                    ).withPremium(true)
+                if (shouldTryPremium) {
+                    val premiumHints =
+                        contentHints.copy(
+                            isUploaded =
+                                contentHints.isUploaded == true ||
+                                    playlistId == "MLPT" ||
+                                    playlistId?.contains("MLPT") == true,
+                            playbackClientOverrideId = "WEB_REMIX",
+                        ).withStreamCapabilities(
+                            allowHls = false,
+                            allowSabr = false,
+                            allowBoundedRange = allowBoundedRange,
+                        ).withPremium(true)
 
-                try {
-                    val candidate =
-                        bundle().extractor.extract(
-                            videoId = videoId,
-                            hints = premiumHints,
-                            excludedClients = failedClients + disabledStreamClients,
-                            audioQuality = audioQuality.toInnerTubeX(connectivityManager),
-                            clientPlaybackNonce = generateClientPlaybackNonce(),
-                        )
-                    // Only accept WEB_REMIX if it actually returned a Premium 256+ kbps stream (itag 141 or >= 250kbps)
-                    // Free accounts or videos lacking 256k return itag 251/140 on WEB_REMIX, which fail with 403 on Google Video CDN
-                    if (candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)) {
-                        stream = candidate
-                        Timber.tag(TAG).i("Extracted YouTube Premium 256+ kbps stream for $videoId (client=${candidate.clientName}, itag=${candidate.itag}, bitrate=${candidate.bitrate})")
-                    } else {
-                        if (candidate != null) {
-                            Timber.tag(TAG).d("WEB_REMIX returned non-premium stream (itag=${candidate.itag}, bitrate=${candidate.bitrate}); falling back to standard extraction")
+                    try {
+                        val candidate =
+                            bundle().extractor.extract(
+                                videoId = videoId,
+                                hints = premiumHints,
+                                excludedClients = failedClients + disabledStreamClients,
+                                audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                                clientPlaybackNonce = generateClientPlaybackNonce(),
+                            )
+                        // Only accept WEB_REMIX if it actually returned a Premium 256+ kbps stream (itag 141 or >= 250kbps)
+                        // Free accounts or videos lacking 256k return itag 251/140 on WEB_REMIX, which fail with 403 on Google Video CDN
+                        if (candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)) {
+                            stream = candidate
+                            Timber.tag(TAG).i("Extracted YouTube Premium 256+ kbps stream for $videoId (client=${candidate.clientName}, itag=${candidate.itag}, bitrate=${candidate.bitrate})")
+                        } else {
+                            if (candidate != null) {
+                                Timber.tag(TAG).d("WEB_REMIX returned non-premium stream (itag=${candidate.itag}, bitrate=${candidate.bitrate}); falling back to standard extraction")
+                            }
+                            markStreamClientFailed(videoId, "WEB_REMIX")
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "WEB_REMIX extraction failed for $videoId; falling back to standard extraction")
                         markStreamClientFailed(videoId, "WEB_REMIX")
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.tag(TAG).w(e, "WEB_REMIX extraction failed for $videoId; falling back to standard extraction")
-                    markStreamClientFailed(videoId, "WEB_REMIX")
                 }
+
+                if (stream == null) {
+                    val standardHints =
+                        contentHints.copy(
+                            isUploaded =
+                                contentHints.isUploaded == true ||
+                                    playlistId == "MLPT" ||
+                                    playlistId?.contains("MLPT") == true,
+                        ).withStreamCapabilities(
+                            allowHls = false,
+                            allowSabr = false,
+                            allowBoundedRange = allowBoundedRange,
+                        )
+                    val standardExcludedClients = failedStreamClients(videoId) + disabledStreamClients + "WEB_REMIX"
+                    stream =
+                        requireNotNull(
+                            bundle().extractor.extract(
+                                videoId = videoId,
+                                hints = standardHints,
+                                excludedClients = standardExcludedClients,
+                                audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                                clientPlaybackNonce = generateClientPlaybackNonce(),
+                            ),
+                        ) { "InnerTubeX returned no playable stream" }
+                }
+
+                return requireNotNull(stream) { "InnerTubeX returned no playable stream" }
             }
 
-            if (stream == null) {
-                val standardHints =
-                    contentHints.copy(
-                        isUploaded =
-                            contentHints.isUploaded == true ||
-                                playlistId == "MLPT" ||
-                                playlistId?.contains("MLPT") == true,
-                    ).withStreamCapabilities(
-                        allowHls = false,
-                        allowSabr = false,
-                        allowBoundedRange = allowBoundedRange,
-                    )
-                val standardExcludedClients = failedStreamClients(videoId) + disabledStreamClients + "WEB_REMIX"
-                stream =
-                    requireNotNull(
-                        bundle().extractor.extract(
-                            videoId = videoId,
-                            hints = standardHints,
-                            excludedClients = standardExcludedClients,
-                            audioQuality = audioQuality.toInnerTubeX(connectivityManager),
-                            clientPlaybackNonce = generateClientPlaybackNonce(),
-                        ),
-                    ) { "InnerTubeX returned no playable stream" }
-            }
+            val stream =
+                try {
+                    extractStream()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    // Segundo intento (como Metrolist): solo si no es falta de red y hay algo distinto que probar.
+                    if (error is IOException ||
+                        (error as? StreamResolveException)?.reason == StreamResolveException.Reason.NETWORK
+                    ) {
+                        throw error
+                    }
+                    val configChanged = refreshAfterStreamRejectionSafely()
+                    val hadFailedClients =
+                        failedStreamClients(videoId).any { it != "WEB_REMIX" && it != "JioSaavn" }
+                    if (!configChanged && !hadFailedClients) throw error
+                    Timber.tag(TAG).w(error, "No stream for $videoId; retrying with a clean client list")
+                    streamClientFailures.remove(videoId)
+                    extractStream()
+                }
 
             check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
             Result.success(stream.toPlaybackData())
@@ -255,6 +284,17 @@ object InnerTubeXPlayer {
     }
 
     suspend fun refreshAfterStreamRejection(): Boolean = bundle().cipherService.refreshAfterStreamRejection()
+
+    /** Igual que [refreshAfterStreamRejection], pero sin romper la reproducción si falla o tarda. */
+    suspend fun refreshAfterStreamRejectionSafely(): Boolean =
+        try {
+            withTimeoutOrNull(CONFIG_REFRESH_TIMEOUT_MS) { refreshAfterStreamRejection() } ?: false
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "Player config refresh failed")
+            false
+        }
 
     fun failedStreamClients(
         videoId: String,
@@ -386,14 +426,33 @@ object InnerTubeXPlayer {
         val extractor: InnerTubeExtractor,
     )
 
+    /**
+     * Remote player config (same registry Metrolist uses). YouTube changes its player often;
+     * without this the app only knows the players bundled with the library.
+     * The last download is kept on disk so it survives app restarts.
+     */
     private class AndroidPlayerConfigRepository(context: Context) : PlayerConfigRepository {
-        override val enabled: Boolean = false
-        override val sourceUrl: String = ""
-        override val defaultSourceUrl: String = ""
-        override var cachedJson: String = ""
-        override var cachedAtMs: Long = 0L
-        override var cachedSourceUrl: String = ""
-        override var cachedEtag: String = ""
+        private val prefs = context.getSharedPreferences("player_config", Context.MODE_PRIVATE)
+
+        override val enabled: Boolean = true
+        override val sourceUrl: String = PLAYER_CONFIG_URL
+        override val defaultSourceUrl: String = PLAYER_CONFIG_URL
+
+        override var cachedJson: String
+            get() = prefs.getString("json", "").orEmpty()
+            set(value) = prefs.edit().putString("json", value).apply()
+
+        override var cachedAtMs: Long
+            get() = prefs.getLong("fetched_at", 0L)
+            set(value) = prefs.edit().putLong("fetched_at", value).apply()
+
+        override var cachedSourceUrl: String
+            get() = prefs.getString("source_url", "").orEmpty()
+            set(value) = prefs.edit().putString("source_url", value).apply()
+
+        override var cachedEtag: String
+            get() = prefs.getString("etag", "").orEmpty()
+            set(value) = prefs.edit().putString("etag", value).apply()
     }
 
     private fun AudioQuality.toInnerTubeX(connectivityManager: ConnectivityManager): InnerTubeXAudioQuality =

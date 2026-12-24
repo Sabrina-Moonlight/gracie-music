@@ -5,6 +5,12 @@
 
 package com.music.vivi.ui.screens.search
 
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -304,6 +310,11 @@ fun OnlineSearchResult(
 
     Scaffold(
         topBar = {
+            val showClearBlock = !searchActive && query.text.isNotEmpty()
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
             SearchBar(
                     query = query.text,
                     onQueryChange = { newText ->
@@ -342,7 +353,7 @@ fun OnlineSearchResult(
                         }
                     },
                     trailingIcon = {
-                        if (query.text.isNotEmpty()) {
+                        if (searchActive && query.text.isNotEmpty()) {
                             IconButton(
                                 onClick = { query = TextFieldValue("") }
                             ) {
@@ -354,6 +365,9 @@ fun OnlineSearchResult(
                             }
                         }
                     },
+                    shape = if (showClearBlock)
+                        RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                    else SearchBarDefaults.inputFieldShape,
                     colors = SearchBarDefaults.colors(
                         containerColor = if (pureBlack)
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
@@ -361,8 +375,8 @@ fun OnlineSearchResult(
                             MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = searchBarHorizontalPadding)
+                        .weight(1f)
+                        .padding(start = searchBarHorizontalPadding, end = if (showClearBlock) 0.dp else searchBarHorizontalPadding)
                         .padding(vertical = searchBarVerticalPadding)
                 ) {
                     // Content shown inside the SearchBar when active (expanded):
@@ -379,6 +393,26 @@ fun OnlineSearchResult(
                         pureBlack = pureBlack
                     )
                 }
+                if (showClearBlock) {
+                    Surface(
+                        onClick = { query = TextFieldValue("") },
+                        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 28.dp, bottomEnd = 28.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .padding(end = searchBarHorizontalPadding, top = searchBarVerticalPadding)
+                            .windowInsetsPadding(SearchBarDefaults.windowInsets.only(WindowInsetsSides.Top))
+                            .size(SearchBarDefaults.InputFieldHeight)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = null
+                            )
+                        }
+                    }
+                }
+            }
         },
         containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
     ) { paddingValues ->

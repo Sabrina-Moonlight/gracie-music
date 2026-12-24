@@ -5,6 +5,9 @@
 
 package com.music.vivi.ui.component.lyrics.words
 
+import kotlinx.coroutines.withContext
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -216,25 +219,22 @@ internal fun ExpressiveWordAnimation(
     // de la última sílaba para que haga su rebote final (como en el código original de Gracie).
     val endsWithHyphenGroup = words.size >= 2 && words[words.size - 2].text.endsWith("-")
     val lastWordEndMs = remember(words) { ((words.lastOrNull()?.endTime ?: 0.0) * 1000).toLong() }
-    var lingerAfterEnd by remember { mutableStateOf(false) }
-    var wasActive by remember { mutableStateOf(false) }
+    // Al terminar la línea, sus colores se apagan suave en vez de cambiar de golpe (como Metrolist)
+    val exitOpacity = remember { Animatable(if (isActiveLine) 1f else 0f) }
+    val isLeaving by remember { derivedStateOf { exitOpacity.value > 0f } }
     LaunchedEffect(isActiveLine) {
         if (isActiveLine) {
-            wasActive = true
-            lingerAfterEnd = false
-        } else if (wasActive) {
-            wasActive = false
+            exitOpacity.snapTo(1f)
+        } else if (exitOpacity.value > 0f) {
             if (endsWithHyphenGroup) {
-                val remaining = (lastWordEndMs + 600L - latestPosition()).coerceIn(0L, 700L)
-                if (remaining > 0L) {
-                    lingerAfterEnd = true
-                    delay(remaining)
-                    lingerAfterEnd = false
-                }
+                delay((lastWordEndMs + 600L - latestPosition()).coerceIn(0L, 700L))
+            }
+            withContext(FixedMotionDurationScale) {
+                exitOpacity.animateTo(0f, tween(durationMillis = 500))
             }
         }
     }
-    val animateLine = isActiveLine || lingerAfterEnd
+    val animateLine = isActiveLine || isLeaving
 
     LaunchedEffect(animateLine, isPlaying, animationVisibility) {
         if (animateLine) animateLyricsFrames(animationVisibility) { frameWallTimeMs = it }
@@ -693,8 +693,11 @@ internal fun ExpressiveWordAnimation(
 
             val padOffset = Offset(extraPaddingPx, extraPaddingPx)
             val unfocusedAlphaVal = focusedAlpha()
-            val litColor = litColorCache.get(expressiveAccent, 1f)
-            val unlitColor = unlitColorCache.get(expressiveAccent, unfocusedAlphaVal)
+            val fullLitColor = litColorCache.get(expressiveAccent, 1f)
+            val fullUnlitColor = unlitColorCache.get(expressiveAccent, unfocusedAlphaVal)
+            val leaving = !isActiveLine && animateLine
+            val litColor = if (leaving) lerp(lineColor(), fullLitColor, exitOpacity.value) else fullLitColor
+            val unlitColor = if (leaving) lerp(lineColor(), fullUnlitColor, exitOpacity.value) else fullUnlitColor
             val pastBrush = pastBrushCache.get(litColor)
             val unlitBrush = unlitBrushCache.get(unlitColor)
 

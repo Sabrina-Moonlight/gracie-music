@@ -249,6 +249,7 @@ fun LyricsV2(
     val isGuest = rememberIsListenTogetherGuest()
 
     val scrollLyrics by rememberPreference(LyricsScrollKey, true)
+    val lyricsClickToSeek by rememberPreference(LyricsClickKey, true)
     val lyricsByRealTiming by rememberPreference(com.music.vivi.constants.LyricsActiveByRealTimingKey, true)
     val lyricsProgressiveBlur by rememberPreference(com.music.vivi.constants.LyricsProgressiveBlurKey, false)
     val lyricsAutoSyllables by rememberPreference(com.music.vivi.constants.LyricsAutoSyllablesKey, true)
@@ -290,7 +291,9 @@ fun LyricsV2(
     val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
-    val lyricsOffset = ((currentSong?.song?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs).toLong()
+    val globalLyricsOffset by rememberPreference(com.music.vivi.constants.LyricsGlobalOffsetKey, 0)
+    // Como Metrolist: ajuste de la canción + ajuste global.
+    val lyricsOffset = (currentSong?.song?.lyricsOffset ?: 0).toLong() + DefaultLyricsOffsetMs + globalLyricsOffset
     val showRomanized = currentSong?.song?.romanizeLyrics ?: true
 
     // Ajuste de sílabas con el audio: se saca el volumen de la voz de la canción si ya está completa en caché
@@ -671,7 +674,6 @@ fun LyricsV2(
                 var lastMainMaxSeen by remember(lyrics, lines) { mutableIntStateOf(initialActiveLine) }
                 var isSeeking by remember { mutableStateOf(false) }
                 var isAutoScrollEnabled by rememberSaveable { mutableStateOf(scrollLyrics) }
-                var lastPreviewTime by rememberSaveable { mutableLongStateOf(0L) }
 
                 val mergedLyricsList = remember(lines) {
                     val result = mutableListOf<LyricsListItemV2>()
@@ -1067,24 +1069,7 @@ fun LyricsV2(
                 // When user is slider-seeking, force auto-scroll immediately.
                 LaunchedEffect(isSeeking) {
                     if (isSeeking) {
-                        lastPreviewTime = 0L
                         isAutoScrollEnabled = true
-                    }
-                }
-
-                // Auto-resync: after the user stops manually scrolling for 5 seconds,
-                // re-enable auto-scroll so lyrics snap back to the current line.
-                // collectLatest ensures each new drag cancels any in-progress 5s countdown.
-                LaunchedEffect(isAutoScrollEnabled) {
-                    if (!isAutoScrollEnabled) {
-                        snapshotFlow { lastPreviewTime }
-                            .collectLatest { startTime ->
-                                if (startTime != 0L) {
-                                    delay(5000L)
-                                    lastPreviewTime = 0L
-                                    isAutoScrollEnabled = true
-                                }
-                            }
                     }
                 }
 
@@ -1181,8 +1166,22 @@ fun LyricsV2(
                     // de la canción. "Lyrics from…" va justo encima del primer renglón y se mueve con las letras.
                     val anchorY = baseAnchorY
 
-                    val scrollClampMax = (topPad - anchorY - firstPos).coerceAtLeast(0f)
-                    val scrollClampMin = (maxHeightPx - botPad - anchorY - lastPos).coerceAtMost(0f)
+                    // Al deslizar, las líneas quedan quietas donde estaban aunque la canción avance:
+                    // los límites se calculan contra esa posición quieta, no contra la línea que suena.
+                    var browseListIndex by remember(mergedLyricsList) { mutableIntStateOf(activeListIndex) }
+                    var browseAnchorY by remember(mergedLyricsList) { mutableFloatStateOf(anchorY) }
+                    val followsPlayback = isAutoScrollEnabled || isInitialLayout
+                    SideEffect {
+                        if (followsPlayback) {
+                            browseListIndex = activeListIndex
+                            browseAnchorY = anchorY
+                        }
+                    }
+                    val refShift = if (followsPlayback) 0f else positions[browseListIndex] ?: 0f
+                    val refAnchorY = if (followsPlayback) anchorY else browseAnchorY
+
+                    val scrollClampMax = (topPad - refAnchorY - (firstPos - refShift)).coerceAtLeast(0f)
+                    val scrollClampMin = (maxHeightPx - botPad - refAnchorY - (lastPos - refShift)).coerceAtMost(0f)
                     // El gesto (pointerInput(Unit)) se crea una sola vez: sin esto se quedaba con los
                     // límites del primer cálculo (0 al abrir) y no dejaba subir a las líneas anteriores.
                     val clampMinNow by rememberUpdatedState(scrollClampMin)
@@ -1258,7 +1257,6 @@ fun LyricsV2(
                                                 change.consume()
                                             }
                                             isAutoScrollEnabled = false
-                                            lastPreviewTime = System.currentTimeMillis()
                                         }
 
                                         // Solo cuenta como deslizar si el dedo supera el umbral de toque;
@@ -1327,9 +1325,9 @@ fun LyricsV2(
                             // se pega a la primera letra (igual que si no hubiera círculo).
                             val firstLineListIndex = mergedLyricsList.indexOfFirst { it is LyricsListItemV2.Line }.coerceAtLeast(0)
                             val headerItemPos = if (mergedLyricsList.firstOrNull() is LyricsListItemV2.Indicator &&
-                                activeListIndex < firstLineListIndex
-                            ) 0f else (positions[firstLineListIndex] ?: ((firstLineListIndex - activeListIndex) * lineHeightPx))
-                            val targetProviderBase = anchorY + headerItemPos - with(density) { 32.dp.toPx() }
+                                (if (followsPlayback) activeListIndex else browseListIndex) < firstLineListIndex
+                            ) 0f else (positions[firstLineListIndex] ?: ((firstLineListIndex - activeListIndex) * lineHeightPx)) - refShift
+                            val targetProviderBase = refAnchorY + headerItemPos - with(density) { 32.dp.toPx() }
                             val animatedProviderBase by animateFloatAsState(
                                 targetValue = targetProviderBase,
                                 animationSpec = if (isInitialLayout || !isAutoScrollEnabled || isSeeking) snap()
@@ -1437,14 +1435,13 @@ fun LyricsV2(
                                                 onClick = {
                                                     if (isSelectionModeActive) {
                                                         toggleSelection(index)
-                                                    } else if (!isGuest) {
+                                                    } else if (!isGuest && lyricsClickToSeek) {
                                                         val seekTarget = (line.time - lyricsOffset).coerceAtLeast(0)
                                                         playerConnection.seekTo(seekTarget)
                                                         awaitingSeekTarget = seekTarget
                                                         awaitingSeekSince = System.currentTimeMillis()
                                                         scrollTargetIndex = index
-                                                        isAutoScrollEnabled = true
-                                                        lastPreviewTime = 0L
+                                                        if (scrollLyrics) isAutoScrollEnabled = true
                                                     }
                                                 },
                                                 onLongClick = {
@@ -1495,7 +1492,6 @@ fun LyricsV2(
                                     deferredCurrentLineIndex = currentLineIndex
                                     lastMainMaxSeen = currentLineIndex
                                 }
-                                lastPreviewTime = 0L
                                 isAutoScrollEnabled = true
                             }) {
                                 Icon(

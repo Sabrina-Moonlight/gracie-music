@@ -7,6 +7,7 @@
 
 package com.music.vivi.ui.component.lyrics.words
 
+import com.music.vivi.LocalPlayerConnection
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -79,7 +80,7 @@ internal fun AppleWordAnimation(
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
-    val gradientWidth = fontSizePx * 0.6f
+    val gradientWidth = fontSizePx * 1f
     val elevationAmount = fontSizePx * 0.05f
     val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
@@ -447,7 +448,9 @@ internal fun AppleWordAnimation(
         val activeSylProgressState =
             rememberActiveSylProgressState(activeSylIdxState, alignedSyllables) { currentPositionProvider() }
 
-        val playbackSpeed = 1f.coerceAtLeast(0.1f)
+        // Tempo elegido en el menú del reproductor
+        val playbackSpeed =
+            (LocalPlayerConnection.current?.player?.playbackParameters?.speed ?: 1f).coerceAtLeast(0.1f)
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs =

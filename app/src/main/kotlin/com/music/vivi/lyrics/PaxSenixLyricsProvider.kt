@@ -6,11 +6,13 @@
 package com.music.vivi.lyrics
 
 import android.content.Context
+import com.music.innertube.YouTube
 import com.music.paxsenix.Paxsenix
 import com.music.vivi.constants.EnablePaxsenixKey
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
 import timber.log.Timber
+import java.util.Locale
 
 object PaxSenixLyricsProvider : LyricsProvider {
     private const val TAG = "PaxSenixProvider"
@@ -26,6 +28,14 @@ object PaxSenixLyricsProvider : LyricsProvider {
         return enabled
     }
 
+    private fun applyUserRegion() {
+        val locale = YouTube.locale
+        val country = locale.gl.lowercase(Locale.ROOT)
+        if (country.length != 2) return
+        Paxsenix.storefront = country
+        Paxsenix.languageTag = if ('-' in locale.hl) locale.hl else "${locale.hl}-${locale.gl}"
+    }
+
     override suspend fun getLyrics(
         id: String,
         title: String,
@@ -35,6 +45,7 @@ object PaxSenixLyricsProvider : LyricsProvider {
     ): Result<String> {
         Timber.tag(TAG).d("getLyrics: title='$title', artist='$artist', duration=$duration")
         return try {
+            applyUserRegion()
             Paxsenix.getLyrics(title, artist, duration, album)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Exception in getLyrics")
@@ -52,6 +63,7 @@ object PaxSenixLyricsProvider : LyricsProvider {
     ) {
         Timber.tag(TAG).d("getAllLyrics called")
         try {
+            applyUserRegion()
             Paxsenix.getAllLyrics(title, artist, duration, album, callback)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error fetching lyrics from Paxsenix")

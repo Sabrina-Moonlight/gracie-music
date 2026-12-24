@@ -623,7 +623,7 @@ class MusicService :
 
     // Enhanced error tracking for strict retry management
     private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
-    private val MAX_RETRY_PER_SONG = 3
+    private val MAX_RETRY_PER_SONG = 5
     private val RETRY_DELAY_MS = 1000L
 
     // Track failed songs to prevent infinite retry loops
@@ -3253,8 +3253,9 @@ class MusicService :
      * This typically happens when a YouTube stream URL expires.
      */
     private fun isExpiredUrlError(error: PlaybackException): Boolean {
+        // Mismos códigos que Metrolist trata como "este enlace ya no sirve".
         val responseCode = getHttpResponseCode(error)
-        return responseCode == 403
+        return responseCode == 401 || responseCode == 403 || responseCode == 404 || responseCode == 410
     }
 
     /**
@@ -3359,6 +3360,10 @@ class MusicService :
             return
         }
 
+        // La "puerta" (cliente) que falló se lee ANTES de borrar la caché; si no, se pierde
+        // y el reintento vuelve a usar la misma.
+        val failedClient = mediaId?.let { songUrlCache[it]?.clientName }
+
         // Aggressive cache clearing for all playback errors
         if (mediaId != null) {
             performAggressiveCacheClear(mediaId)
@@ -3393,8 +3398,7 @@ class MusicService :
                 return
             }
             isExpiredUrlError(error) -> {
-                val failedClient = mediaId?.let { songUrlCache[it]?.clientName }
-                Timber.tag(TAG).d("Expired URL (403) detected for $mediaId (client=$failedClient), refreshing stream URL")
+                Timber.tag(TAG).d("Rejected URL detected for $mediaId (client=$failedClient), refreshing stream URL")
                 handleExpiredUrlError(mediaId, failedClient)
                 return
             }
@@ -3646,14 +3650,12 @@ class MusicService :
         songUrlCache.remove(mediaId)
         Timber.tag(TAG).d("Cleared cached URL for $mediaId (client=$client)")
 
-        scope.launch {
-            if (InnerTubeXPlayer.refreshAfterStreamRejection()) {
-                Timber.tag(TAG).d("Player config refreshed after stream rejection")
-            }
-        }
-
         retryJob?.cancel()
         retryJob = scope.launch {
+            // Primero se actualiza la configuración del reproductor y después se reintenta.
+            if (InnerTubeXPlayer.refreshAfterStreamRejectionSafely()) {
+                Timber.tag(TAG).d("Player config refreshed after stream rejection")
+            }
             delay(RETRY_DELAY_MS)
 
             // Seek to current position to force URL re-resolution

@@ -21,6 +21,8 @@ object LyricsProviderRegistry {
         "LrcLib"          to LrcLibLyricsProvider,
         "Kugou"           to KuGouLyricsProvider,
         "Unison"          to UnisonLyricsProvider,
+        "Limusic"         to LimusicLyricsProvider,
+        "SimpMusic"       to SimpMusicLyricsProvider,
         "BiniLyrics"      to BiniLyricsProvider,
         "LrcRed"          to LrcRedLyricsProvider,
         "LrcCx"           to LrcCxLyricsProvider,
@@ -51,6 +53,8 @@ object LyricsProviderRegistry {
         "LrcLib",
         "Kugou",
         "Unison",
+        "Limusic",
+        "SimpMusic",
         "BiniLyrics",
         "LrcRed",
         "LrcCx",
@@ -87,6 +91,8 @@ object LyricsProviderRegistry {
         "LrcLib"          -> "LrcLib"
         "Kugou"           -> "KuGou"
         "Unison"          -> "Unison"
+        "Limusic"         -> "Limusic"
+        "SimpMusic"       -> "SimpMusic"
         "BiniLyrics"      -> "Bini Lyrics"
         "LrcRed"          -> "lrc.red"
         "LrcCx"           -> "LrcAPI"

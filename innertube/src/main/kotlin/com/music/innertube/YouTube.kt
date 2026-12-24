@@ -1736,33 +1736,46 @@ object YouTube {
         )
     }
 
+    private const val LYRICS_CLIENT_VERSION = "8.25.52"
+
+    private fun findTimedLyrics(element: JsonElement): JsonArray? = when (element) {
+        is JsonObject -> element["timedLyricsData"] as? JsonArray
+            ?: element.values.firstNotNullOfOrNull(::findTimedLyrics)
+        is JsonArray -> element.firstNotNullOfOrNull(::findTimedLyrics)
+        else -> null
+    }
+
     suspend fun lyrics(endpoint: BrowseEndpoint): Result<String?> = runCatching {
-        // Try ANDROID_MUSIC client first for structured and timed lyrics
+        // Try ANDROID_MUSIC client first for structured and timed lyrics.
+        // Versión del cliente y lectura de la respuesta como Metrolist: se busca "timedLyricsData"
+        // donde esté, así un cambio de YouTube en la estructura no deja la letra sin sincronizar.
         val mobileResponse = runCatching {
             innerTube.browse(
-                client = ANDROID_MUSIC,
+                client = ANDROID_MUSIC.copy(
+                    clientVersion = LYRICS_CLIENT_VERSION,
+                    userAgent = "com.google.android.apps.youtube.music/$LYRICS_CLIENT_VERSION (Linux; U; Android 14) gzip",
+                ),
                 browseId = endpoint.browseId,
                 params = endpoint.params,
                 setLogin = true,
-            ).body<BrowseResponse>()
+            ).body<JsonObject>()
         }.getOrNull()
 
-        val timedLyrics = mobileResponse?.contents?.elementRenderer
-            ?.newElement?.type?.componentType?.model?.timedLyricsModel?.lyricsData?.timedLyricsData
-
-        if (!timedLyrics.isNullOrEmpty()) {
-            val hasTimestamps = timedLyrics.any { item ->
-                item.cueRange?.startTimeMilliseconds?.let {
-                    if (it is kotlinx.serialization.json.JsonNull) null else it.content.toLongOrNull()
-                } != null
+        val timedLyrics = mobileResponse?.let(::findTimedLyrics)
+            ?.mapNotNull { element ->
+                val item = element as? JsonObject ?: return@mapNotNull null
+                val line = (item["lyricLine"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val cueRange = item["cueRange"] as? JsonObject
+                val startMs = (cueRange?.get("startTimeMilliseconds") as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+                line to startMs
             }
 
+        if (!timedLyrics.isNullOrEmpty()) {
+            // Si todas las marcas son 0, no está sincronizada.
+            val hasTimestamps = timedLyrics.any { (_, ms) -> ms != null && ms > 0L }
+
             val formatted = if (hasTimestamps) {
-                timedLyrics.joinToString("\n") { item ->
-                    val line = item.lyricLine.orEmpty()
-                    val ms = item.cueRange?.startTimeMilliseconds?.let {
-                        if (it is kotlinx.serialization.json.JsonNull) null else it.content.toLongOrNull()
-                    }
+                timedLyrics.joinToString("\n") { (line, ms) ->
                     if (ms != null) {
                         val minutes = (ms / 1000) / 60
                         val seconds = (ms / 1000) % 60
@@ -1777,7 +1790,7 @@ object YouTube {
                     }
                 }
             } else {
-                timedLyrics.joinToString("\n") { it.lyricLine.orEmpty() }
+                timedLyrics.joinToString("\n") { (line, _) -> line }
             }
 
             if (formatted.isNotBlank()) {

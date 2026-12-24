@@ -134,7 +134,8 @@ object YTPlayerUtils {
         // the user always hears audio.
         if (context != null) {
             val saavnEnabled = context.dataStore.get(EnableSaavnStreamingKey, false)
-            if (saavnEnabled) {
+            // Si el enlace de JioSaavn ya fue rechazado, se va directo a YouTube.
+            if (saavnEnabled && "JioSaavn" !in InnerTubeXPlayer.failedStreamClients(videoId)) {
                 Timber.tag(TAG).d("JioSaavn streaming enabled — trying Saavn for videoId=$videoId")
                 val saavnResult = runCatching {
                     // Step 1: fetch YouTube Music next items and player metadata concurrently
