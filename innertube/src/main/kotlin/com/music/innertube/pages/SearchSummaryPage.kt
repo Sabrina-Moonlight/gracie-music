@@ -25,6 +25,7 @@ import com.music.innertube.utils.parseTime
 data class SearchSummary(
     val title: String,
     val items: List<YTItem>,
+    val isTopResult: Boolean = false,
 )
 
 
@@ -37,6 +38,7 @@ data class SearchSummaryPage(
                 summaries.mapNotNull { s ->
                     SearchSummary(
                         title = s.title,
+                        isTopResult = s.isTopResult,
                         items =
                             s.items.filterExplicit().ifEmpty {
                                 return@mapNotNull null
@@ -54,6 +56,7 @@ data class SearchSummaryPage(
                 summaries.mapNotNull { s ->
                     SearchSummary(
                         title = s.title,
+                        isTopResult = s.isTopResult,
                         items =
                             s.items.filterVideoSongs(true).ifEmpty {
                                 return@mapNotNull null
@@ -71,6 +74,7 @@ data class SearchSummaryPage(
                 summaries.mapNotNull { s ->
                     SearchSummary(
                         title = s.title,
+                        isTopResult = s.isTopResult,
                         items =
                             s.items.filterYoutubeShorts(true).ifEmpty {
                                 return@mapNotNull null

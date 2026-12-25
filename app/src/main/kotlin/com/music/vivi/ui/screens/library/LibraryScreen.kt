@@ -7,15 +7,21 @@ package com.music.vivi.ui.screens.library
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(navController: NavController) {
+fun LibraryScreen(
+    navController: NavController,
+    scrollBehavior: TopAppBarScrollBehavior,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
-        LibraryMixScreen(navController)
+        LibraryMixScreen(navController, scrollBehavior)
     }
 }

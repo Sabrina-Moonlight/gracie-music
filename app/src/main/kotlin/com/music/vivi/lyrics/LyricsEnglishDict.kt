@@ -84,7 +84,31 @@ po-wer-ful em-po-wer em-po-wered su-per-po-wer flo-wer flo-wered flo-wer-y sun-f
 sho-wer sho-wered lo-wer lo-wered co-ward vo-wel to-wel
 """
 
-    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z, TANDA_EXTRA, TANDA_CANCIONES, TANDA_CANTADA)
+    private val TANDAS = listOf(TANDA_A_F, TANDA_G_M, TANDA_N_S, TANDA_T_Z, TANDA_EXTRA, TANDA_CANCIONES, TANDA_CANTADA, TANDA_HABLADA, TANDA_PROBADA)
+
+    /** Halladas probando en bloque: compuestas (sand-storm, look-out) y sueltas. */
+    private const val TANDA_PROBADA = """
+birth-stone brim-stone gem-stone moon-stone sand-stone mile-stone corner-stone head-stone mill-stone gold-stone blood-stone
+sand-storm rain-storm wind-storm snow-storm fire-storm
+door-step door-stop side-step foot-step over-step short-stop back-stop sun-spot spot-light stop-light
+look-out walk-out rain-out burn-out break-out drop-out fall-out hand-out work-load ship-yard bone-yard back-yard grave-yard
+bed-rock heart-wood hand-off hand-shake drop-let book-let book-end break-up break-age take-off take-over make-up make-o-ver wake-up
+walk-o-ver left-o-ver hang-o-ver fly-o-ver stop-o-ver hand-o-ver
+home-made home-ward home-land fire-arm fire-wa-ter side-arm fore-arm under-arm there-af-ter here-af-ter
+over-use over-age over-state under-state under-age
+down-stairs down-state off-line off-load off-end
+play-thing sun-bed sea-bed water-bed river-bed road-bed hot-bed day-bed hot-head hot-house dog-house out-house bug-house
+cat-walk foot-hill foot-way foot-work foot-race out-ride out-walk out-work
+con-science con-scious val-u-a-ble val-u-a-bles eve-ning eve-nings new-ly-wed ham-ster
+ho-nest spi-rit vine-yard ve-ry na-tio-nal te-le-scope cha-rac-ter ca-ta-stro-phe ge-o-gra-phy pa-ra-chute pa-ra-graph
+re-write re-writes re-start re-wrote re-writ-ten un-spo-ken un-writ-ten un-stea-dy un-scathed dis-ho-nest un-spea-ka-ble un-stuck un-wrap un-wrapped
+"""
+
+    /** Como se dicen al hablar, no como en el diccionario (mi-se-ry, no mis-er-y). Va la última: manda. */
+    private const val TANDA_HABLADA = """
+qui-ver qui-vered qui-ve-ring mi-se-ry mi-se-ries mi-se-ra-ble mys-te-ry mys-te-ries mys-te-ri-ous
+pa-ra-dise pa-ro-dy pa-ro-dies fu-ne-ral ga-la-xy ga-la-xies pro-mi-sing ga-lley
+"""
 
     private const val TANDA_A_F = """
 a-bove a-broad ab-sence ab-so-lute-ly ac-cept ac-ci-dent a-cross ac-tion ac-tor ad-dict ad-dic-tion

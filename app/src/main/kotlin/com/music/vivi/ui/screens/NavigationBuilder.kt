@@ -113,7 +113,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(Screens.Library.route) {
-        LibraryScreen(navController)
+        LibraryScreen(navController, scrollBehavior)
     }
 
 

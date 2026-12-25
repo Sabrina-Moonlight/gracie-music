@@ -199,6 +199,7 @@ object YouTube {
 
                 SearchSummary(
                     title = it.musicCardShelfRenderer.header?.musicCardShelfHeaderBasicRenderer?.title?.runs?.firstOrNull()?.text ?: YouTubeConstants.DEFAULT_TOP_RESULT,
+                    isTopResult = true,
                     items = listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(it.musicCardShelfRenderer))
                         .plus(
                             it.musicCardShelfRenderer.contents

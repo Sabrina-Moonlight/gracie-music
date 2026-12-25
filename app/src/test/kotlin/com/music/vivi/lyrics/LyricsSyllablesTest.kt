@@ -79,7 +79,7 @@ class LyricsSyllablesTest {
     @Test
     fun openedDictionaryWords() = check(
         "co-lor", "ca-me-ra", "ci-ti-zen", "mo-del", "fa-mi-ly", "ba-lance", "pa-lace", "vi-si-ble",
-        "ne-ver", "e-le-ven", "e-le-ment", "se-cond", "par-ent", "char-ac-ter", "any-thin'", "lo-ver", "co-ver",
+        "ne-ver", "e-le-ven", "e-le-ment", "se-cond", "par-ent", "cha-rac-ter", "any-thin'", "lo-ver", "co-ver",
     )
 
     /** Vocales que se separan (ra-di-us, a-li-en, au-di-ence, gi-ant, i-de-al), "-ingly", "-iest" y str/spr. */
@@ -117,5 +117,19 @@ class LyricsSyllablesTest {
     fun sungOpenSyllables() = check(
         "fo-re-ver", "dia-mond", "dia-monds", "lo-yal", "lo-yal-ty", "ro-yal", "vo-yage", "to-wer", "to-wers",
         "po-wer", "flo-wer", "flo-wers", "sho-wer", "lo-wer", "co-ward",
+    )
+
+    /** Como se dicen al hablar (tanda hablada). */
+    @Test
+    fun spokenSyllables() = check(
+        "mi-se-ry", "mys-te-ry", "pa-ra-dise", "fu-ne-ral", "ga-la-xy", "qui-ver", "pro-mi-sing",
+    )
+
+    /** Compuestas y "-owed" (ronda probada en bloque). */
+    @Test
+    fun testedRound() = check(
+        "re-write", "re-start", "un-spo-ken", "un-writ-ten", "dis-ho-nest",
+        "sand-storm", "birth-stone", "door-step", "look-out", "walk-out", "home-made", "off-line",
+        "bor-rowed", "swal-lowed", "fol-lowed", "al-lowed", "val-u-a-ble", "con-science", "eve-ning",
     )
 }

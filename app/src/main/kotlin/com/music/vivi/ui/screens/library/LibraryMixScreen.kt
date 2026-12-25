@@ -71,6 +71,10 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.music.vivi.ui.screens.Screens
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -142,6 +146,7 @@ enum class LibraryFilterType { ALL, SONG, ARTIST, ALBUM, PLAYLIST }
 @Composable
 fun LibraryMixScreen(
     navController: NavController,
+    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     // El ViewModel vive en la Activity: MainActivity lo crea al abrir la app y así la librería ya está cargada.
     val viewModel: LibraryMixViewModel = hiltViewModel(LocalContext.current as ComponentActivity)
@@ -240,6 +245,30 @@ fun LibraryMixScreen(
         if (scrollToTop?.value == true) {
             lazyGridState.animateScrollToItem(0)
             backStackEntry?.savedStateHandle?.set("scrollToTop", false)
+        }
+    }
+
+    // La barra de arriba sigue la posición real de la lista: sube junto con ella y solo vuelve
+    // al llegar arriba. Así nunca queda encima del contenido ni pinta una franja sobre él.
+    val isLibraryCurrent by rememberUpdatedState(backStackEntry?.destination?.route == Screens.Library.route)
+    LaunchedEffect(scrollBehavior, lazyGridState) {
+        val bar = scrollBehavior.state
+        snapshotFlow {
+            val items = lazyGridState.layoutInfo.visibleItemsInfo
+            val limit = bar.heightOffsetLimit
+            if (!isLibraryCurrent || items.isEmpty() || limit == -Float.MAX_VALUE) {
+                null
+            } else {
+                // Si el primer elemento ya no se ve, la lista bajó más que la altura de la barra
+                val first = items.firstOrNull { it.index == 0 }
+                val target = if (first == null) limit else first.offset.y.toFloat().coerceIn(limit, 0f)
+                Triple(target, bar.heightOffset, bar.contentOffset)
+            }
+        }.collect { values ->
+            if (values != null) {
+                bar.heightOffset = values.first
+                bar.contentOffset = 0f
+            }
         }
     }
 

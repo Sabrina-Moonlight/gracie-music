@@ -698,6 +698,8 @@ class MainActivity : ComponentActivity() {
 
                 val topAppBarScrollBehavior = appBarScrollBehavior(
                     canScroll = {
+                        // En Library la barra la mueve la propia pantalla según la lista
+                        navBackStackEntry?.destination?.route != Screens.Library.route &&
                         !inSearchScreen &&
                             (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                     },
@@ -742,7 +744,10 @@ class MainActivity : ComponentActivity() {
                 // Restaurar el reproductor abierto (y guardar si está abierto o cerrado).
                 LaunchedEffect(playerConnection) {
                     val player = playerConnection?.player ?: return@LaunchedEffect
-                    val wasExpanded = restorePlayerOnStart && dataStore.get(LastPlayerExpandedKey, false)
+                    // Si solo se cargó la última canción, se queda en el mini reproductor para no tapar Library
+                    val wasExpanded = restorePlayerOnStart &&
+                        playerConnection?.service?.restoredLastSongOnly != true &&
+                        dataStore.get(LastPlayerExpandedKey, false)
                     restorePlayerOnStart = false
                     if (wasExpanded) {
                         var waited = 0

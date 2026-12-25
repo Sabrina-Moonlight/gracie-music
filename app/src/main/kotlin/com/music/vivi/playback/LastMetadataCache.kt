@@ -33,6 +33,7 @@ object LastMetadataCache {
             thumbnailUrl = json.optString("thumbnail").takeIf { it.isNotBlank() },
             album = if (albumId.isNotBlank()) MediaMetadata.Album(albumId, json.optString("albumTitle")) else null,
             explicit = json.optBoolean("explicit", false),
+            musicVideoType = json.optString("videoType").takeIf { it.isNotBlank() },
         )
     }.getOrNull()
 
@@ -51,6 +52,7 @@ object LastMetadataCache {
                 .put("albumId", metadata.album?.id ?: "")
                 .put("albumTitle", metadata.album?.title ?: "")
                 .put("explicit", metadata.explicit)
+                .put("videoType", metadata.musicVideoType ?: "")
             File(context.filesDir, FILE_NAME).writeText(json.toString())
         }
     }

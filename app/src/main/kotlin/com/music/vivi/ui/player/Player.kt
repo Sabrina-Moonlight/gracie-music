@@ -7,12 +7,6 @@ package com.music.vivi.ui.player
 
 import com.music.vivi.constants.HidePlayerStatusBarKey
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.graphics.TransformOrigin
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -714,21 +708,8 @@ fun BottomSheetPlayer(
             else MaterialTheme.colorScheme.surfaceContainer
     }
 
-    // Fondo del V2 con letras: se reinicia la deriva del blur al cerrar las letras
     val lyricsOpen = usePlayerV2 && PlayerV2Backdrop.lyricsOpen
     val queueOpenV2 = usePlayerV2 && PlayerV2Backdrop.queueOpen
-    val lyricsProgress by animateFloatAsState(
-        targetValue = if (lyricsOpen) 1f else 0f,
-        animationSpec = tween(1200, easing = FastOutSlowInEasing),
-        label = "lyricsBackdropProgress"
-    )
-    var wanderEpoch by remember { mutableIntStateOf(0) }
-    LaunchedEffect(lyricsOpen) {
-        if (!lyricsOpen) {
-            snapshotFlow { lyricsProgress }.first { it <= 0f }
-            wanderEpoch++
-        }
-    }
 
     // La carátula animada tiene prioridad sobre Spotify Canvas
     val animatedCover = rememberSongAnimatedCover(mediaMetadata, playerOpen = playerCoversScreen)
@@ -754,96 +735,21 @@ fun BottomSheetPlayer(
             ) {
                 when (playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
+                        // Mismo fondo difuminado y degradado que Apple Music, en el player y en las letras
                         AnimatedContent(
                             targetState = mediaMetadata?.thumbnailUrl,
                             transitionSpec = {
-                                fadeIn(tween(800)).togetherWith(fadeOut(tween(800)))
+                                fadeIn(tween(1200)).togetherWith(fadeOut(tween(1200)))
                             },
                             label = "blurBackground"
                         ) { thumbnailUrl ->
                             if (thumbnailUrl != null) {
-                                BoxWithConstraints(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .alpha(backgroundAlpha)
                                 ) {
-                                    if (usePlayerV2) {
-                                        // Fondo del reproductor V2 (estilo Natune)
-                                        val maxDrift = movingBlurWanderMaxDriftDp(maxWidth, maxHeight) * 0.6f
-                                        val drift = rememberBlurWanderDrift(
-                                            active = false,
-                                            maxDriftDp = maxDrift,
-                                            resetKey = wanderEpoch
-                                        )
-                                        val footprint = blurBackdropFootprint(
-                                            width = maxWidth,
-                                            height = maxHeight,
-                                            restScale = 1.2f,
-                                            driftScale = 1.8f,
-                                            maxDriftDp = maxDrift
-                                        )
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            AsyncImage(
-                                                model = ImageRequest.Builder(context)
-                                                    .data(thumbnailUrl)
-                                                    .size(200, 200)
-                                                    .crossfade(600)
-                                                    .allowHardware(false)
-                                                    .build(),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .requiredSize(footprint)
-                                                    .graphicsLayer {
-                                                        scaleX = 1.2f
-                                                        scaleY = 1.2f
-                                                        translationX = drift.offsetXDp * density
-                                                        translationY = drift.offsetYDp * density
-                                                        compositingStrategy = CompositingStrategy.Offscreen
-                                                    }
-                                                    .blur(64.dp)
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        0.0f to Color.Black.copy(alpha = 0.15f),
-                                                        0.5f to Color.Black.copy(alpha = 0.28f),
-                                                        1.0f to Color.Black.copy(alpha = 0.50f)
-                                                    )
-                                                )
-                                        )
-                                    } else {
-                                        // Fondo blur clásico (reproductor no V2)
-                                        AsyncImage(
-                                            model = ImageRequest.Builder(context)
-                                                .data(thumbnailUrl)
-                                                .size(128, 128)
-                                                .crossfade(600)
-                                                .allowHardware(false)
-                                                .build(),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.FillBounds,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .blur(150.dp)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        0.0f to Color.Black.copy(alpha = 0.05f),
-                                                        1.0f to Color.Black.copy(alpha = 0.40f)
-                                                    )
-                                                )
-                                        )
-                                    }
+                                    AppleMusicBackdrop(thumbnailUrl)
                                 }
                             }
                         }
@@ -1050,33 +956,8 @@ fun BottomSheetPlayer(
                                         .fillMaxSize()
                                         .alpha(backgroundAlpha)
                                 ) {
-                                    // Layer 1: Full-Screen Blurred Backdrop
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(thumbnailUrl)
-                                            .size(128, 128)
-                                            .crossfade(600)
-                                            .allowHardware(false)
-                                            .build(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .blur(100.dp)
-                                    )
-
-                                    // Layer 1.5: Artwork Depth Scrim
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    0.00f to Color.Black.copy(alpha = 0.34f),
-                                                    0.55f to Color.Black.copy(alpha = 0.48f),
-                                                    1.00f to Color.Black.copy(alpha = 0.64f)
-                                                )
-                                            )
-                                    )
+                                    // Layer 1: Blurred backdrop + depth scrim
+                                    AppleMusicBackdrop(thumbnailUrl)
 
                                     // Layer 2: Clear Artwork (Dissolves along smootherStep into backdrop)
                                     val clearArtworkAlpha by animateFloatAsState(
@@ -1363,3 +1244,31 @@ private fun smootherStep(t: Float): Float {
     return x * x * x * (x * (x * 6f - 15f) + 10f)
 }
 
+/** Carátula muy difuminada con un degradado oscuro encima: el fondo de Apple Music y de "blur". */
+@Composable
+private fun AppleMusicBackdrop(thumbnailUrl: String) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalContext.current)
+            .data(thumbnailUrl)
+            .size(128, 128)
+            .crossfade(600)
+            .allowHardware(false)
+            .build(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .fillMaxSize()
+            .blur(100.dp)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0.00f to Color.Black.copy(alpha = 0.34f),
+                    0.55f to Color.Black.copy(alpha = 0.48f),
+                    1.00f to Color.Black.copy(alpha = 0.64f)
+                )
+            )
+    )
+}

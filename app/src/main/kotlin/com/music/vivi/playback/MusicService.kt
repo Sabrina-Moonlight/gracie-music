@@ -373,6 +373,10 @@ class MusicService :
     private lateinit var ipVersion: IpVersion
 
     var currentQueue: Queue = EmptyQueue
+
+    /** true si al arrancar solo se cargó la última canción (sin cola) y aún no se eligió otra. */
+    var restoredLastSongOnly = false
+        private set
     var queueTitle: String? = null
     val radioChips = MutableStateFlow<List<RadioChip>>(emptyList())
     private var radioChipsJob: Job? = null
@@ -1315,6 +1319,13 @@ class MusicService :
             clearPersistedQueueFiles()
         }
 
+        restoreLastSong()
+
+        // Recordar la última canción aunque la pantalla de la app esté cerrada
+        currentMediaMetadata.distinctUntilChangedBy { it?.id }.collect(scope) { metadata ->
+            if (metadata != null) LastMetadataCache.save(applicationContext, metadata)
+        }
+
         // Save queue periodically to prevent queue loss from crash or force kill
         scope.launch {
             while (isActive) {
@@ -1496,6 +1507,19 @@ class MusicService :
                 hasAudioFocus = false
             }
         }
+    }
+
+    /**
+     * Deja la última canción en el reproductor, lista para darle a play, aunque no se guarde la cola.
+     * No llama a prepare(): no se pide audio a internet hasta que la persona le da a reproducir.
+     */
+    private fun restoreLastSong() {
+        // Si se va a restaurar la cola completa, de eso se encarga ese otro camino
+        if (dataStore.get(PersistentQueueKey, false) && filesDir.resolve(PERSISTENT_QUEUE_FILE).exists()) return
+        if (player.mediaItemCount > 0 || currentQueue !== EmptyQueue) return
+        val last = LastMetadataCache.load(applicationContext) ?: return
+        restoredLastSongOnly = true
+        player.setMediaItem(last.toMediaItem())
     }
 
     private fun clearPersistedQueueFiles() {
@@ -1753,6 +1777,7 @@ class MusicService :
         )
 
         currentQueue = queue
+        restoredLastSongOnly = false
         queueTitle = null
         radioChipsJob?.cancel()
         radioChipsJob = null
@@ -4313,7 +4338,13 @@ class MusicService :
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
-                if (player.isPlaying) player.pause() else player.play()
+                if (player.isPlaying) {
+                    player.pause()
+                } else {
+                    // Recién abierto, el reproductor aún no está preparado
+                    if (player.playbackState == STATE_IDLE) player.prepare()
+                    player.play()
+                }
                 updateWidgetUI(player.isPlaying)
             }
             MusicWidgetReceiver.ACTION_LIKE -> {

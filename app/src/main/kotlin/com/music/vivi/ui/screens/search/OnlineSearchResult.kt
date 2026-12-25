@@ -214,40 +214,74 @@ fun OnlineSearchResult(
         }
     }
 
-    val ytItemContent: @Composable LazyItemScope.(YTItem, Int, Int) -> Unit = { item: YTItem, index: Int, size: Int ->
-        val longClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            menuState.show {
-                when (item) {
-                    is SongItem ->
-                        YouTubeSongMenu(
-                            song = item,
-                            navController = navController,
-                            onDismiss = menuState::dismiss,
-                        )
+    val showMenu: (YTItem) -> Unit = { item ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        menuState.show {
+            when (item) {
+                is SongItem ->
+                    YouTubeSongMenu(
+                        song = item,
+                        navController = navController,
+                        onDismiss = menuState::dismiss,
+                    )
 
-                    is AlbumItem ->
-                        YouTubeAlbumMenu(
-                            albumItem = item,
-                            navController = navController,
-                            onDismiss = menuState::dismiss,
-                        )
+                is AlbumItem ->
+                    YouTubeAlbumMenu(
+                        albumItem = item,
+                        navController = navController,
+                        onDismiss = menuState::dismiss,
+                    )
 
-                    is ArtistItem ->
-                        YouTubeArtistMenu(
-                            artist = item,
-                            onDismiss = menuState::dismiss,
-                        )
+                is ArtistItem ->
+                    YouTubeArtistMenu(
+                        artist = item,
+                        onDismiss = menuState::dismiss,
+                    )
 
-                    is PlaylistItem ->
-                        YouTubePlaylistMenu(
-                            playlist = item,
-                            coroutineScope = coroutineScope,
-                            onDismiss = menuState::dismiss,
-                        )
-                }
+                is PlaylistItem ->
+                    YouTubePlaylistMenu(
+                        playlist = item,
+                        coroutineScope = coroutineScope,
+                        onDismiss = menuState::dismiss,
+                    )
             }
         }
+    }
+
+    val openItem: (YTItem) -> Unit = { item ->
+        when (item) {
+            is SongItem -> {
+                if (item.id == mediaMetadata?.id) {
+                    playerConnection.togglePlayPause()
+                } else {
+                    playerConnection.playQueue(
+                        YouTubeQueue(
+                            WatchEndpoint(videoId = item.id),
+                            item.toMediaMetadata()
+                        )
+                    )
+                    coroutineScope.launch(Dispatchers.IO) {
+                        val metadata = item.toMediaMetadata()
+                        database.query {
+                            insert(metadata)
+                        }
+                        context.dataStore.edit { prefs ->
+                            val current = prefs[SearchListenHistoryKey]?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
+                            val newList = (listOf(item.id) + current.filter { it != item.id }).take(9)
+                            prefs[SearchListenHistoryKey] = newList.joinToString(",")
+                        }
+                    }
+                }
+            }
+
+            is AlbumItem -> navController.navigate("album/${item.id}")
+            is ArtistItem -> navController.navigate("artist/${item.id}")
+            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+        }
+    }
+
+    val ytItemContent: @Composable LazyItemScope.(YTItem, Int, Int) -> Unit = { item: YTItem, index: Int, size: Int ->
+        val longClick = { showMenu(item) }
         YouTubeListItem(
             item = item,
             isActive =
@@ -271,37 +305,7 @@ fun OnlineSearchResult(
             modifier =
             Modifier
                 .combinedClickable(
-                    onClick = {
-                        when (item) {
-                            is SongItem -> {
-                                if (item.id == mediaMetadata?.id) {
-                                    playerConnection.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            WatchEndpoint(videoId = item.id),
-                                            item.toMediaMetadata()
-                                        )
-                                    )
-                                    coroutineScope.launch(Dispatchers.IO) {
-                                        val metadata = item.toMediaMetadata()
-                                        database.query {
-                                            insert(metadata)
-                                        }
-                                        context.dataStore.edit { prefs ->
-                                            val current = prefs[SearchListenHistoryKey]?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
-                                            val newList = (listOf(item.id) + current.filter { it != item.id }).take(9)
-                                            prefs[SearchListenHistoryKey] = newList.joinToString(",")
-                                        }
-                                    }
-                                }
-                            }
-
-                            is AlbumItem -> navController.navigate("album/${item.id}")
-                            is ArtistItem -> navController.navigate("artist/${item.id}")
-                            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                        }
-                    },
+                    onClick = { openItem(item) },
                     onLongClick = longClick,
                 )
                 .animateItem(),
@@ -458,11 +462,25 @@ fun OnlineSearchResult(
                             NavigationTitle(summary.title)
                         }
 
+                        val top = summary.items.firstOrNull().takeIf { summary.isTopResult }
+                        val rest = if (top != null) summary.items.drop(1) else summary.items
+
+                        if (top != null) {
+                            item(key = "top/${top.id}") {
+                                TopResultCard(
+                                    item = top,
+                                    onClick = { openItem(top) },
+                                    onLongClick = { showMenu(top) },
+                                    onPlayEndpoint = { playerConnection.playQueue(YouTubeQueue(it)) },
+                                )
+                            }
+                        }
+
                         itemsIndexed(
-                            items = summary.items,
+                            items = rest,
                             key = { index, item -> "${summary.title}/${item.id}/$index" },
                         ) { index, item ->
-                            ytItemContent(item, index, summary.items.size)
+                            ytItemContent(item, index, rest.size)
                         }
                     }
 

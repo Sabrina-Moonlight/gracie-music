@@ -952,9 +952,11 @@ object LyricsSyllables {
             }
         }
         if (!es && groups.size > 1 && w.endsWith("ed") && w !in ED_SOUNDED) {
-            // "-ed" mudo: walked (pero wan-ted)
+            // "-ed" mudo: walked, fol-lowed, bor-rowed (pero wan-ted)
             val last = groups[groups.size - 1]
-            if (last[1] == n - 1 && last[0] == n - 2 && n >= 3 && !isVowel[n - 3] && w[n - 3] !in "td" &&
+            // La "w" de -owed/-awed/-ewed cuenta como vocal, pero la "e" también es muda
+            val wTail = n >= 4 && w[n - 3] == 'w' && w[n - 4] in "aeo"
+            if (last[1] == n - 1 && last[0] == n - 2 && n >= 3 && (!isVowel[n - 3] || wTail) && w[n - 3] !in "td" &&
                 !(w[n - 3] == 'l' && n >= 4 && w[n - 4] !in EN_VOWELS && w[n - 4] != 'l')
             ) {
                 groups.removeAt(groups.size - 1)
