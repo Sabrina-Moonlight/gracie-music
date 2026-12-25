@@ -57,7 +57,7 @@ internal object LyricsEnglishDict {
 ne-ver e-le-ven e-le-ment e-le-ments cre-at-ing re-a-lized re-a-liz-ing lone-li-er lone-li-est busi-ness
 ug-ly deep-ly cheap-ly steep-ly ma-chine ma-chines mi-chael ra-chel mi-chelle
 no-thin' some-thin' any-thin' e-very-thin'
-read-y
+rea-dy
 """
 
     /**
@@ -108,13 +108,23 @@ re-write re-writes re-start re-wrote re-writ-ten un-spo-ken un-writ-ten un-stea-
     private const val TANDA_HABLADA = """
 qui-ver qui-vered qui-ve-ring mi-se-ry mi-se-ries mi-se-ra-ble mys-te-ry mys-te-ries mys-te-ri-ous
 pa-ra-dise pa-ro-dy pa-ro-dies fu-ne-ral ga-la-xy ga-la-xies pro-mi-sing ga-lley
+mi-ra-cle mi-ra-cles o-ra-cle o-ra-cles dir-ty dir-ty-ing thirs-ty tas-ty migh-ty
+re-at-tach re-at-tached re-at-tach-es re-at-tach-ing re-at-tach-ment re-at-tempt re-at-tempts re-at-temp-ted
+re-ad-just re-ad-jus-ted re-ad-just-ing re-ad-just-ment re-ad-mit re-a-dapt re-ac-quaint re-ac-quain-ted
+re-ac-cept re-al-lo-cate
+moo-dy moo-di-ness stea-dy stea-di-er gree-dy weal-thy hea-vy lu-cky lu-cki-er lu-cki-est lu-cki-ly un-lu-cky tri-cky tri-cki-er fuz-zy slee-py stor-my rai-ny sca-ry fai-ry wea-ry un-ea-sy quir-ky pi-cky yu-cky
+it-chy it-chi-er cat-chy sket-chy sket-chi-er wit-chy stret-chy pat-chy scrat-chy eigh-ty weigh-ty
+bu-ried wret-ched soft-ware land-slide hair-style life-style like-wise hand-wri-ting
+chan-ging chan-ger chan-gers ran-ging ar-ran-ging
+shoul-da coul-da woul-da migh-ta gran-de lou-is so-phi-a flo-ri-da dub-lin an-ge-les mon-tre-al le-ah no-ah jo-ey chlo-e ry-an
+gal-le-ry gro-ce-ry sce-ne-ry nur-se-ry sec-re-ta-ry ne-ces-sa-ry or-di-na-ry ja-nu-a-ry le-gen-da-ry sla-ve-ry slip-pe-ry flo-we-ry si-tu-ate si-tu-a-ted
 """
 
     private const val TANDA_A_F = """
 a-bove a-broad ab-sence ab-so-lute-ly ac-cept ac-ci-dent a-cross ac-tion ac-tor ad-dict ad-dic-tion
 ad-dress ad-mit a-dore ad-ven-ture af-ford a-fraid af-ter af-ter-life af-ter-noon a-gain a-gainst a-go-ny
 a-gree a-head air-plane a-larm al-bum al-co-hol a-li-en a-li-ens a-live al-ley al-ley-way al-low al-most
-a-lone al-read-y al-right al-so al-though al-ways a-mong an-cient an-gel an-ger an-gry a-ni-mal an-them
+a-lone al-rea-dy al-right al-so al-though al-ways a-mong an-cient an-gel an-ger an-gry a-ni-mal an-them
 a-no-ther anx-ious a-part ap-par-ent ap-pear ap-ple a-pril a-round ar-gue ar-gu-ment a-rise ar-my ar-rive
 ar-row ar-tist ash-es a-shamed a-sleep at-tack at-tempt at-ten-tion at-ti-tude at-trac-tion au-di-ence
 au-tumn a-ve-nue a-void a-wake a-ware a-way a-while aw-ful
@@ -136,7 +146,7 @@ com-plain com-plete com-pli-ca-ted con-cert con-crete con-di-tion con-fess con-f
 con-fuse con-fused con-fu-sion con-nect con-nec-tion con-quer con-tact con-ti-nue con-trol con-vince
 con-ver-sa-tion co-py cop-per cor-ner cor-rect cos-tume cot-ton cot-tage coun-ter coun-try cou-ple
 cour-age cou-sin co-ver cow-boy co-zy crack-er cra-dle cra-zy crea-ture cre-dit crick-et cri-mi-nal
-crim-son cri-sis cri-tic cross-road crowd-ed cru-el cru-el-ty crum-ble crys-tal cu-pid cu-ri-ous cur-rent
+crim-son cri-sis cri-tic cross-road crow-ded cru-el cru-el-ty crum-ble crys-tal cu-pid cu-ri-ous cur-rent
 cur-tain cush-ion cus-tom cus-to-mer cu-tie cy-cle
 dad-dy dai-ly da-mage dan-cer dan-ger dan-ger-ous dark-er dar-ling daugh-ter day-break day-dream day-light
 dead-ly de-bate de-cade de-cay de-ceive de-cem-ber de-cide de-ci-ded de-ci-sion deep-er de-feat de-fend
@@ -147,7 +157,7 @@ dis-co dis-co-ver dis-ease dis-guise dis-tance dis-tant dis-turb di-vine doc-tor
 do-mi-no don-key dou-ble dra-gon dra-ma dream-er drea-my dress-es dress-er drif-ter drum-mer drunk-en
 dy-na-mite
 ea-ger ear-ly earth-quake ea-sy ea-si-er east-side ech-o e-clipse e-du-ca-tion e-ffect ef-fort eigh-teen
-ei-ther el-bow e-lec-tric e-le-phant e-le-va-tor em-brace em-per-or em-pire emp-ty en-chant-ed e-ne-my
+ei-ther el-bow e-lec-tric e-le-phant e-le-va-tor em-brace em-per-or em-pire emp-ty en-chan-ted e-ne-my
 e-ner-gy en-gine en-joy e-nor-mous e-nough en-ter en-ter-tain en-tire en-trance en-vy e-pic e-pi-sode
 e-qual er-ror e-scape es-pe-cial-ly es-sence e-ter-nal e-ter-ni-ty e-ven e-ven-ing e-vent e-vi-dence e-vil
 ex-act ex-act-ly ex-am-ple ex-cept ex-cite ex-ci-ted ex-cuse ex-er-cise ex-hale ex-ist ex-it ex-pect
@@ -164,12 +174,12 @@ fright-en fright-ened fro-zen fu-el fu-ner-al fun-ny fur-ther fu-ri-ous fu-ry fu
 
     private const val TANDA_G_M = """
 gal-ler-y gam-ble gar-age gar-bage gar-den gar-dens ga-so-line ga-ther ge-ne-ral ge-ne-ra-tion ge-ne-rous
-gen-tle gen-tly ge-nu-ine ge-nius ghet-to gi-ant gift-ed gig-gle gin-ger gla-cier glad-ly gla-mour glim-mer
+gen-tle gen-tly ge-nu-ine ge-nius ghet-to gi-ant gif-ted gig-gle gin-ger gla-cier glad-ly gla-mour glim-mer
 glit-ter glo-bal glo-ri-ous glo-ry god-dess gol-den good-bye gos-sip got-ten go-vern-ment grace-ful
 gra-cious grand-fa-ther grand-ma grand-mo-ther grand-pa grate-ful gra-vel gra-vi-ty great-er greed-y
 gre-nade gro-cer-y grum-ble guar-an-tee guard-i-an gui-dance guil-ty gui-tar gui-tars gun-shot gut-ter gyp-sy
 ha-bit hair-cut half-way hall-way hal-le-lu-jah hal-low-een ham-mer han-dle hand-some hap-pen hap-pened
-hap-pi-er hap-pi-ly hap-pi-ness hap-py har-bor hard-er hard-ly har-mo-ny har-vest ha-tred haunt-ed hea-ven
+hap-pi-er hap-pi-ly hap-pi-ness hap-py har-bor hard-er hard-ly har-mo-ny har-vest ha-tred haun-ted hea-ven
 hea-ven-ly head-line head-lights heart-ache heart-beat heart-break heart-break-er heart-bro-ken heav-y
 hel-lo hel-met help-less he-ro he-roes her-self he-si-tate hid-den high-er high-light high-way hill-side
 him-self his-to-ry ho-li-day hol-low ho-ly home-less home-sick home-town home-work hon-est ho-ney ho-nor
@@ -267,7 +277,7 @@ sound-track south-ern sou-ve-nir spar-kle spar-row speak-er spe-cial spe-cial-ly
 speech-less speed-way spi-der spi-ral spir-it spir-its splen-did splen-dor spot-light spring-time squad-ron
 squir-rel sta-ble sta-di-um stage-coach stair-case stair-way stal-lion stan-dard star-burst star-dust
 star-light star-ry star-tle sta-tion stead-y ste-re-o stitch-es sto-mach stor-age storm-y sto-ry sto-ries
-strand-ed stran-ger stran-gers straw-ber-ry street-light strength-en stress-ful strong-er stub-born stum-ble
+stran-ded stran-ger stran-gers straw-ber-ry street-light strength-en stress-ful strong-er stub-born stum-ble
 stu-dent stu-di-o stu-pid sub-ject su-burb sub-way suc-ceed suc-cess suc-cess-ful sud-den sud-den-ly suf-fer
 suf-fer-ing su-gar sug-gest sum-mer sum-mers sun-day sun-light sun-rise sun-set sun-shine su-per
 su-per-star sunk-en sup-per sup-ply sup-port sup-pose sure-ly sur-face sur-geon sur-prise sur-prised
@@ -276,7 +286,7 @@ sweet-ness sym-bol sym-pa-thy syr-up sys-tem
 """
 
     private const val TANDA_T_Z = """
-tab-loid ta-ble tac-tic tai-lor ta-lent ta-lent-ed tam-bou-rine tan-ge-rine tan-gle tar-get tar-nish tast-y
+tab-loid ta-ble tac-tic tai-lor ta-lent ta-len-ted tam-bou-rine tan-ge-rine tan-gle tar-get tar-nish tast-y
 tat-too ta-vern teach-er tea-pot tear-drop tear-drops tech-nique tech-no-lo-gy tee-nage tee-na-ger
 te-le-phone te-le-vi-sion tem-per tem-per-a-ture tem-ple temp-ta-tion te-nant ten-der ten-der-ly ten-nis
 ten-sion ter-ri-ble ter-ri-bly ter-ri-fic ter-ri-fied ter-ri-fy ter-ri-to-ry ter-ror text-book tex-ture
@@ -289,28 +299,28 @@ tra-di-tion traf-fic tra-gic tra-ge-dy trail-er train-er trai-tor tram-ple tran-
 trans-late trans-mit trans-par-ent trans-port tra-vel tra-ve-ler tra-vels treach-er-ous trea-sure trea-sures
 treat-ment tre-men-dous trem-ble tre-mor tres-pass tri-al tri-an-gle tri-bal tri-bute trick-y tri-fle
 trig-ger trip-le tri-umph tro-phy tro-pi-cal trou-ble trou-bled trou-bles trum-pet truth-ful tues-day tu-lip
-tum-ble tun-nel tur-key tur-tle tux-e-do twen-ty twi-light twin-kle twist-ed ty-phoon ty-pi-cal type-wri-ter
+tum-ble tun-nel tur-key tur-tle tux-e-do twen-ty twi-light twin-kle twis-ted ty-phoon ty-pi-cal type-wri-ter
 ty-rant
 ug-ly ul-ti-mate um-brel-la un-a-ble un-be-liev-a-ble un-break-a-ble un-cle un-clear un-con-di-tion-al
 un-der un-der-ground un-der-stand un-der-stood un-der-world un-do un-done un-eas-y un-fair un-fi-nished un-fold
 un-for-gi-ven un-for-get-ta-ble un-hap-py un-ho-ly u-ni-corn u-ni-form u-nion u-nique u-nit u-ni-ted u-ni-verse
 u-ni-ver-si-ty un-kind un-known un-less un-like un-lock un-luck-y un-re-al un-seen un-stop-pa-ble un-sure un-til
-un-told u-nu-su-al un-want-ed un-wind up-beat up-date up-grade up-hill up-load u-pon up-per up-right up-set
+un-told u-nu-su-al un-wan-ted un-wind up-beat up-date up-grade up-hill up-load u-pon up-per up-right up-set
 up-side up-stairs up-town up-ward ur-ban ur-gent u-su-al u-su-al-ly ut-ter ut-ter-ly u-to-pi-a u-ku-le-le
 va-ca-tion va-len-tine val-ley va-lue va-lues vam-pire va-nish va-ni-ty va-nil-la var-i-ous vel-vet ven-det-ta
 ven-geance ve-nom ve-no-mous ven-ture ver-dict ver-sion ver-y ves-sel ve-te-ran vi-bra-tion vi-brate
 vic-tim vic-tor vic-to-ry vi-de-o vi-de-os vi-gil vi-gor vil-lage vil-lain vi-nyl vi-o-lence vi-o-lent vi-o-let
 vi-o-lin vi-per vir-gin vir-tue vi-sage vi-si-ble vi-sion vi-sions vi-sit vi-si-tor vi-tal vi-vid vo-cal
 vol-ca-no vo-lume voo-doo vul-ner-a-ble
-wa-gon wait-er wait-ress wal-let wal-low wal-nut wan-der wan-dered wan-der-er wan-ders want-ed war-drobe
+wa-gon wait-er wait-ress wal-let wal-low wal-nut wan-der wan-dered wan-der-er wan-ders wan-ted war-drobe
 ware-house war-rior war-riors waste-land wa-ter wa-ters wa-ter-fall wa-ter-me-lon wa-ter-proof wa-ver wave-length
 way-side way-ward weak-en weak-er weak-ness wealth-y wea-pon wea-pons wear-y wea-ther web-site wed-ding
 wed-nes-day week-day week-end week-ly weight-less wel-come wel-fare west-ern whip-lash whirl-pool whirl-wind
-whis-kers whis-key whis-per whis-pers whis-tle whole-some wick-ed wide-ly wi-dow wil-der-ness wild-fire
+whis-kers whis-key whis-per whis-pers whis-tle whole-some wi-cked wide-ly wi-dow wil-der-ness wild-fire
 wild-life wil-low win-dow win-dows wind-mill wind-shield win-ner win-ter wire-less wis-dom wish-es
 wit-ness witch-es wi-ther wi-zard wob-ble wo-man wo-men won-der won-dered won-der-ful won-der-land won-ders
 wood-en wood-land work-er work-ers work-out world-wide wor-ry wor-ried wor-ries wor-ship worth-less wor-thy
-wound-ed wreck-age wres-tle wrin-kle wri-ter wri-ters
+woun-ded wreck-age wres-tle wrin-kle wri-ter wri-ters
 xy-lo-phone
 year-ly yel-low yes-ter-day yo-gurt yon-der young-er young-ster your-self youth-ful yum-my
 zea-lous ze-bra ze-nith zeph-yr zep-pe-lin ze-ro zig-zag zil-lion zip-per zo-di-ac zom-bie zom-bies

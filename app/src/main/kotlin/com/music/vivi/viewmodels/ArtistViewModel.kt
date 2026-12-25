@@ -13,6 +13,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.innertube.YouTube
+import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.filterExplicit
 import com.music.innertube.models.filterVideoSongs
 import com.music.innertube.models.filterYoutubeShorts
@@ -103,6 +104,11 @@ class ArtistViewModel @Inject constructor(
                             section.copy(items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
                         }
                         .filter { section -> section.items.isNotEmpty() }
+                        // Oculta "Playlists by <artista>": es la fila de solo playlists que lleva su nombre
+                        .filterNot { section ->
+                            section.items.all { it is PlaylistItem } &&
+                                section.title.contains(page.artist.title, ignoreCase = true)
+                        }
                     artistPage = page.copy(sections = filteredSections)
                 }.onFailure {
                     reportException(it)

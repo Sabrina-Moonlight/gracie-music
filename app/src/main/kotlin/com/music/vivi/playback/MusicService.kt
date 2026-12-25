@@ -1520,6 +1520,24 @@ class MusicService :
         val last = LastMetadataCache.load(applicationContext) ?: return
         restoredLastSongOnly = true
         player.setMediaItem(last.toMediaItem())
+        // La cola se pide después de que cargue lo demás; no prepara ni reproduce nada
+        scope.launch {
+            delay(3.seconds)
+            loadRestoredQueue()
+        }
+    }
+
+    /**
+     * Completa la cola de la última canción restaurada. Si falló (por ejemplo, sin internet),
+     * se vuelve a intentar al darle a reproducir.
+     */
+    private fun loadRestoredQueue() {
+        if (!restoredLastSongOnly || playQueueJob?.isActive == true) return
+        if (player.mediaItemCount != 1) {
+            restoredLastSongOnly = false
+            return
+        }
+        startRadioSeamlessly()
     }
 
     private fun clearPersistedQueueFiles() {
@@ -3076,6 +3094,7 @@ class MusicService :
 
         if (playWhenReady) {
             setupLoudnessEnhancer()
+            loadRestoredQueue()
         }
     }
 

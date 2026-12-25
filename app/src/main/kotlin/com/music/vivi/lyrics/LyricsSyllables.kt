@@ -701,6 +701,36 @@ object LyricsSyllables {
 
     /** Posiciones (dentro de la palabra) donde se corta. Vacío si es de una sola sílaba. */
     internal fun syllableCuts(core: String, es: Boolean): List<Int> {
+        val cuts = baseCuts(core, es)
+        return if (es) cuts else spokenEndings(core.lowercase().replace('’', '\''), cuts)
+    }
+
+    /**
+     * En inglés la consonante de antes de la terminación se canta con ella, no como en el diccionario:
+     * tea-cher (no teach-er), wal-king, swee-test, po-cket. No se mueve en -ng (sing-er) ni tras w, y, x (show-ing).
+     * [w] va en minúsculas y sin tildes.
+     */
+    private fun spokenEndings(w: String, cuts: List<Int>): List<Int> {
+        val suffix = SPOKEN_SUFFIXES.firstOrNull { w.endsWith(it) } ?: return cuts
+        if (suffix == "in" && w !in SLANG_IN) return cuts
+        val p = w.length - suffix.length
+        if (p < 2 || p !in cuts) return cuts
+        val head = w.substring(0, p)
+        val take = when {
+            SPOKEN_PAIRS.any { head.endsWith(it) } -> 2
+            suffix == "es" && !head.endsWith("ss") && !head.endsWith("zz") -> 0
+            head.endsWith("ng") || head.endsWith("gh") -> 0
+            head.last() in "aeiouywxh'" || !head.last().isLetter() -> 0
+            else -> 1
+        }
+        val q = p - take
+        val previous = cuts.filter { it < p }.maxOrNull() ?: 0
+        // La sílaba que queda detrás tiene que conservar una vocal
+        if (take == 0 || q <= previous || w.substring(previous, q).none { it in "aeiouy" }) return cuts
+        return cuts.map { if (it == p) q else it }
+    }
+
+    private fun baseCuts(core: String, es: Boolean): List<Int> {
         val n = core.length
         val w = String(CharArray(n) { core[it].lowercaseChar() }).replace('’', '\'')
 
@@ -1006,19 +1036,6 @@ object LyricsSyllables {
                 cuts.add(b)
                 continue
             }
-            // "-ted" / "-ded" que suena como sílaba: la raíz se queda entera (want-ed, need-ed, test-ed, paint-ed).
-            // No si la t/d va sola tras UNA vocal (a-ba-ted, u-ni-ted, de-ci-ded: corte abierto) ni si va doblada
-            // (pad-ded, plot-ted: ya se parten entre las dos).
-            val lastGroup = groups[groups.size - 1]
-            val soundedEd = !es && gi + 1 == groups.size - 1 && n >= 5 && w.endsWith("ed") &&
-                w[n - 3] in "td" && w !in ED_SOUNDED &&
-                lastGroup[0] == n - 2 && lastGroup[1] == n - 1 &&
-                units.last() == w[n - 3].toString() &&
-                (if (units.size >= 2) units[units.size - 2] != units.last() else groups[gi][1] - groups[gi][0] >= 2)
-            if (soundedEd) {
-                cuts.add(b)
-                continue
-            }
             // "pock-et", "sing-er": ck / ng pegadas a la sílaba de antes
             // "an-gry", "fin-ger", "dan-ger", "lan-guage": la "g" va con la sílaba que sigue
             if (!es && units.size == 1 && units[0] == "ng" && w !in KEEP_NG) {
@@ -1145,7 +1162,7 @@ object LyricsSyllables {
     private fun isSilentGue(w: String): Boolean =
         (w.endsWith("gue") || w.endsWith("gues")) && w !in NOISY_GUE && !w.endsWith("argue") && !w.endsWith("argues")
 
-    /** Palabras donde el "-ed" final sí suena como sílaba (crook-ed, sa-cred): no tienen regla. */
+    /** Palabras donde el "-ed" final sí suena como sílaba (croo-ked, sa-cred): no tienen regla. */
     private val ED_SOUNDED = setOf(
         "crooked", "naked", "wicked", "rugged", "ragged", "jagged", "wretched", "beloved",
         "sacred", "hundred", "kindred", "hatred",
@@ -1163,7 +1180,7 @@ object LyricsSyllables {
 
     /** Cortes a mano: solo lo que no tiene regla. Palabra en minúscula -> sílabas separadas por guiones. */
     private val EXCEPTIONS = mapOf(
-        "ever" to "e-ver", "every" to "e-very", "crooked" to "crook-ed", "beware" to "be-ware",
+        "ever" to "e-ver", "every" to "e-very", "crooked" to "croo-ked", "beware" to "be-ware",
         "lightning" to "light-ning", "body" to "bo-dy", "body's" to "bo-dy's", "coyote" to "coy-o-te",
         // n't que se canta aparte (did-n't) y los que se cantan en una sola sílaba
         "isn't" to "is-n't", "wasn't" to "was-n't", "didn't" to "did-n't", "doesn't" to "does-n't",
@@ -1180,7 +1197,7 @@ object LyricsSyllables {
         "yea" to "yea", "rhythm" to "rhy-thm", "rhythms" to "rhy-thms", "beyonce" to "be-yon-ce",
         "lemme" to "lem-me", "gimme" to "gim-me", "gotcha" to "got-cha", "whatcha" to "what-cha",
         "betcha" to "bet-cha", "getcha" to "get-cha", "watcha" to "wat-cha",
-        "coulda" to "could-a", "woulda" to "would-a", "shoulda" to "should-a",
+        "coulda" to "coul-da", "woulda" to "woul-da", "shoulda" to "shoul-da",
     )
 
     private val COMPOUND_HEADS = listOf(
@@ -1194,6 +1211,10 @@ object LyricsSyllables {
     private val SIBILANT_ENDINGS = listOf("s", "x", "z", "ch", "sh", "ce", "ge", "se", "ze")
 
     /** Jerga cantada que acaba en "-in" sin apóstrofe: se corta como la palabra con "-ing" (lov-in, run-nin). Lista cerrada: begin, robin, cabin no entran. */
+    /** Terminaciones que se llevan la consonante de antes (las largas primero). */
+    private val SPOKEN_SUFFIXES = listOf("ings", "ing", "in'", "in", "ers", "er", "est", "ets", "et", "en", "es")
+    private val SPOKEN_PAIRS = listOf("ch", "sh", "th", "ph", "ck")
+
     private val SLANG_IN = setOf(
         "lovin", "livin", "cryin", "dyin", "tryin", "lyin", "flyin", "playin", "sayin", "prayin", "stayin",
         "feelin", "dreamin", "runnin", "burnin", "fallin", "callin", "talkin", "walkin", "shinin", "thinkin",

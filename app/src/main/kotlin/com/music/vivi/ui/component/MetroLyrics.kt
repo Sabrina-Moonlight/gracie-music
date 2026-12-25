@@ -10,8 +10,7 @@ package com.music.vivi.ui.component
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -37,6 +36,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -119,6 +124,34 @@ private fun stripBackgroundParens(words: List<WordTimestamp>): List<WordTimestam
             else -> w.copy(text = t)
         }
     }
+
+/**
+ * Pinta en [color] la parte ya recorrida del texto, renglón por renglón y en orden de lectura,
+ * con el borde suave. [progress] va de 0 a 1 para todo el texto.
+ */
+private fun DrawScope.drawLineSweep(layout: TextLayoutResult, progress: Float, color: Color) {
+    val edge = 48.dp.toPx()
+    val lines = 0 until layout.lineCount
+    val total = lines.sumOf { (layout.getLineRight(it) - layout.getLineLeft(it)).toDouble() }.toFloat() + edge
+    var remaining = total * progress
+    for (line in lines) {
+        if (remaining <= 0f) break
+        val left = layout.getLineLeft(line)
+        val right = layout.getLineRight(line)
+        val front = left + remaining
+        clipRect(left = left, top = layout.getLineTop(line), right = right, bottom = layout.getLineBottom(line)) {
+            drawText(
+                textLayoutResult = layout,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(color, color.copy(alpha = 0f)),
+                    startX = front - edge,
+                    endX = front,
+                ),
+            )
+        }
+        remaining -= right - left
+    }
+}
 
 @Composable
 fun MetroLyricsLine(
@@ -212,19 +245,19 @@ fun MetroLyricsLine(
         label = "lineScale"
     )
 
-    // Letra línea por línea: la que empieza a sonar da un pequeño "bum" y se asienta
-    val bump = remember(entry) { Animatable(1f) }
-    var wasActive by remember(entry) { mutableStateOf(isActive) }
-    LaunchedEffect(entry, isActive) {
-        val justStarted = isActive && !wasActive
-        wasActive = isActive
-        if (justStarted && isSynced && !entry.isBackground && entry.words.isNullOrEmpty()) {
-            bump.animateTo(1.05f, tween(durationMillis = 130))
-            bump.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-        } else {
-            bump.snapTo(1f)
-        }
+    // Letra línea por línea: al empezar a sonar, el blanco la llena de izquierda a derecha en un instante.
+    // Se decide al componer (no después) para que no se vea un cuadro entero en blanco antes de la pasada.
+    val wasActive = remember(entry) { booleanArrayOf(isActive) }
+    val sweep = remember(entry, isActive) {
+        val justStarted = isActive && !wasActive[0]
+        wasActive[0] = isActive
+        val byLine = isSynced && !entry.isBackground && entry.words.isNullOrEmpty()
+        Animatable(if (justStarted && byLine) 0f else 1f)
     }
+    LaunchedEffect(sweep) {
+        if (sweep.value < 1f) sweep.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+    }
+    var textLayout by remember(entry) { mutableStateOf<TextLayoutResult?>(null) }
 
     val lyricsTextSize = 36f
     val lyricsLineSpacing = 1.3f
@@ -291,8 +324,8 @@ fun MetroLyricsLine(
     fun LyricContent() {
         Column(
             modifier = itemModifier.graphicsLayer {
-                scaleX = lineScale * bump.value
-                scaleY = lineScale * bump.value
+                scaleX = lineScale
+                scaleY = lineScale
                 // Cada línea se encoge hacia su lado, para que no se mueva de su margen.
                 transformOrigin = TransformOrigin(
                     when (agentTextAlign) {
@@ -367,10 +400,24 @@ fun MetroLyricsLine(
                     animationStyle = animationStyle
                 )
             } else {
+                val sweeping = sweep.value < 1f
                 Text(
                     text = mainText,
-                    style = lyricStyle.copy(color = if (isActive) expressiveAccent else baseLineColor),
-                    modifier = Modifier.fillMaxWidth()
+                    style = lyricStyle.copy(
+                        color = when {
+                            sweeping -> expressiveAccent.copy(alpha = unlitAlpha)
+                            isActive -> expressiveAccent
+                            else -> baseLineColor
+                        }
+                    ),
+                    onTextLayout = { textLayout = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawWithContent {
+                            drawContent()
+                            val layout = textLayout
+                            if (layout != null && sweep.value < 1f) drawLineSweep(layout, sweep.value, expressiveAccent)
+                        }
                 )
             }
 

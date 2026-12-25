@@ -404,7 +404,8 @@ fun OnlineSearchResult(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
-                            .padding(end = searchBarHorizontalPadding, top = searchBarVerticalPadding)
+                            // La barra de búsqueda añade 8dp arriba por dentro; la X necesita los mismos para quedar alineada
+                            .padding(end = searchBarHorizontalPadding, top = searchBarVerticalPadding + 8.dp)
                             .windowInsetsPadding(SearchBarDefaults.windowInsets.only(WindowInsetsSides.Top))
                             .size(SearchBarDefaults.InputFieldHeight)
                     ) {
