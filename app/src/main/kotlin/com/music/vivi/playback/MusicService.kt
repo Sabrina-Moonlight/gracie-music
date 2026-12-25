@@ -1219,7 +1219,7 @@ class MusicService :
                 crossfadeCurve = settings.curve
             }
 
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             val queueFile = filesDir.resolve(PERSISTENT_QUEUE_FILE)
             if (queueFile.exists()) {
                 runCatching {
@@ -1310,13 +1310,16 @@ class MusicService :
                     clearPersistedQueueFiles()
                 }
             }
+        } else {
+            // Sin guardar cola: borra lo que quedó de antes para que no reaparezca.
+            clearPersistedQueueFiles()
         }
 
         // Save queue periodically to prevent queue loss from crash or force kill
         scope.launch {
             while (isActive) {
                 delay(30.seconds)
-                if (dataStore.get(PersistentQueueKey, true)) {
+                if (dataStore.get(PersistentQueueKey, false)) {
                     saveQueueToDisk()
                 }
             }
@@ -1326,7 +1329,7 @@ class MusicService :
         scope.launch {
             while (isActive) {
                 delay(10.seconds)
-                if (dataStore.get(PersistentQueueKey, true) && player.isPlaying) {
+                if (dataStore.get(PersistentQueueKey, false) && player.isPlaying) {
                     saveQueueToDisk()
                 }
             }
@@ -2855,7 +2858,7 @@ class MusicService :
         prefetchNextTrack()
 
         // Save state when media item changes
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             saveQueueToDisk()
         }
     }
@@ -3005,7 +3008,7 @@ class MusicService :
         }
 
         // Save state when playback state changes (but not during silence skipping)
-        if (dataStore.get(PersistentQueueKey, true) && !isSilenceSkipping) {
+        if (dataStore.get(PersistentQueueKey, false) && !isSilenceSkipping) {
             saveQueueToDisk()
         }
 
@@ -3128,7 +3131,7 @@ class MusicService :
         }
 
         // Save state when shuffle mode changes
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             saveQueueToDisk()
         }
     }
@@ -3143,7 +3146,7 @@ class MusicService :
         }
 
         // Save state when repeat mode changes
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             saveQueueToDisk()
         }
     }
@@ -4229,7 +4232,7 @@ class MusicService :
 
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         castConnectionHandler?.release()
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             saveQueueToDisk()
         }
         connectivityObserver.unregister()
@@ -4966,7 +4969,7 @@ class MusicService :
         prefetchNextTrack()
         restartScrobble()
         refreshDiscordRPC()
-        if (dataStore.get(PersistentQueueKey, true)) {
+        if (dataStore.get(PersistentQueueKey, false)) {
             saveQueueToDisk()
         }
     }

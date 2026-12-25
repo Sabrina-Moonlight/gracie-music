@@ -5,6 +5,10 @@
 
 package com.music.vivi.viewmodels
 
+import com.music.vivi.App
+import com.music.vivi.constants.DefaultOpenTabKey
+import com.music.vivi.ui.screens.settings.NavigationTab
+import kotlinx.coroutines.delay
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
@@ -588,7 +592,7 @@ class HomeViewModel @Inject constructor(
                 homePage.value?.sections?.flatMap { it.items }.orEmpty()
     }
 
-    private suspend fun load() {
+    private suspend fun load(isStartup: Boolean = false) {
         val t0 = System.currentTimeMillis()
         android.util.Log.d("QP_TIMING", "========================================")
         android.util.Log.d("QP_TIMING", "load() START — isLoading=true")
@@ -600,6 +604,13 @@ class HomeViewModel @Inject constructor(
         isLoading.value = false
         android.util.Log.d("QP_TIMING", "load() Phase1 complete at ${System.currentTimeMillis() - t0}ms — isLoading=false — quickPicks=${quickPicks.value?.size} items")
         android.util.Log.d("QP_TIMING", ">>> UI should now show Quick Picks at this point <<<")
+
+        // Si la app abre en otra pantalla (p. ej. Biblioteca), lo de internet de Inicio espera su turno
+        if (isStartup &&
+            context.dataStore.get(DefaultOpenTabKey).toEnum(NavigationTab.HOME) != NavigationTab.HOME
+        ) {
+            delay(App.STARTUP_EXTRAS_DELAY_MS)
+        }
 
         // Phase 2: All network sections in parallel — streams in progressively
         loadNetworkDataPhase()
@@ -733,7 +744,7 @@ class HomeViewModel @Inject constructor(
                 YouTube.cookie = cookie
             }
             val tInit = System.currentTimeMillis()
-            load()
+            load(isStartup = true)
             android.util.Log.d("QP_TIMING", "init: load() fully completed in ${System.currentTimeMillis() - tInit}ms")
         }
 
@@ -747,6 +758,8 @@ class HomeViewModel @Inject constructor(
             showWrappedCard.collect { shouldShow ->
                 if (shouldShow && !wrappedManager.state.value.isDataReady) {
                     try {
+                        // El resumen anual es pesado: no se prepara mientras la app está abriendo
+                        delay(App.STARTUP_EXTRAS_DELAY_MS)
                         wrappedManager.prepare()
                         val state = wrappedManager.state.first { it.isDataReady }
                         val trackMap = state.trackMap

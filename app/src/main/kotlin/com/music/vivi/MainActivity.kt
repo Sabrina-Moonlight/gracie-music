@@ -560,9 +560,14 @@ class MainActivity : ComponentActivity() {
 
                 val navController = rememberNavController()
                 val homeViewModel: HomeViewModel = hiltViewModel()
-                // Pre-warm SuggestionsViewModel at Activity scope so suggestions data loads
-                // in background immediately — zero lag when user opens the Search screen
-                hiltViewModel<SuggestionsViewModel>()
+                // Pre-warm SuggestionsViewModel at Activity scope so Search is ready, but only
+                // after startup so it does not compete with the first screen
+                var preloadSuggestions by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    delay(App.STARTUP_EXTRAS_DELAY_MS)
+                    preloadSuggestions = true
+                }
+                if (preloadSuggestions) hiltViewModel<SuggestionsViewModel>()
                 val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }

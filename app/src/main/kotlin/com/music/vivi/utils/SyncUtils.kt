@@ -6,6 +6,10 @@
 
 package com.music.vivi.utils
 
+import com.music.vivi.App
+import android.os.Process
+import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicBoolean
 import com.music.lastfm.LastFM
 import com.music.lastfm.models.PendingFavorite
 import com.music.listenbrainz.ListenBrainz
@@ -215,6 +219,8 @@ class SyncUtils @Inject constructor(
         executeFullSync()
     }
 
+    private val startupSyncPending = AtomicBoolean(false)
+
     fun tryAutoSync() {
         syncScope.launch {
             if (!isLoggedIn()) {
@@ -224,6 +230,14 @@ class SyncUtils @Inject constructor(
 
             if (!context.isSyncEnabled() || !context.isInternetConnected()) {
                 return@launch
+            }
+
+            // Recién abierta la app, la sincronización espera para no trabar la biblioteca
+            val sinceStart = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+            if (sinceStart < App.STARTUP_SYNC_DELAY_MS) {
+                // Si ya hay una esperando, no se encola otra
+                if (!startupSyncPending.compareAndSet(false, true)) return@launch
+                delay(App.STARTUP_SYNC_DELAY_MS - sinceStart)
             }
 
             val lastSync = context.dataStore.get(LastFullSyncKey, 0L)

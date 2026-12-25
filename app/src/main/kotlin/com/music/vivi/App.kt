@@ -40,6 +40,7 @@ import com.music.vivi.ui.utils.isDataSaverEnabled
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -117,8 +118,11 @@ class App : Application(), SingletonImageLoader.Factory {
             }
         }
 
-        // Prewarm InnerTubeX extraction engine and public player in the background for instant playback
+        // Prepara el motor de reproducción en segundo plano. Espera a que la app termine de abrirse:
+        // crea un WebView en el hilo principal y, hecho al arrancar, trababa la pantalla de inicio.
+        // Si se reproduce algo antes, el motor se prepara en ese momento.
         applicationScope.launch(Dispatchers.IO) {
+            delay(PREWARM_DELAY_MS)
             runCatching { InnerTubeXPlayer.prewarm() }
         }
     }
@@ -347,6 +351,11 @@ class App : Application(), SingletonImageLoader.Factory {
     }
 
     companion object {
+        // Orden de arranque: primero la pantalla elegida; lo demás entra por turnos (ms)
+        private const val PREWARM_DELAY_MS = 3_000L
+        const val STARTUP_EXTRAS_DELAY_MS = 5_000L
+        const val STARTUP_SYNC_DELAY_MS = 8_000L
+
         lateinit var context: Context
             private set
 
