@@ -353,4 +353,5 @@
         <item quantity="other">%d items</item>
     </plurals>
     <string name="covers_and_remixes">Covers and remixes</string>
+    <string name="syncing">Syncing</string>
 </resources>

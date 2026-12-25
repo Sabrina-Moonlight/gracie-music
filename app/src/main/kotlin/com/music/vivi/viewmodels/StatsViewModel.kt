@@ -51,7 +51,7 @@ constructor(
             .flatMapLatest { (selection, t) ->
                 val fromTimeStamp = statToPeriod(selection, t)
                 val toTimeStamp = if (selection == OptionStats.CONTINUOUS || t == 0) {
-                    LocalDateTime.now().toInstant(ZoneOffset.UTC).toEpochMilli()
+                    Long.MAX_VALUE
                 } else {
                     statToPeriod(selection, t - 1)
                 }
@@ -71,7 +71,7 @@ constructor(
             .flatMapLatest { (selection, t) ->
                 val fromTimeStamp = statToPeriod(selection, t)
                 val toTimeStamp = if (selection == OptionStats.CONTINUOUS || t == 0) {
-                    LocalDateTime.now().toInstant(ZoneOffset.UTC).toEpochMilli()
+                    Long.MAX_VALUE
                 } else {
                     statToPeriod(selection, t - 1)
                 }
@@ -86,7 +86,7 @@ constructor(
             .flatMapLatest { (selection, t) ->
                 val fromTimeStamp = statToPeriod(selection, t)
                 val toTimeStamp = if (selection == OptionStats.CONTINUOUS || t == 0) {
-                    LocalDateTime.now().toInstant(ZoneOffset.UTC).toEpochMilli()
+                    Long.MAX_VALUE
                 } else {
                     statToPeriod(selection, t - 1)
                 }
@@ -101,7 +101,7 @@ constructor(
             .flatMapLatest { (selection, t) ->
                 val fromTimeStamp = statToPeriod(selection, t)
                 val toTimeStamp = if (selection == OptionStats.CONTINUOUS || t == 0) {
-                    LocalDateTime.now().toInstant(ZoneOffset.UTC).toEpochMilli()
+                    Long.MAX_VALUE
                 } else {
                     statToPeriod(selection, t - 1)
                 }
@@ -130,11 +130,7 @@ constructor(
                         limit = -1,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
-                            LocalDateTime
-                                .now()
-                                .toInstant(
-                                    ZoneOffset.UTC,
-                                ).toEpochMilli()
+                            Long.MAX_VALUE
                         } else {
                             statToPeriod(selection, t - 1)
                         },
@@ -156,11 +152,7 @@ constructor(
                         limit = -1,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
-                            LocalDateTime
-                                .now()
-                                .toInstant(
-                                    ZoneOffset.UTC,
-                                ).toEpochMilli()
+                            Long.MAX_VALUE
                         } else {
                             statToPeriod(selection, t - 1)
                         },
@@ -181,11 +173,7 @@ constructor(
                         limit = -1,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
-                            LocalDateTime
-                                .now()
-                                .toInstant(
-                                    ZoneOffset.UTC,
-                                ).toEpochMilli()
+                            Long.MAX_VALUE
                         } else {
                             statToPeriod(selection, t - 1)
                         },
@@ -205,11 +193,7 @@ constructor(
                     limit = -1,
                     toTimeStamp =
                     if (selection == OptionStats.CONTINUOUS || t == 0) {
-                        LocalDateTime
-                            .now()
-                            .toInstant(
-                                ZoneOffset.UTC,
-                            ).toEpochMilli()
+                        Long.MAX_VALUE
                     } else {
                         statToPeriod(selection, t - 1)
                     },

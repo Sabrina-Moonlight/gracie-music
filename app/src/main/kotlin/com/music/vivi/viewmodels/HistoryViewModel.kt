@@ -5,6 +5,7 @@
 
 package com.music.vivi.viewmodels
 
+import java.text.Normalizer
 import kotlinx.coroutines.flow.combine
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.Immutable
@@ -54,10 +55,6 @@ constructor(
     }
     var historySource = MutableStateFlow(HistorySource.LOCAL)
 
-    private val today = LocalDate.now()
-    private val thisMonday = today.with(DayOfWeek.MONDAY)
-    private val lastMonday = thisMonday.minusDays(7)
-
     val historyPage = MutableStateFlow<HistoryPage?>(null)
 
     val events =
@@ -68,6 +65,10 @@ constructor(
                 database
                     .events()
                     .map { events ->
+                        // Se calcula en cada cambio: si pasa la medianoche, "Hoy" sigue siendo hoy
+                        val today = LocalDate.now()
+                        val thisMonday = today.with(DayOfWeek.MONDAY)
+                        val lastMonday = thisMonday.minusDays(7)
                         events
                             .filter { !hideVideoSongs || !it.song.song.isVideo }
                             .groupBy {
@@ -111,9 +112,9 @@ constructor(
         } else {
             eventsMap.mapValues { (_, songs) ->
                 songs.filter { event ->
-                    event.song.song.title.contains(queryText, ignoreCase = true) ||
+                    event.song.song.title.matches(queryText) ||
                             event.song.artists.any {
-                                it.name.contains(queryText, ignoreCase = true)
+                                it.name.matches(queryText)
                             }
                 }
             }.filterValues { it.isNotEmpty() }
@@ -126,9 +127,9 @@ constructor(
             flatList
         } else {
             flatList.filter { event ->
-                event.song.song.title.contains(queryText, ignoreCase = true) ||
+                event.song.song.title.matches(queryText) ||
                         event.song.artists.any {
-                            it.name.contains(queryText, ignoreCase = true)
+                            it.name.matches(queryText)
                         }
             }
         }
@@ -166,8 +167,8 @@ constructor(
             page?.sections?.map { section ->
                 section.copy(
                     songs = section.songs.filter { song ->
-                        song.title.contains(queryText, ignoreCase = true) ||
-                                song.artists.any { it.name.contains(queryText, ignoreCase = true) }
+                        song.title.matches(queryText) ||
+                                song.artists.any { it.name.matches(queryText) }
                     }
                 )
             }?.filter { it.songs.isNotEmpty() }
@@ -316,3 +317,12 @@ sealed class DateAgo {
         override fun hashCode(): Int = date.hashCode()
     }
 }
+
+private val accentMarks = Regex("\\p{Mn}+")
+
+private fun String.withoutAccents() =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(accentMarks, "")
+
+/** Busca sin distinguir mayúsculas ni acentos ("corazon" encuentra "Corazón"). */
+private fun String.matches(query: String) =
+    withoutAccents().contains(query.trim().withoutAccents(), ignoreCase = true)

@@ -101,7 +101,8 @@ import kotlinx.coroutines.launch
 fun PlayerV2Landscape(
     state: BottomSheetState,
     navController: NavController,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playerStateHolder: androidx.compose.runtime.MutableState<PlayerInternalState>,
 ) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -114,7 +115,7 @@ fun PlayerV2Landscape(
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
-    var playerState by remember { mutableStateOf(PlayerInternalState.COVER) }
+    var playerState by playerStateHolder
 
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
@@ -510,11 +511,11 @@ fun PlayerV2Landscape(
                         }
                         .customSoftShadow(
                             elevation = playerThumbnailShadowElevation.dp / 2f,
-                            cornerRadius = 14.dp,
+                            cornerRadius = 22.dp,
                             enabled = showPlayerThumbnailShadow
                         )
-                        .background(adaptiveSurface, RoundedCornerShape(14.dp))
-                        .clip(RoundedCornerShape(14.dp))
+                        .background(adaptiveSurface, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable {
                             if (playerState != PlayerInternalState.COVER) {
                                 playerState = PlayerInternalState.COVER

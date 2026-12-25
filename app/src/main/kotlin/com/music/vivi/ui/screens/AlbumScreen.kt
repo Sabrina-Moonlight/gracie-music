@@ -5,10 +5,6 @@
 
 package com.music.vivi.ui.screens
 
-import com.music.vivi.ui.component.ExpressiveConnectedButtonItem
-import com.music.vivi.ui.component.ExpressiveConnectedButtonGroup
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.hazeSource
 import com.music.vivi.ui.player.rememberAlbumAnimatedCover
 import com.music.vivi.ui.player.AnimatedCover
 import androidx.activity.compose.BackHandler
@@ -245,12 +241,9 @@ fun AlbumScreen(
         }
     }
 
-    val topBarHazeState = rememberHazeState()
-
     LazyColumn(
         state = lazyListState,
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-        modifier = Modifier.hazeSource(topBarHazeState),
     ) {
         val albumWithSongs = albumWithSongs
         if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
@@ -1007,28 +1000,25 @@ fun AlbumScreen(
                     )
                 }
             } else {
-                ExpressiveConnectedButtonGroup(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .width(44.dp),
-                    accentLast = false,
-                    hazeState = if (transparentAppBar) topBarHazeState else null,
-                    items = listOf(
-                        ExpressiveConnectedButtonItem(
-                            onClick = { navController.navigateUp() },
-                            onLongClick = { navController.backToMain() },
-                            containerColor = if (transparentAppBar) null else Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.arrow_back_ios),
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        },
+                IconButton(
+                    onClick = { navController.navigateUp() },
+                    onLongClick = { navController.backToMain() },
+                    colors = IconButtonDefaults.outlinedIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
                     ),
-                )
+                    modifier = Modifier.border(
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                        ),
+                        shape = CircleShape
+                    )
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.arrow_back_ios),
+                        contentDescription = null
+                    )
+                }
             }
         },
         actions = {
@@ -1065,69 +1055,74 @@ fun AlbumScreen(
                 }
             } else {
                 albumWithSongs?.let { albumWithSongs ->
-                    ExpressiveConnectedButtonGroup(
+                    Row(
                         modifier = Modifier
-                            .padding(end = 8.dp)
-                            .width(88.dp),
-                        accentLast = false,
-                        hazeState = if (transparentAppBar) topBarHazeState else null,
-                        items = listOf(
-                            ExpressiveConnectedButtonItem(
-                                onClick = {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            android.content.Intent.EXTRA_TEXT,
-                                            "https://music.youtube.com/playlist?list=${albumWithSongs.album.playlistId}"
-                                        )
-                                    }
-                                    context.startActivity(
-                                        android.content.Intent.createChooser(
-                                            intent,
-                                            null
-                                        )
+                            .height(48.dp)
+                            .border(
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                ),
+                                shape = CircleShape
+                            )
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                                shape = CircleShape
+                            )
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        android.content.Intent.EXTRA_TEXT,
+                                        "https://music.youtube.com/playlist?list=${albumWithSongs.album.playlistId}"
                                     )
-                                },
-                                containerColor = if (transparentAppBar) null else Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ios_share),
-                                    contentDescription = stringResource(R.string.share),
-                                    modifier = Modifier.size(20.dp),
+                                }
+                                context.startActivity(
+                                    android.content.Intent.createChooser(
+                                        intent,
+                                        null
+                                    )
                                 )
                             },
-                            ExpressiveConnectedButtonItem(
-                                onClick = {
-                                    menuState.show {
-                                        AlbumMenu(
-                                            originalAlbum = Album(
-                                                albumWithSongs.album,
-                                                albumWithSongs.artists
-                                            ),
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss,
-                                        )
-                                    }
-                                },
-                                containerColor = if (transparentAppBar) null else Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = stringResource(R.string.more_options),
-                                    modifier = Modifier.size(20.dp),
-                                )
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ios_share),
+                                contentDescription = stringResource(R.string.share),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                menuState.show {
+                                    AlbumMenu(
+                                        originalAlbum = Album(
+                                            albumWithSongs.album,
+                                            albumWithSongs.artists
+                                        ),
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
                             },
-                        ),
-                    )
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.more_vert),
+                                contentDescription = stringResource(R.string.more_options),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
         },
-        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-            containerColor = if (transparentAppBar) Color.Transparent else MaterialTheme.colorScheme.surface
-        )
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
     )
 }

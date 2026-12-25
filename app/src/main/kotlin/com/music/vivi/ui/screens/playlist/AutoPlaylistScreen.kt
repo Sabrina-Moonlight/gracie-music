@@ -1,5 +1,7 @@
 package com.music.vivi.ui.screens.playlist
 
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.music.vivi.ui.component.RefreshLine
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.BoxScope
@@ -552,9 +554,19 @@ private fun SongListScreen(
         }
         val contentModifier = Modifier.weight(1f).fillMaxWidth()
         if (onRefresh != null) {
+            val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = onRefresh,
+                state = pullState,
+                indicator = {
+                    RefreshLine(
+                        state = pullState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        background = MaterialTheme.colorScheme.surface,
+                    )
+                },
                 modifier = contentModifier,
                 content = content,
             )

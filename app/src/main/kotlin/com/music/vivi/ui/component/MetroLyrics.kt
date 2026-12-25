@@ -7,9 +7,14 @@
  */
 package com.music.vivi.ui.component
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
-import com.music.vivi.constants.LyricsLineScaleKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
@@ -187,12 +192,14 @@ fun MetroLyricsLine(
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = tween(durationMillis = 300),
+        // Al avanzar la canción el brillo cambia al ritmo de la subida; al deslizar, rápido
+        animationSpec = tween(durationMillis = if (isAutoScrollActive) 750 else 300),
         label = "lineAlpha"
     )
 
     // Tamaño según la distancia a la línea que suena (como en Metrolist). Al deslizar, todas completas.
-    val lineScaleEnabled by rememberPreference(LyricsLineScaleKey, true)
+    // Tamaño de línea como Metrolist: siempre activado, sin interruptor en Ajustes
+    val lineScaleEnabled = true
     val lineScale by animateFloatAsState(
         targetValue = if (!lineScaleEnabled || !isSynced || isActive || !isAutoScrollActive || isSelectionModeActive) 1f
         else when (distanceFromCurrent) {
@@ -204,6 +211,20 @@ fun MetroLyricsLine(
         animationSpec = tween(durationMillis = 800),
         label = "lineScale"
     )
+
+    // Letra línea por línea: la que empieza a sonar da un pequeño "bum" y se asienta
+    val bump = remember(entry) { Animatable(1f) }
+    var wasActive by remember(entry) { mutableStateOf(isActive) }
+    LaunchedEffect(entry, isActive) {
+        val justStarted = isActive && !wasActive
+        wasActive = isActive
+        if (justStarted && isSynced && !entry.isBackground && entry.words.isNullOrEmpty()) {
+            bump.animateTo(1.05f, tween(durationMillis = 130))
+            bump.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+        } else {
+            bump.snapTo(1f)
+        }
+    }
 
     val lyricsTextSize = 36f
     val lyricsLineSpacing = 1.3f
@@ -270,8 +291,8 @@ fun MetroLyricsLine(
     fun LyricContent() {
         Column(
             modifier = itemModifier.graphicsLayer {
-                scaleX = lineScale
-                scaleY = lineScale
+                scaleX = lineScale * bump.value
+                scaleY = lineScale * bump.value
                 // Cada línea se encoge hacia su lado, para que no se mueva de su margen.
                 transformOrigin = TransformOrigin(
                     when (agentTextAlign) {

@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.utils
 
+import com.music.vivi.utils.rememberPreference
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,12 +51,15 @@ import kotlinx.coroutines.FlowPreview
 fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
     val database = LocalDatabase.current
     val song = songProvider()
-    var lyricsOffset by rememberSaveable { mutableIntStateOf((song?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs) }
+    // Se muestra canción + ajuste general; en la canción se guarda solo su parte
+    val globalLyricsOffset by rememberPreference(com.music.vivi.constants.LyricsGlobalOffsetKey, 0, readInitialSync = true)
+    val baseOffset = DefaultLyricsOffsetMs + globalLyricsOffset
+    var lyricsOffset by rememberSaveable { mutableIntStateOf((song?.lyricsOffset ?: 0) + baseOffset) }
     var textFieldValue by rememberSaveable { mutableStateOf(lyricsOffset.toString()) }
 
     LaunchedEffect(song?.id) {
         song?.let {
-            lyricsOffset = it.lyricsOffset + DefaultLyricsOffsetMs
+            lyricsOffset = it.lyricsOffset + baseOffset
             textFieldValue = lyricsOffset.toString()
         }
     }
@@ -65,7 +69,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
             database.query {
                 upsert(
                     song.copy(
-                        lyricsOffset = lyricsOffset - DefaultLyricsOffsetMs
+                        lyricsOffset = lyricsOffset - baseOffset
                     )
                 )
             }
@@ -170,13 +174,13 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
                 fontWeight = FontWeight.Medium
             )
 
-            if (lyricsOffset != DefaultLyricsOffsetMs) {
+            if (lyricsOffset != baseOffset) {
                 Spacer(Modifier.width(8.dp))
 
                 IconButton(
                     onClick = {
-                        lyricsOffset = DefaultLyricsOffsetMs
-                        textFieldValue = DefaultLyricsOffsetMs.toString()
+                        lyricsOffset = baseOffset
+                        textFieldValue = baseOffset.toString()
                     }
                 ) {
                     Icon(

@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.screens.library
 
+import com.music.vivi.ui.component.RefreshLine
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -275,15 +276,7 @@ fun LibraryMixScreen(
         isRefreshing = isSyncing,
         onRefresh = { viewModel.forceRefresh() },
         state = pullRefreshState,
-        indicator = {
-            PullToRefreshDefaults.LoadingIndicator(
-                state = pullRefreshState,
-                isRefreshing = isSyncing,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateTopPadding())
-            )
-        },
+        indicator = {},
         modifier = Modifier.fillMaxSize(),
     ) {
                 LazyVerticalGrid(
@@ -366,6 +359,14 @@ fun LibraryMixScreen(
                                     }
                                 }
                             }
+                        }
+
+                        item(
+                            key = "sync_progress",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            RefreshLine(state = pullRefreshState, isRefreshing = isSyncing)
                         }
 
                         item(

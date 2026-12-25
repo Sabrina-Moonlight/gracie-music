@@ -5,6 +5,9 @@
 
 package com.music.vivi.ui.screens.search.suggestions
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import com.music.vivi.ui.component.RefreshLine
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -104,10 +107,13 @@ fun SuggestionsTabContent(
         },
         state = pullToRefreshState,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(
+            RefreshLine(
                 state = pullToRefreshState,
                 isRefreshing = isManualLoading,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = contentPadding.calculateTopPadding()),
+                background = MaterialTheme.colorScheme.surface,
             )
         },
         modifier = Modifier.fillMaxSize()

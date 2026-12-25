@@ -5,6 +5,11 @@
 
 package com.music.vivi
 
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeInput
+import androidx.compose.animation.core.Easing
 import com.music.vivi.ui.component.frosted
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -565,7 +570,7 @@ class MainActivity : ComponentActivity() {
                 val navigationItems = remember { Screens.MainScreens }
                 val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
                 val (floatingNav) = rememberPreference(FloatingNavBarKey, defaultValue = false)
-                val (frostedNavBar) = rememberPreference(FrostedNavBarKey, defaultValue = false)
+                val (frostedNavBar) = rememberPreference(FrostedNavBarKey, defaultValue = true)
                 val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
                 val (useAppleMiniPlayer) = rememberPreference(UseAppleMiniPlayerKey, defaultValue = false)
@@ -875,14 +880,16 @@ class MainActivity : ComponentActivity() {
                     val gradientTop = MaterialTheme.colorScheme.primaryContainer
                     val gradientMid = MaterialTheme.colorScheme.secondaryContainer
                     val pageBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
-                    // Estas pantallas comparten la barra de scroll: al volver a Home/Library/Downloads
-                    // se reinicia para que no quede una banda "bajada".
+                    // Todas las pantallas comparten la barra de scroll. Cada una recuerda cuánto había bajado:
+                    // así, al volver a una lista ya desplazada, la barra conserva el fondo y no se mezcla.
+                    val scrollOffsets = remember { mutableMapOf<String, Float>() }
+                    var offsetRoute by remember { mutableStateOf<String?>(null) }
                     LaunchedEffect(gradientRoute) {
-                        if (gradientRoute == Screens.Home.route ||
-                            gradientRoute == Screens.Library.route ||
-                            gradientRoute == Screens.Local.route
-                        ) {
-                            topAppBarScrollBehavior.state.contentOffset = 0f
+                        val previous = offsetRoute
+                        offsetRoute = gradientRoute
+                        if (previous != null && previous != gradientRoute) {
+                            scrollOffsets[previous] = topAppBarScrollBehavior.state.contentOffset
+                            topAppBarScrollBehavior.state.contentOffset = scrollOffsets[gradientRoute] ?: 0f
                             topAppBarScrollBehavior.state.heightOffset = 0f
                         }
                     }
@@ -1009,6 +1016,8 @@ class MainActivity : ComponentActivity() {
 
                                     if (isSelected) {
                                         navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", true)
+                                        // La lista vuelve arriba sola, así que la barra queda limpia
+                                        topAppBarScrollBehavior.state.contentOffset = 0f
                                         coroutineScope.launch {
                                             topAppBarScrollBehavior.state.resetHeightOffset()
                                         }
@@ -1037,6 +1046,50 @@ class MainActivity : ComponentActivity() {
 
                             if (!showRail && currentRoute != "wrapped" && currentRoute != "update") {
                                 Box {
+                                    // Degradado difuminado bajo la barra flotante, como en Vivi
+                                    if (floatingNav && barsHazeState != null) {
+                                        val rampEnd = (78f / (bottomInset.value + 78f)).coerceIn(0.4f, 1f)
+                                        val backdropRadius = with(LocalDensity.current) { 60f.toDp() }
+                                        val backdropStyle = remember(backdropRadius, rampEnd) {
+                                            HazeBlurStyle {
+                                                blurRadius(backdropRadius)
+                                                backgroundColor(Color.Transparent)
+                                                progressive(
+                                                    HazeProgressive.verticalGradient(
+                                                        startIntensity = 0f,
+                                                        endIntensity = 1f,
+                                                        easing = Easing { (it / rampEnd).coerceIn(0f, 1f) }
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .height(bottomInset + 78.dp)
+                                                .graphicsLayer {
+                                                    val navBarHeightPx = navigationBarHeight.toPx()
+                                                    val totalHeightPx = navBarTotalHeight.toPx()
+                                                    translationY = if (navBarHeightPx == 0f) {
+                                                        totalHeightPx
+                                                    } else {
+                                                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                        totalHeightPx * progress +
+                                                            totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
+                                                    }
+                                                }
+                                                .hazeBlur(input = HazeInput.Sources(barsHazeState), style = backdropStyle)
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        0f to Color.Transparent,
+                                                        rampEnd to baseBg.copy(alpha = 0.65f),
+                                                        1f to baseBg.copy(alpha = 0.65f)
+                                                    )
+                                                )
+                                        )
+                                    }
+
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,
@@ -1168,6 +1221,8 @@ class MainActivity : ComponentActivity() {
 
                                     if (isSelected) {
                                         navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", true)
+                                        // La lista vuelve arriba sola, así que la barra queda limpia
+                                        topAppBarScrollBehavior.state.contentOffset = 0f
                                         coroutineScope.launch {
                                             topAppBarScrollBehavior.state.resetHeightOffset()
                                         }

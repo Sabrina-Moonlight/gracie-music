@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.screens
 
+import com.music.vivi.ui.component.RefreshLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.util.lerp
@@ -685,10 +686,6 @@ fun HomeScreen(
 
     val pullDensity = LocalDensity.current
     val maxOffsetPx = with(pullDensity) { PullToRefreshDefaults.PositionalThreshold.toPx() + 16.dp.toPx() }
-    val topInsetPx = with(pullDensity) {
-        LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateTopPadding().toPx() + 16.dp.toPx()
-    }
-    val indicatorHeightPx = with(pullDensity) { 56.dp.toPx() }
     val expressiveSpring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val targetFraction = if (isRefreshing) 1f
                          else pullRefreshState.distanceFraction.coerceIn(0f, 1f)
@@ -703,23 +700,13 @@ fun HomeScreen(
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
         indicator = {
-            if (animatedFraction > 0.001f) {
-                val yOffset = lerp(-indicatorHeightPx, topInsetPx, animatedFraction)
-                if (isRefreshing) {
-                    ContainedLoadingIndicator(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset { IntOffset(0, yOffset.toInt()) }
-                    )
-                } else {
-                    ContainedLoadingIndicator(
-                        progress = { pullRefreshState.distanceFraction.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset { IntOffset(0, yOffset.toInt()) }
-                    )
-                }
-            }
+            RefreshLine(
+                state = pullRefreshState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateTopPadding()),
+            )
         }
     ) {
         val density = LocalDensity.current

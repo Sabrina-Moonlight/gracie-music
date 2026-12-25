@@ -202,10 +202,6 @@ fun AppearanceSettings(
     }
 
 
-    val (useNewPlayerDesign, onUseNewPlayerDesignChange) = rememberPreference(
-        UseNewPlayerDesignKey,
-        defaultValue = false
-    )
     val (appleMusicFitImage, onAppleMusicFitImageChange) = rememberPreference(
         com.music.vivi.constants.AppleMusicFitImageKey,
         defaultValue = false
@@ -214,18 +210,12 @@ fun AppearanceSettings(
         com.music.vivi.constants.HideOldPlayerVolumeSliderKey,
         defaultValue = false
     )
-    val (usePlayerV2, onUsePlayerV2Change) = rememberPreference(
+    val (_, onUsePlayerV2Change) = rememberPreference(
         com.music.vivi.constants.UsePlayerV2Key,
         defaultValue = true
     )
-    
-    val currentPlayerDesign = remember(useNewPlayerDesign, usePlayerV2) {
-        when {
-            usePlayerV2 -> PlayerDesignOption.V2
-            useNewPlayerDesign -> PlayerDesignOption.NEW
-            else -> PlayerDesignOption.CLASSIC
-        }
-    }
+    // Por ahora solo hay un reproductor; el selector se queda para los que vengan
+    val currentPlayerDesign = PlayerDesignOption.V2
     var showPlayerDesignDialog by rememberSaveable { mutableStateOf(false) }
     
     val (useExpressiveAlbumDesign, onUseExpressiveAlbumDesignChange) = rememberPreference(
@@ -331,7 +321,6 @@ fun AppearanceSettings(
         defaultValue = LyricsPosition.LEFT
     )
     val (lyricsClick, onLyricsClickChange) = rememberPreference(LyricsClickKey, defaultValue = true)
-    val (lyricsLineScale, onLyricsLineScaleChange) = rememberPreference(com.music.vivi.constants.LyricsLineScaleKey, defaultValue = true)
     val (lyricsScroll, onLyricsScrollChange) = rememberPreference(
         LyricsScrollKey,
         defaultValue = true
@@ -393,7 +382,7 @@ fun AppearanceSettings(
 
     val (frostedNavBar, onFrostedNavBarChange) = rememberPreference(
         FrostedNavBarKey,
-        defaultValue = false
+        defaultValue = true
     )
     val (frostedMiniPlayer, onFrostedMiniPlayerChange) = rememberPreference(
         FrostedMiniPlayerKey,
@@ -470,21 +459,8 @@ fun AppearanceSettings(
     if (showPlayerDesignDialog) {
         EnumDialog(
             onDismiss = { showPlayerDesignDialog = false },
-            onSelect = { option ->
-                when (option) {
-                    PlayerDesignOption.CLASSIC -> {
-                        onUsePlayerV2Change(false)
-                        onUseNewPlayerDesignChange(false)
-                    }
-                    PlayerDesignOption.NEW -> {
-                        onUsePlayerV2Change(false)
-                        onUseNewPlayerDesignChange(true)
-                    }
-                    PlayerDesignOption.V2 -> {
-                        onUsePlayerV2Change(true)
-                        onUseNewPlayerDesignChange(false)
-                    }
-                }
+            onSelect = {
+                onUsePlayerV2Change(true)
                 showPlayerDesignDialog = false
             },
             title = stringResource(R.string.player),
@@ -492,8 +468,6 @@ fun AppearanceSettings(
             values = PlayerDesignOption.values().toList(),
             valueText = {
                 when (it) {
-                    PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
-                    PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
                     PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
                 }
             }
@@ -1407,8 +1381,6 @@ fun AppearanceSettings(
                     description = {
                         Text(
                             when (currentPlayerDesign) {
-                                PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
-                                PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
                                 PlayerDesignOption.V2 -> stringResource(R.string.player_v2)
                             }
                         )
@@ -1432,29 +1404,7 @@ fun AppearanceSettings(
                     },
                     onClick = { showPlayerBackgroundDialog = true }
                 ),
-                if (!useNewPlayerDesign && !usePlayerV2) {
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.tune),
-                        title = { Text(stringResource(R.string.show_audio_quality_badge)) },
-                        trailingContent = {
-                            Switch(
-                                checked = showAudioQualityBadge,
-                                onCheckedChange = onShowAudioQualityBadgeChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (showAudioQualityBadge) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onShowAudioQualityBadgeChange(!showAudioQualityBadge) }
-                    )
-                } else null,
-                if (usePlayerV2 && playerBackground == PlayerBackgroundStyle.APPLE_MUSIC) {
+                if (playerBackground == PlayerBackgroundStyle.APPLE_MUSIC) {
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.image),
                         title = { Text(stringResource(R.string.apple_music_fit_image)) },
@@ -1477,8 +1427,7 @@ fun AppearanceSettings(
                         onClick = { onAppleMusicFitImageChange(!appleMusicFitImage) }
                     )
                 } else null,
-                if (usePlayerV2) {
-                    Material3SettingsItem(
+                Material3SettingsItem(
                         icon = painterResource(R.drawable.volume_off),
                         title = { Text(stringResource(R.string.hide_volume_slider)) },
                         description = { Text(stringResource(R.string.hide_volume_slider_desc)) },
@@ -1498,8 +1447,7 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onHideVolumeSliderChange(!hideVolumeSlider) }
-                    )
-                } else null,
+                    ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.fullscreen),
                     title = { Text(stringResource(R.string.hide_player_status_bar)) },
@@ -2131,27 +2079,6 @@ fun AppearanceSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.lyrics_line_scale)) },
-                    description = { Text(stringResource(R.string.lyrics_line_scale_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsLineScale,
-                            onCheckedChange = onLyricsLineScaleChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsLineScale) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onLyricsLineScaleChange(!lyricsLineScale) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_auto_scroll)) },
                     trailingContent = {
                         Switch(
@@ -2534,9 +2461,7 @@ enum class PlayerTextAlignment {
 
 
 enum class PlayerDesignOption {
-    CLASSIC
-    ,NEW
-    ,V2
+    V2
 }
 
 enum class MiniPlayerDesignOption {

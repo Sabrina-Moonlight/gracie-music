@@ -20,10 +20,10 @@ import kotlin.math.floor
  */
 object WordEndTrimmer {
     /** Una palabra más corta que esto no tiene un final que valga la pena recortar. */
-    private const val MIN_WORD_SECONDS = 0.45
+    private const val MIN_WORD_SECONDS = 0.35
 
     /** El tramo sin voz al final debe durar al menos esto para recortarlo. */
-    private const val MIN_TAIL_SECONDS = 0.25
+    private const val MIN_TAIL_SECONDS = 0.18
 
     /** Lo mínimo que se conserva de la palabra. */
     private const val MIN_KEEP_SECONDS = 0.15

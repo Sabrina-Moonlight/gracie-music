@@ -1370,10 +1370,10 @@ class MusicService :
                     .setBufferDurationsMs(
                         /* minBufferMs = */ 60_000,
                         /* maxBufferMs = */ 60_000,
-                        // 0: suena en cuanto hay audio listo (antes 2,5 s y luego 1 s). Tras un corte
-                        // de red sigue esperando 5 s (bufferForPlaybackAfterRebufferMs).
-                        /* bufferForPlaybackMs = */ 0,
-                        /* bufferForPlaybackAfterRebufferMs = */ 5_000,
+                        // Como Metrolist: un pequeño colchón antes de sonar. Con 0 arrancaba y se
+                        // quedaba sin audio al segundo, y luego esperaba 5 s para seguir.
+                        /* bufferForPlaybackMs = */ 750,
+                        /* bufferForPlaybackAfterRebufferMs = */ 2_000,
                     )
                     .setTargetBufferBytes(16 * 1024 * 1024)
                     .build(),
@@ -2314,7 +2314,7 @@ class MusicService :
     private suspend fun markCachedIfFullyDownloaded(mediaId: String) {
         val song = database.song(mediaId).first() ?: return
         if (song.song.dateDownload != null || song.song.isDownloaded) return
-        val contentLength = song.format?.contentLength ?: return
+        val contentLength = song.format?.contentLength?.takeIf { it > 0L } ?: return
         // Do not use runBlocking here, just suspend function call
         if (!playerCache.isCached(mediaId, 0, contentLength)) return
         database.query {
@@ -3870,7 +3870,7 @@ class MusicService :
                     .getContentLength(downloadCache.getContentMetadata(mediaId))
                     .takeIf { it > 0L }
                 val contentLength = cachedLength ?: runBlocking(Dispatchers.IO) {
-                    database.song(mediaId).first()?.format?.contentLength
+                    database.song(mediaId).first()?.format?.contentLength?.takeIf { it > 0L }
                 }
                 val requiredLength = when {
                     dataSpec.length >= 0 -> dataSpec.length
@@ -3878,8 +3878,10 @@ class MusicService :
                     else -> CHUNK_LENGTH
                 }
 
+                // Sin enlace solo se puede leer si está guardado TODO lo que falta. Con un trozo a
+                // medias, la canción se cortaba al acabarse lo guardado.
                 if (downloadCache.isCached(mediaId, dataSpec.position, requiredLength) ||
-                    playerCache.isCached(mediaId, dataSpec.position, CHUNK_LENGTH)
+                    (contentLength != null && playerCache.isCached(mediaId, dataSpec.position, requiredLength))
                 ) {
                     if (mediaId !in recoveredSongIds) scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec

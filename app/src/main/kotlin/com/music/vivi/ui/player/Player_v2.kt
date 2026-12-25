@@ -168,24 +168,20 @@ fun PlayerV2(
     val bottomSheetPageState = LocalBottomSheetPageState.current
 
     // ── 1. Estado interno y restauración ──
-    var playerState by rememberSaveable {
-        mutableStateOf(
-            if (!PlayerRestore.internalStateConsumed) {
-                PlayerRestore.internalStateConsumed = true
-                if (context.dataStore.get(LastPlayerExpandedKey, false)) {
-                    runCatching {
-                        PlayerInternalState.valueOf(
-                            context.dataStore.get(LastPlayerInternalStateKey, PlayerInternalState.COVER.name)
-                        )
-                    }.getOrDefault(PlayerInternalState.COVER)
-                } else {
-                    PlayerInternalState.COVER
-                }
-            } else {
-                PlayerInternalState.COVER
-            }
-        )
+    // La letra se recuerda al cerrar y volver a abrir el reproductor. Compartido con horizontal.
+    val playerStateHolder = rememberSaveable {
+        val saved = runCatching {
+            PlayerInternalState.valueOf(
+                context.dataStore.get(LastPlayerInternalStateKey, PlayerInternalState.COVER.name)
+            )
+        }.getOrDefault(PlayerInternalState.COVER)
+        val firstRestore = !PlayerRestore.internalStateConsumed
+        PlayerRestore.internalStateConsumed = true
+        val restore = saved == PlayerInternalState.LYRICS ||
+            (firstRestore && context.dataStore.get(LastPlayerExpandedKey, false))
+        mutableStateOf(if (restore) saved else PlayerInternalState.COVER)
     }
+    var playerState by playerStateHolder
     LaunchedEffect(playerState) {
         context.dataStore.edit { it[LastPlayerInternalStateKey] = playerState.name }
     }
@@ -593,7 +589,7 @@ fun PlayerV2(
             }
     ) {
         if (isLandscape) {
-            PlayerV2Landscape(state = state, navController = navController)
+            PlayerV2Landscape(state = state, navController = navController, playerStateHolder = playerStateHolder)
         } else {
             Column(
                 modifier = Modifier
@@ -641,7 +637,7 @@ fun PlayerV2(
                                         contentAlignment = Alignment.TopCenter
                                     ) {
                                         CoverArt(
-                                            corner = 3.dp,
+                                            corner = 14.dp,
                                             modifier = Modifier
                                                 .aspectRatio(1f)
                                                 .customSoftShadow(
@@ -731,7 +727,7 @@ fun PlayerV2(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         CoverArt(
-                                            corner = 8.dp,
+                                            corner = 12.dp,
                                             showWithAppleMusic = true,
                                             modifier = Modifier
                                                 .size(64.dp)

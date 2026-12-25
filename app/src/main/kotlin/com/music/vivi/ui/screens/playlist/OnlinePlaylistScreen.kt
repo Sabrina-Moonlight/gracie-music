@@ -5,10 +5,6 @@
 
 package com.music.vivi.ui.screens.playlist
 
-import com.music.vivi.ui.component.ExpressiveConnectedButtonItem
-import com.music.vivi.ui.component.ExpressiveConnectedButtonGroup
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -231,13 +227,10 @@ fun OnlinePlaylistScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
-    val topBarHazeState = rememberHazeState()
-
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
-            modifier = Modifier.hazeSource(topBarHazeState),
         ) {
             if (playlist == null || songs.isEmpty()) {
                 if (isLoading) {
@@ -433,8 +426,23 @@ fun OnlinePlaylistScreen(
             }
         }
 
-        // Sobre la portada los botones van esmerilados; al bajar, la barra toma fondo.
-        val isFloating = transparentAppBar && !isSearching && !inSelectMode
+        val isFloating = true // botones siempre con fondo suave y borde
+        val buttonContainerColor by animateColorAsState(
+            targetValue = if (isFloating) {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+            } else {
+                Color.Transparent
+            },
+            label = "topBarButtonContainerColor"
+        )
+        val buttonBorderColor by animateColorAsState(
+            targetValue = if (isFloating) {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            } else {
+                Color.Transparent
+            },
+            label = "topBarButtonBorderColor"
+        )
 
         TopAppBar(
             title = {
@@ -488,44 +496,40 @@ fun OnlinePlaylistScreen(
                 }
             },
             navigationIcon = {
-                if (inSelectMode || isSearching) {
-                    IconButton(
-                        onClick = {
-                            if (isSearching) {
-                                isSearching = false
-                                query = TextFieldValue()
-                            } else {
-                                onExitSelectionMode()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(if (inSelectMode) R.drawable.close else R.drawable.arrow_back),
-                            contentDescription = null
+                IconButton(
+                    onClick = {
+                        if (isSearching) {
+                            isSearching = false
+                            query = TextFieldValue()
+                        } else if (inSelectMode) {
+                            onExitSelectionMode()
+                        } else {
+                            navController.navigateUp()
+                        }
+                    },
+                    onLongClick = {
+                        if (!isSearching && !inSelectMode) {
+                            navController.backToMain()
+                        }
+                    },
+                    colors = IconButtonDefaults.outlinedIconButtonColors(
+                        containerColor = buttonContainerColor
+                    ),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .border(
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = buttonBorderColor
+                            ),
+                            shape = CircleShape
                         )
-                    }
-                } else {
-                    ExpressiveConnectedButtonGroup(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .width(44.dp),
-                        accentLast = false,
-                        hazeState = if (isFloating) topBarHazeState else null,
-                        items = listOf(
-                            ExpressiveConnectedButtonItem(
-                                onClick = { navController.navigateUp() },
-                                onLongClick = { navController.backToMain() },
-                                containerColor = if (isFloating) null else Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.arrow_back),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (inSelectMode) R.drawable.close else R.drawable.arrow_back
                         ),
+                        contentDescription = null
                     )
                 }
             },
@@ -561,57 +565,56 @@ fun OnlinePlaylistScreen(
                         )
                     }
                 } else if (!isSearching) {
-                    // Mientras la lista carga solo se muestra el botón de buscar.
-                    val current = playlist
-                    ExpressiveConnectedButtonGroup(
+                    Row(
                         modifier = Modifier
                             .padding(end = 8.dp)
-                            .width(if (current != null) 88.dp else 44.dp),
-                        accentLast = false,
-                        hazeState = if (isFloating) topBarHazeState else null,
-                        items = listOfNotNull(
-                            ExpressiveConnectedButtonItem(
-                                onClick = { isSearching = true },
-                                containerColor = if (isFloating) null else Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            .height(48.dp)
+                            .border(
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = buttonBorderColor
+                                ),
+                                shape = CircleShape
+                            )
+                            .background(
+                                color = buttonContainerColor,
+                                shape = CircleShape
+                            )
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { isSearching = true }
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.search),
+                                contentDescription = stringResource(R.string.search)
+                            )
+                        }
+                        
+                        playlist?.let { playlist ->
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        YouTubePlaylistMenu(
+                                            playlist = playlist,
+                                            songs = songs,
+                                            coroutineScope = coroutineScope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                }
                             ) {
                                 Icon(
-                                    painter = painterResource(R.drawable.search),
-                                    contentDescription = stringResource(R.string.search),
-                                    modifier = Modifier.size(20.dp),
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = stringResource(R.string.more_options)
                                 )
-                            },
-                            current?.let { playlist ->
-                                ExpressiveConnectedButtonItem(
-                                    onClick = {
-                                        menuState.show {
-                                            YouTubePlaylistMenu(
-                                                playlist = playlist,
-                                                songs = songs,
-                                                coroutineScope = coroutineScope,
-                                                onDismiss = menuState::dismiss,
-                                            )
-                                        }
-                                    },
-                                    containerColor = if (isFloating) null else Color.Transparent,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = stringResource(R.string.more_options),
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            },
-                        ),
-                    )
+                            }
+                        }
+                    }
                 }
             },
-            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                containerColor = if (isFloating) Color.Transparent else MaterialTheme.colorScheme.surface
-            )
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
 
         SnackbarHost(

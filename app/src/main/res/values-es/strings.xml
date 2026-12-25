@@ -213,4 +213,5 @@
         <item quantity="other">%d elementos</item>
     </plurals>
     <string name="covers_and_remixes">Covers y remixes</string>
+    <string name="syncing">Sincronizando</string>
 </resources>

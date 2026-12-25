@@ -201,9 +201,13 @@ object LyricsSyllables {
         val first = pieces[0]
         if (pieces.any { it.isLineTimed || it.isBackground != first.isBackground }) return null
         val text = pieces.joinToString("") { it.text }
-        // Dicha rápido (be|ing): se junta, con el inicio y el fin del proveedor
+        // Dicha rápido: se junta, con el inicio y el fin del proveedor. Sus tiempos son reales, así
+        // que solo si es rapidísima, o si los cortes van entre vocales (be|ing) y se dicen seguidas.
+        val spoken = pieces.last().endTime - first.startTime
+        var offset = 0
+        val allSmooth = pieces.dropLast(1).all { offset += it.text.length; isSmoothCut(text, offset) }
         if (pieces.size > 1 && text.none { it == '-' } &&
-            pieces.last().endTime - first.startTime < pieces.size * FAST_SYLLABLE_SECONDS
+            (spoken < pieces.size * MIN_AUDIBLE_SECONDS || (allSmooth && spoken < pieces.size * SMOOTH_SYLLABLE_SECONDS))
         ) {
             return listOf(
                 first.copy(text = text, endTime = pieces.last().endTime, hasTrailingSpace = pieces.last().hasTrailingSpace),
@@ -255,8 +259,22 @@ object LyricsSyllables {
 
     private const val MIN_SYLLABLE_SECONDS = 0.06
 
-    /** Si de media cada sílaba dura menos que esto, la palabra se dijo rápido y natural: va entera. */
-    private const val FAST_SYLLABLE_SECONDS = 0.22
+    /** Desde esta media por sílaba, los cortes con consonante (walk-ing, ba-by) se muestran siempre. */
+    private const val CLEAR_SYLLABLE_SECONDS = 0.15
+
+    /** Por debajo de la anterior solo se parte si el audio muestra el corte; por debajo de esta, nunca. */
+    private const val MIN_AUDIBLE_SECONDS = 0.11
+
+    /** Los cortes entre vocales (be-ing, go-ing) casi no se oyen: solo si la palabra se canta despacio. */
+    private const val SMOOTH_SYLLABLE_SECONDS = 0.28
+
+    /** ¿El corte en [at] cae entre dos sonidos de vocal, sin consonante que lo marque? */
+    private fun isSmoothCut(text: String, at: Int): Boolean {
+        if (at <= 0 || at >= text.length) return false
+        val before = text[at - 1].lowercaseChar()
+        val after = text[at].lowercaseChar()
+        return before in "aeiouywáéíóú" && after in "aeiouáéíóú"
+    }
 
     /** Palabras españolas de 3 letras y 2 sílabas sin tilde (en inglés "one", "are", "ice" no entran). */
     private val ES_THREE_LETTER = setOf(
@@ -359,25 +377,33 @@ object LyricsSyllables {
             if (core.length < 4 && !isShortSplittable(core, lang)) return null
             cuts = syllableCuts(core, lang == Lang.ES)
         }
-        if (cuts.isEmpty()) return null
+        // Dicha seguida: los cortes entre vocales no se marcan (be-ing -> being)
+        val heard = if (duration < (cuts.size + 1) * SMOOTH_SYLLABLE_SECONDS) {
+            cuts.filterNot { isSmoothCut(core, it) }
+        } else {
+            cuts
+        }
+        if (heard.isEmpty()) return null
 
         // Trozos: el primero lleva la puntuación de delante, el último la de detrás
         val bounds = ArrayList<Int>()
         bounds.add(0)
-        for (c in cuts) bounds.add(start + c)
+        for (c in heard) bounds.add(start + c)
         bounds.add(text.length)
 
         val n = bounds.size - 1
-        // Dicha rápido: se ve entera, sin sílaba por sílaba
-        if (duration < n * FAST_SYLLABLE_SECONDS) return null
+        // Dicha rapidísimo: se ve entera
+        if (duration < n * MIN_AUDIBLE_SECONDS) return null
         val sylTexts = List(n) { k -> text.substring(maxOf(bounds[k], start), minOf(bounds[k + 1], end)) }
         // Letra alargada (loooove) o palabra con guion: la sílaba que se sostiene es la última
         val plain = !MELISMA_REGEX.containsMatchIn(core) && !core.contains('-')
-        val stressed = if (plain) stressedSyllable(core, cuts, wordLang(core, songLang) == Lang.ES) else n - 1
+        val stressed = if (plain) stressedSyllable(core, heard, wordLang(core, songLang) == Lang.ES) else n - 1
         val byRules = spreadSyllableTime(sylTexts, word.startTime, word.endTime, stressed, plain && !tailSuspect, pace)
         // Con el audio a mano, los cortes se mueven a las bajadas de volumen de la voz (si las hay)
         val envelope = audioEnvelope
         val b = if (envelope != null) SyllableBoundaryRefiner.refine(envelope, byRules) else byRules
+        // Palabra rápida: solo se parte si en el audio se nota algún corte (refine devolvió otro arreglo)
+        if (duration < n * CLEAR_SYLLABLE_SECONDS && b === byRules) return null
 
         return List(n) { k ->
             word.copy(

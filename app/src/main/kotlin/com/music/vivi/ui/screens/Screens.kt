@@ -19,29 +19,29 @@ sealed class Screens(
 ) {
     object Home : Screens(
         titleId = R.string.home,
-        iconIdInactive = R.drawable.home_outlined,
-        iconIdActive = R.drawable.home_filled,
+        iconIdInactive = R.drawable.nav_home_outlined,
+        iconIdActive = R.drawable.nav_home_filled,
         route = "home"
     )
 
     object Search : Screens(
         titleId = R.string.search,
-        iconIdInactive = R.drawable.search,
-        iconIdActive = R.drawable.search,
+        iconIdInactive = R.drawable.nav_search,
+        iconIdActive = R.drawable.nav_search,
         route = "search_input"
     )
 
     object Local : Screens(
         titleId = R.string.local_music,
-        iconIdInactive = R.drawable.music_note,
-        iconIdActive = R.drawable.music_note,
+        iconIdInactive = R.drawable.nav_music_note,
+        iconIdActive = R.drawable.nav_music_note,
         route = "local"
     )
 
     object Library : Screens(
         titleId = R.string.filter_library,
-        iconIdInactive = R.drawable.library_music_outlined,
-        iconIdActive = R.drawable.library_music_filled,
+        iconIdInactive = R.drawable.nav_library_outlined,
+        iconIdActive = R.drawable.nav_library_filled,
         route = "library"
     )
 

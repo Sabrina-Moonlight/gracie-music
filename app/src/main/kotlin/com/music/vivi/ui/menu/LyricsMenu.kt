@@ -354,6 +354,8 @@ fun LyricsMenu(
     var isChecked by remember { mutableStateOf(songProvider()?.romanizeLyrics ?: true) }
 
     var lyricsOffset by rememberSaveable { mutableIntStateOf((songProvider()?.lyricsOffset ?: 0) + DefaultLyricsOffsetMs) }
+    // El ajuste general de Ajustes se suma al de la canción: aquí se muestra el valor real
+    val globalLyricsOffset by rememberPreference(com.music.vivi.constants.LyricsGlobalOffsetKey, 0, readInitialSync = true)
 
     // Sílaba por sílaba en esta canción: se apaga guardando su id en una lista de ajustes.
     var noSyllableSongs by rememberPreference(LyricsNoSyllableSongsKey, emptySet<String>())
@@ -489,7 +491,7 @@ fun LyricsMenu(
                             },
                             trailingContent = {
                                 Text(
-                                    text = "${if (lyricsOffset >= 0) "+" else ""}${lyricsOffset}ms",
+                                    text = (lyricsOffset + globalLyricsOffset).let { "${if (it >= 0) "+" else ""}${it}ms" },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

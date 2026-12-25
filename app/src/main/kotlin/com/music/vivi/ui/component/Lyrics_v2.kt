@@ -95,6 +95,7 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.IntOffset
@@ -133,6 +134,8 @@ private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
 private const val LYRICS_STAGGER_DELAY_PER_DISTANCE = 20
 private const val LYRICS_STAGGER_DELAY_MAX_MS = 200
+// Misma curva de subida que Metrolist: arranca suave y frena muy despacio
+private val LyricsGlideEasing = androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 private val INSTRUMENTAL_REGEX = Regex("^[.\\s…~♪\\-—•*·]+$")
 
 private fun String.isInstrumentalPlaceholder(): Boolean {
@@ -760,6 +763,7 @@ fun LyricsV2(
 
                 var userManualOffset by remember { mutableFloatStateOf(0f) }
                 var flingJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+                var isFingerOnLyrics by remember { mutableStateOf(false) }
                 val velocityTracker = remember { VelocityTracker() }
                 val decayAnimSpec = remember { exponentialDecay<Float>(frictionMultiplier = 1.8f) }
                 val itemHeights = remember(lyrics, mergedLyricsList) { mutableStateMapOf<Int, Int>() }
@@ -1234,6 +1238,7 @@ fun LyricsV2(
                                 coroutineScope {
                                     awaitEachGesture {
                                         val down = awaitFirstDown(requireUnconsumed = false)
+                                        isFingerOnLyrics = true
                                         flingJob?.cancel()
                                         velocityTracker.resetTracking()
                                         velocityTracker.addPosition(down.uptimeMillis, down.position)
@@ -1270,6 +1275,7 @@ fun LyricsV2(
                                             }
                                         }
 
+                                        isFingerOnLyrics = false
                                         if (isAutoScrollEnabled) return@awaitEachGesture
 
                                         val velocity = velocityTracker.calculateVelocity().y
@@ -1332,7 +1338,7 @@ fun LyricsV2(
                                 targetValue = targetProviderBase,
                                 animationSpec = if (isInitialLayout || !isAutoScrollEnabled || isSeeking) snap()
                                 else {
-                                    tween(750, 0, FastOutSlowInEasing)
+                                    tween(750, 0, LyricsGlideEasing)
                                 },
                                 label = "lyricsProviderOffset"
                             )
@@ -1369,7 +1375,7 @@ fun LyricsV2(
                                             // Solo las líneas de abajo se escalonan; las de arriba salen a la vez
                                             // que la activa para que no se les superponga.
                                             if (listIndex > activeListIndex) (distance * LYRICS_STAGGER_DELAY_PER_DISTANCE).coerceAtMost(LYRICS_STAGGER_DELAY_MAX_MS) else 0,
-                                            FastOutSlowInEasing
+                                            LyricsGlideEasing
                                         )
                                     },
                                     label = "lyricStaggeredOffset_$listIndex"
@@ -1473,6 +1479,30 @@ fun LyricsV2(
                     }
                 }
 
+                    val resumeAutoScroll: () -> Unit = {
+                        // Se corta la inercia para que no pelee con la vuelta a la línea actual
+                        flingJob?.cancel()
+                        flingJob = null
+                        if (currentLineIndex != -1) {
+                            scrollTargetIndex = currentLineIndex
+                            deferredCurrentLineIndex = currentLineIndex
+                            lastMainMaxSeen = currentLineIndex
+                        }
+                        isAutoScrollEnabled = true
+                    }
+                    val latestResume by rememberUpdatedState(resumeAutoScroll)
+
+                    // Tras 5 s sin tocar ni deslizar, la letra vuelve sola a la línea que suena
+                    LaunchedEffect(isAutoScrollEnabled, isFingerOnLyrics, isSelectionModeActive) {
+                        if (scrollLyrics && !isAutoScrollEnabled && !isFingerOnLyrics && !isSelectionModeActive) {
+                            // Cada movimiento (también la inercia) reinicia la cuenta
+                            snapshotFlow { userManualOffset }.collectLatest {
+                                delay(5000L)
+                                latestResume()
+                            }
+                        }
+                    }
+
                     Box(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
                     ) {
@@ -1481,19 +1511,7 @@ fun LyricsV2(
                             enter = slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(300)),
                             exit = slideOutVertically(tween(250, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(250))
                         ) {
-                            FilledTonalButton(onClick = {
-                                // Cancel any in-progress fling before starting spring-back;
-                                // without this, flingJob keeps writing to userManualOffset
-                                // and fights the spring-back animation.
-                                flingJob?.cancel()
-                                flingJob = null
-                                if (currentLineIndex != -1) {
-                                    scrollTargetIndex = currentLineIndex
-                                    deferredCurrentLineIndex = currentLineIndex
-                                    lastMainMaxSeen = currentLineIndex
-                                }
-                                isAutoScrollEnabled = true
-                            }) {
+                            FilledTonalButton(onClick = resumeAutoScroll) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.sync),
                                     contentDescription = stringResource(R.string.auto_scroll),

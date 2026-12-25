@@ -78,6 +78,9 @@ fun statToPeriod(
                 .now()
                 .withDayOfMonth(1)
                 .minusMonths(test.toLong())
+                // desde las 00:00, no desde la hora actual del día 1
+                .toLocalDate()
+                .atStartOfDay()
                 .toInstant(ZoneOffset.UTC)
                 .toEpochMilli()
         }
@@ -88,6 +91,9 @@ fun statToPeriod(
                 .withDayOfMonth(1)
                 .withMonth(1)
                 .minusYears(test.toLong())
+                // desde las 00:00, no desde la hora actual del día 1
+                .toLocalDate()
+                .atStartOfDay()
                 .toInstant(
                     ZoneOffset.UTC,
                 ).toEpochMilli()
