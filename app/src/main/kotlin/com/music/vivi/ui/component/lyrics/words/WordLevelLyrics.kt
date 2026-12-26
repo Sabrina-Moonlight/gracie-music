@@ -34,6 +34,7 @@ fun WordLevelLyrics(
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
     useFixedTone: Boolean = true,
+    minWordDurationMs: Long = MIN_WORD_ANIMATION_DURATION_MS,
 ) {
     // Después de una raya larga ("Satān—Welcome") la palabra siguiente empieza en la línea de abajo
     val lineText = remember(mainText) { mainText.replace(Regex("—(?=\\p{L})"), "—\n") }
@@ -85,6 +86,7 @@ fun WordLevelLyrics(
         LyricsAnimationStyle.EXPRESSIVE -> {
             ExpressiveWordAnimation(
                 useFixedTone = useFixedTone,
+                minWordDurationMs = minWordDurationMs,
                 mainText = lineText,
                 words = words,
                 isActiveLine = isActiveLine,

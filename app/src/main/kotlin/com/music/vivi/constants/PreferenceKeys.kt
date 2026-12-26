@@ -185,6 +185,8 @@ enum class SaavnAudioQuality {
 }
 
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
+// Encendida de fábrica: al volver a abrir la app aparece la misma cola.
+const val PERSISTENT_QUEUE_DEFAULT = true
 val PersistentShuffleAcrossQueuesKey = booleanPreferencesKey("persistentShuffleAcrossQueues")
 val RememberShuffleAndRepeatKey = booleanPreferencesKey("rememberShuffleAndRepeat")
 val ShuffleModeKey = booleanPreferencesKey("shuffleMode")

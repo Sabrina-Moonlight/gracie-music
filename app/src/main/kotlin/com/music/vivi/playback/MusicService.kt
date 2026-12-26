@@ -142,6 +142,7 @@ import com.music.vivi.constants.MediaSessionConstants.CommandToggleShuffle
 import com.music.vivi.constants.MediaSessionConstants.CommandToggleStartRadio
 import com.music.vivi.constants.PauseListenHistoryKey
 import com.music.vivi.constants.PauseOnMute
+import com.music.vivi.constants.PERSISTENT_QUEUE_DEFAULT
 import com.music.vivi.constants.PersistentQueueKey
 import com.music.vivi.constants.PersistentShuffleAcrossQueuesKey
 import com.music.vivi.constants.PlayerVolumeKey
@@ -238,6 +239,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -377,6 +379,7 @@ class MusicService :
     /** true si al arrancar solo se cargó la última canción (sin cola) y aún no se eligió otra. */
     var restoredLastSongOnly = false
         private set
+    private var queueChangedSaveJob: Job? = null
     var queueTitle: String? = null
     val radioChips = MutableStateFlow<List<RadioChip>>(emptyList())
     private var radioChipsJob: Job? = null
@@ -1223,7 +1226,7 @@ class MusicService :
                 crossfadeCurve = settings.curve
             }
 
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             val queueFile = filesDir.resolve(PERSISTENT_QUEUE_FILE)
             if (queueFile.exists()) {
                 runCatching {
@@ -1234,17 +1237,12 @@ class MusicService :
                     }
                 }.onSuccess { queue ->
                     runCatching {
-                        // Convert back to proper queue type
-                        val restoredQueue = queue.toQueue()
+                        // El orden aleatorio se lee ya, antes de que un guardado nuevo lo reemplace
+                        val savedShuffle = readShuffleOrder()
                         // Wait for player initialization before playing
                         scope.launch {
                             playerInitialized.first { it }
-                            if (isActive) {
-                                playQueue(
-                                    queue = restoredQueue,
-                                    playWhenReady = false,
-                                )
-                            }
+                            if (isActive) restoreSavedQueue(queue, savedShuffle)
                         }
                     }.onFailure { error ->
                         Timber.tag(TAG).w(error, "Failed to restore persisted queue, clearing data")
@@ -1330,7 +1328,7 @@ class MusicService :
         scope.launch {
             while (isActive) {
                 delay(30.seconds)
-                if (dataStore.get(PersistentQueueKey, false)) {
+                if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
                     saveQueueToDisk()
                 }
             }
@@ -1340,7 +1338,7 @@ class MusicService :
         scope.launch {
             while (isActive) {
                 delay(10.seconds)
-                if (dataStore.get(PersistentQueueKey, false) && player.isPlaying) {
+                if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT) && player.isPlaying) {
                     saveQueueToDisk()
                 }
             }
@@ -1515,7 +1513,7 @@ class MusicService :
      */
     private fun restoreLastSong() {
         // Si se va a restaurar la cola completa, de eso se encarga ese otro camino
-        if (dataStore.get(PersistentQueueKey, false) && filesDir.resolve(PERSISTENT_QUEUE_FILE).exists()) return
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT) && filesDir.resolve(PERSISTENT_QUEUE_FILE).exists()) return
         if (player.mediaItemCount > 0 || currentQueue !== EmptyQueue) return
         val last = LastMetadataCache.load(applicationContext) ?: return
         restoredLastSongOnly = true
@@ -1540,10 +1538,69 @@ class MusicService :
         startRadioSeamlessly()
     }
 
+    /**
+     * Pone la cola guardada entera y de una sola vez. No usa playQueue: ese camino mete primero
+     * una sola canción (que se llegaba a guardar como si fuera toda la cola, y se quedaba así sin
+     * internet) y además apaga el modo aleatorio.
+     */
+    private fun restoreSavedQueue(saved: PersistQueue, savedShuffle: Pair<List<String>, IntArray>?) {
+        // Si la persona ya puso otra cosa mientras cargaba, se respeta
+        if (player.mediaItemCount > 0 || currentQueue !== EmptyQueue || playQueueJob?.isActive == true) return
+        val items = saved.items.map { it.toMediaItem() }
+        if (items.isEmpty()) return
+
+        currentQueue = saved.toQueue()
+        restoredLastSongOnly = false
+        queueTitle = saved.title
+        originalQueueSize = items.size
+        player.setMediaItems(items, saved.mediaItemIndex.coerceIn(0, items.lastIndex), saved.position)
+
+        if (player.shuffleModeEnabled) {
+            if (savedShuffle != null &&
+                savedShuffle.first == items.map { it.mediaId } &&
+                savedShuffle.second.sorted() == items.indices.toList()
+            ) {
+                player.setShuffleOrder(DefaultShuffleOrder(savedShuffle.second, System.currentTimeMillis()))
+            } else {
+                applyShuffleOrder(player.currentMediaItemIndex, items.size, dataStore.get(ShufflePlaylistFirstKey, false))
+            }
+        }
+        player.prepare()
+        player.playWhenReady = false
+    }
+
+    /** Orden en el que van a sonar las canciones con el modo aleatorio. */
+    private fun currentShuffleOrder(): IntArray {
+        val timeline = player.currentTimeline
+        val order = ArrayList<Int>(timeline.windowCount)
+        var index = timeline.getFirstWindowIndex(true)
+        while (index != C.INDEX_UNSET) {
+            order.add(index)
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, true)
+        }
+        return order.toIntArray()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun readShuffleOrder(): Pair<List<String>, IntArray>? =
+        runCatching {
+            ObjectInputStream(filesDir.resolve(PERSISTENT_SHUFFLE_FILE).inputStream()).use {
+                it.readObject() as Pair<List<String>, IntArray>
+            }
+        }.getOrNull()
+
+    /** Escribe aparte y luego reemplaza: si la app se cierra a medias, el archivo anterior sigue entero. */
+    private fun writePersisted(name: String, data: Any) {
+        val temp = filesDir.resolve("$name.tmp")
+        ObjectOutputStream(temp.outputStream()).use { it.writeObject(data) }
+        if (!temp.renameTo(filesDir.resolve(name))) throw java.io.IOException("No se pudo reemplazar $name")
+    }
+
     private fun clearPersistedQueueFiles() {
         runCatching { filesDir.resolve(PERSISTENT_QUEUE_FILE).delete() }
         runCatching { filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete() }
         runCatching { filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete() }
+        runCatching { filesDir.resolve(PERSISTENT_SHUFFLE_FILE).delete() }
     }
 
     fun hasAudioFocusForPlayback(): Boolean {
@@ -2852,6 +2909,16 @@ class MusicService :
         }
     }
 
+    // Agregar, quitar o mover canciones no cambia la que suena: se guarda igual, al terminar el cambio
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+        queueChangedSaveJob?.cancel()
+        queueChangedSaveJob = scope.launch {
+            delay(500)
+            if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) saveQueueToDisk()
+        }
+    }
+
     override fun onMediaItemTransition(
         mediaItem: MediaItem?,
         reason: Int,
@@ -2901,7 +2968,7 @@ class MusicService :
         prefetchNextTrack()
 
         // Save state when media item changes
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             saveQueueToDisk()
         }
     }
@@ -3051,7 +3118,7 @@ class MusicService :
         }
 
         // Save state when playback state changes (but not during silence skipping)
-        if (dataStore.get(PersistentQueueKey, false) && !isSilenceSkipping) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT) && !isSilenceSkipping) {
             saveQueueToDisk()
         }
 
@@ -3175,7 +3242,7 @@ class MusicService :
         }
 
         // Save state when shuffle mode changes
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             saveQueueToDisk()
         }
     }
@@ -3190,7 +3257,7 @@ class MusicService :
         }
 
         // Save state when repeat mode changes
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             saveQueueToDisk()
         }
     }
@@ -4201,12 +4268,21 @@ class MusicService :
 
         try {
             // Save current queue with proper type information
+            val mediaItems = player.mediaItems
+            val savedItems = mediaItems.mapNotNull { it.metadata }
             val persistQueue = currentQueue.toPersistQueue(
                 title = queueTitle,
-                items = player.mediaItems.mapNotNull { it.metadata },
-                mediaItemIndex = player.currentMediaItemIndex,
+                items = savedItems,
+                // La posición se cuenta sin las canciones sin datos, que no se guardan
+                mediaItemIndex = mediaItems.take(player.currentMediaItemIndex).count { it.metadata != null },
                 position = player.currentPosition
             )
+            val shuffle: Pair<List<String>, IntArray>? =
+                if (player.shuffleModeEnabled && savedItems.size == mediaItems.size) {
+                    mediaItems.map { it.mediaId } to currentShuffleOrder()
+                } else {
+                    null
+                }
 
             val persistAutomix =
                 PersistQueue(
@@ -4223,18 +4299,25 @@ class MusicService :
                 shuffleModeEnabled = player.shuffleModeEnabled,
                 volume = playerVolume.value,
                 currentPosition = player.currentPosition,
-                currentMediaItemIndex = player.currentMediaItemIndex,
+                currentMediaItemIndex = persistQueue.mediaItemIndex,
                 playbackState = player.playbackState
             )
 
             // Los datos ya están copiados arriba; solo la escritura del archivo va en segundo plano
-            scope.launch(Dispatchers.IO) {
+            // De uno en uno y en orden, y sin cancelarse al cerrar el servicio
+            queueWriteScope.launch {
                 runCatching {
-                    filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
-                        ObjectOutputStream(fos).use { oos ->
-                            oos.writeObject(persistQueue)
-                        }
+                    if (shuffle != null) {
+                        writePersisted(PERSISTENT_SHUFFLE_FILE, shuffle)
+                    } else {
+                        filesDir.resolve(PERSISTENT_SHUFFLE_FILE).delete()
                     }
+                }.onFailure {
+                    Timber.tag(TAG).e(it, "Failed to save shuffle order")
+                }
+
+                runCatching {
+                    writePersisted(PERSISTENT_QUEUE_FILE, persistQueue)
                     Timber.tag(TAG).d("Queue saved successfully")
                 }.onFailure {
                     Timber.tag(TAG).e(it, "Failed to save queue")
@@ -4242,11 +4325,7 @@ class MusicService :
                 }
 
                 runCatching {
-                    filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
-                        ObjectOutputStream(fos).use { oos ->
-                            oos.writeObject(persistAutomix)
-                        }
-                    }
+                    writePersisted(PERSISTENT_AUTOMIX_FILE, persistAutomix)
                     Timber.tag(TAG).d("Automix saved successfully")
                 }.onFailure {
                     Timber.tag(TAG).e(it, "Failed to save automix")
@@ -4254,11 +4333,7 @@ class MusicService :
                 }
 
                 runCatching {
-                    filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).outputStream().use { fos ->
-                        ObjectOutputStream(fos).use { oos ->
-                            oos.writeObject(persistPlayerState)
-                        }
-                    }
+                    writePersisted(PERSISTENT_PLAYER_STATE_FILE, persistPlayerState)
                     Timber.tag(TAG).d("Player state saved successfully")
                 }.onFailure {
                     Timber.tag(TAG).e(it, "Failed to save player state")
@@ -4276,7 +4351,7 @@ class MusicService :
 
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         castConnectionHandler?.release()
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             saveQueueToDisk()
         }
         connectivityObserver.unregister()
@@ -4338,6 +4413,9 @@ class MusicService :
     override fun onBind(intent: Intent?) = super.onBind(intent) ?: binder
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
+            saveQueueToDisk()
+        }
         super.onTaskRemoved(rootIntent)
     }
 
@@ -5019,7 +5097,7 @@ class MusicService :
         prefetchNextTrack()
         restartScrobble()
         refreshDiscordRPC()
-        if (dataStore.get(PersistentQueueKey, false)) {
+        if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
             saveQueueToDisk()
         }
     }
@@ -5070,6 +5148,8 @@ class MusicService :
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        private val queueWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+        const val PERSISTENT_SHUFFLE_FILE = "persistent_shuffle.data"
         const val PERSISTENT_QUEUE_FILE = "persistent_queue.data"
         const val PERSISTENT_AUTOMIX_FILE = "persistent_automix.data"
         const val PERSISTENT_PLAYER_STATE_FILE = "persistent_player_state.data"

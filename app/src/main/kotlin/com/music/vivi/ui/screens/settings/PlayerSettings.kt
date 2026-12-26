@@ -66,6 +66,7 @@ import com.music.vivi.constants.EnableVideoStreamingKey
 import com.music.vivi.constants.HistoryDuration
 import com.music.vivi.constants.KeepScreenOn
 import com.music.vivi.constants.PauseOnMute
+import com.music.vivi.constants.PERSISTENT_QUEUE_DEFAULT
 import com.music.vivi.constants.PersistentQueueKey
 import com.music.vivi.constants.PersistentShuffleAcrossQueuesKey
 import com.music.vivi.constants.PreventDuplicateTracksInQueueKey
@@ -121,7 +122,7 @@ fun PlayerSettings(
     )
     val (persistentQueue, onPersistentQueueChange) = rememberPreference(
         PersistentQueueKey,
-        defaultValue = false
+        defaultValue = PERSISTENT_QUEUE_DEFAULT
     )
     val (skipSilence, onSkipSilenceChange) = rememberPreference(
         SkipSilenceKey,

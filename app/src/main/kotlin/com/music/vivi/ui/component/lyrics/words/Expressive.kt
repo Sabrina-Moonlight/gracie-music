@@ -104,9 +104,10 @@ internal fun experimentalGlyphProgress(
     position: Long,
     glyphIndex: Int,
     glyphCount: Int,
+    minDurationMs: Long = MIN_WORD_ANIMATION_DURATION_MS,
 ): Float {
     val sMs = word.startTime * 1000.0
-    val dur = (word.endTime * 1000.0 - sMs).coerceAtLeast(MIN_WORD_ANIMATION_DURATION_MS.toDouble())
+    val dur = (word.endTime * 1000.0 - sMs).coerceAtLeast(minDurationMs.toDouble())
     val wProg = (position.toDouble() - sMs) / dur
     val cInW = glyphIndex.toDouble()
     val wLen = glyphCount.coerceAtLeast(1).toDouble()
@@ -183,6 +184,7 @@ internal fun ExpressiveWordAnimation(
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
     useFixedTone: Boolean = true,
+    minWordDurationMs: Long = MIN_WORD_ANIMATION_DURATION_MS,
 ) {
     val useOgRtlEngine = remember(mainText) { mainText.containsRtl() || mainText.containsJoinedIndic() }
     if (useOgRtlEngine) {
@@ -751,14 +753,14 @@ internal fun ExpressiveWordAnimation(
             for (wIdx in 0 until effectiveCount) {
                 val wStartMs = effWordStartMs[wIdx]
                 val wEndMs = effWordEndMs[wIdx]
-                val animationEndMs = wStartMs + lyricsWordAnimationDurationMs(wEndMs - wStartMs)
+                val animationEndMs = wStartMs + lyricsWordAnimationDurationMs(wEndMs - wStartMs, minWordDurationMs)
                 val isSung = smoothPosition > animationEndMs
                 val isAct = smoothPosition in wStartMs..animationEndMs
                 val factor =
                     if (isSung) {
                         1f
                     } else if (isAct) {
-                        lyricsWordAnimationProgress(smoothPosition, wStartMs, animationEndMs)
+                        lyricsWordAnimationProgress(smoothPosition, wStartMs, animationEndMs, minWordDurationMs)
                     } else {
                         0f
                     }
@@ -776,12 +778,12 @@ internal fun ExpressiveWordAnimation(
                     }
 
                 val glowEndMs = effWordGlowEndMs[wIdx]
-                val glowAnimEndMs = wStartMs + lyricsWordAnimationDurationMs(glowEndMs - wStartMs)
+                val glowAnimEndMs = wStartMs + lyricsWordAnimationDurationMs(glowEndMs - wStartMs, minWordDurationMs)
                 val glowFactor =
                     if (smoothPosition > glowAnimEndMs) {
                         1f
                     } else if (smoothPosition >= wStartMs) {
-                        lyricsWordAnimationProgress(smoothPosition, wStartMs, glowAnimEndMs)
+                        lyricsWordAnimationProgress(smoothPosition, wStartMs, glowAnimEndMs, minWordDurationMs)
                     } else {
                         0f
                     }
@@ -853,6 +855,7 @@ internal fun ExpressiveWordAnimation(
                             smoothPosition,
                             charInWordMap[i],
                             wordLenMap[i],
+                            minWordDurationMs,
                         )
                     } else {
                         0f

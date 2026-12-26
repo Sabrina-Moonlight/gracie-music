@@ -5,13 +5,20 @@ package com.music.vivi.ui.component.lyrics.words
 // solapa con la de la siguiente. Las que ya duran más que esto no cambian.
 internal const val MIN_WORD_ANIMATION_DURATION_MS = 250L
 
-internal fun lyricsWordAnimationDurationMs(durationMs: Long): Long = durationMs.coerceAtLeast(MIN_WORD_ANIMATION_DURATION_MS)
+// Letra línea por línea con Expressive: cada palabra dura 180 ms, como en Vivi.
+internal const val LINE_SYNC_WORD_DURATION_MS = 180L
+
+internal fun lyricsWordAnimationDurationMs(
+    durationMs: Long,
+    minDurationMs: Long = MIN_WORD_ANIMATION_DURATION_MS,
+): Long = durationMs.coerceAtLeast(minDurationMs)
 
 internal fun lyricsWordAnimationProgress(
     positionMs: Long,
     startMs: Long,
     endMs: Long,
+    minDurationMs: Long = MIN_WORD_ANIMATION_DURATION_MS,
 ): Float {
-    val durationMs = lyricsWordAnimationDurationMs(endMs - startMs)
+    val durationMs = lyricsWordAnimationDurationMs(endMs - startMs, minDurationMs)
     return ((positionMs - startMs).toFloat() / durationMs).coerceIn(0f, 1f)
 }

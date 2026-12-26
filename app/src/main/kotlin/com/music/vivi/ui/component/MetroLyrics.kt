@@ -17,8 +17,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +59,8 @@ import com.music.vivi.constants.LyricsRomanizeAsMainKey
 import com.music.vivi.lyrics.LyricsEntry
 import com.music.vivi.lyrics.WordTimestamp
 import com.music.vivi.ui.component.lyrics.words.LyricsAnimationStyle
+import com.music.vivi.ui.component.lyrics.words.MIN_WORD_ANIMATION_DURATION_MS
+import com.music.vivi.ui.component.lyrics.words.LINE_SYNC_WORD_DURATION_MS
 import com.music.vivi.ui.component.lyrics.words.WordLevelLyrics
 import com.music.vivi.ui.screens.settings.LyricsPosition
 import com.music.vivi.utils.rememberPreference
@@ -225,9 +225,10 @@ fun MetroLyricsLine(
         else -> if (isPlusLighter) 0.2f else 0.35f
     }
 
-    // Letra línea por línea (sin tiempo por palabra) y, con Expressive, el "salto" al entrar.
-    val isByLine = isSynced && !entry.isBackground && entry.words.isNullOrEmpty()
-    val usePopIn = isByLine && animationStyle == LyricsAnimationStyle.EXPRESSIVE
+    // Letra línea por línea (sin tiempo por palabra). Con Expressive se anima como en Vivi:
+    // a cada palabra se le da un tiempo propio y la línea entra en ola, con rebote.
+    val isByLine = isSynced && entry.words.isNullOrEmpty()
+    val animateLineSync = isByLine && animationStyle == LyricsAnimationStyle.EXPRESSIVE
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
@@ -235,7 +236,7 @@ fun MetroLyricsLine(
         animationSpec = tween(
             durationMillis = when {
                 !isAutoScrollActive -> 300
-                usePopIn -> if (isActive) 330 else 500
+                animateLineSync -> 300
                 else -> 750
             }
         ),
@@ -246,38 +247,29 @@ fun MetroLyricsLine(
     // Tamaño de línea como Metrolist: siempre activado, sin interruptor en Ajustes
     val lineScaleEnabled = true
     val lineScale by animateFloatAsState(
-        targetValue = if (!lineScaleEnabled || !isSynced || isActive || !isAutoScrollActive || isSelectionModeActive) 1f
-        else if (usePopIn) 0.95f
+        targetValue = if (!lineScaleEnabled || !isSynced || animateLineSync || isActive || !isAutoScrollActive || isSelectionModeActive) 1f
         else when (distanceFromCurrent) {
             0, 1 -> 0.97f
             2, 3 -> 0.93f
             4 -> 0.90f
             else -> 0.85f
         },
-        animationSpec = tween(durationMillis = if (usePopIn) 166 else 800),
+        animationSpec = tween(durationMillis = 800),
         label = "lineScale"
     )
 
-    // Letra línea por línea: al empezar a sonar, el blanco la llena de izquierda a derecha en un instante.
+    // Apple, Braccato, Simple y Sin animación, con letra por línea: al empezar a sonar, el blanco
+    // la llena de izquierda a derecha en un instante.
     // Se decide al componer (no después) para que no se vea un cuadro entero en blanco antes de la pasada.
     val wasActive = remember(entry) { booleanArrayOf(isActive) }
-    // Con Expressive, además, la línea que entra se encoge un poco y vuelve a su tamaño con un resorte.
-    val (sweep, popIn) = remember(entry, isActive) {
+    val sweep = remember(entry, isActive) {
         val justStarted = isActive && !wasActive[0]
         wasActive[0] = isActive
-        Animatable(if (justStarted && isByLine) 0f else 1f) to
-            Animatable(if (justStarted && usePopIn) 0.96f else 1f)
+        val useSweep = isByLine && !entry.isBackground && !animateLineSync
+        Animatable(if (justStarted && useSweep) 0f else 1f)
     }
     LaunchedEffect(sweep) {
         if (sweep.value < 1f) sweep.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
-    }
-    LaunchedEffect(popIn) {
-        if (popIn.value < 1f) {
-            popIn.animateTo(
-                1f,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-            )
-        }
     }
     var textLayout by remember(entry) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -346,8 +338,8 @@ fun MetroLyricsLine(
     fun LyricContent() {
         Column(
             modifier = itemModifier.graphicsLayer {
-                scaleX = lineScale * popIn.value
-                scaleY = lineScale * popIn.value
+                scaleX = lineScale
+                scaleY = lineScale
                 // Cada línea se encoge hacia su lado, para que no se mueva de su margen.
                 transformOrigin = TransformOrigin(
                     when (agentTextAlign) {
@@ -361,8 +353,8 @@ fun MetroLyricsLine(
             horizontalAlignment = agentAlignment
         ) {
             val wordList = entry.words
-            // Letra "por línea": el proveedor no trae tiempo por palabra. No se inventan palabras:
-            // la línea se resalta entera, sin animación palabra por palabra.
+            // Letra "por línea": el proveedor no trae tiempo por palabra. Solo Expressive les calcula
+            // tiempos (180 ms por palabra, 30 ms entre una y otra); los demás resaltan la línea entera.
             val hasRealWordTimings = !wordList.isNullOrEmpty()
             val baseWords: List<WordTimestamp> = if (wordList != null && wordList.isNotEmpty() && (!showRomanized || !romanizeAsMain || !isRomanizedAvailable || mainText == entry.text)) {
                 wordList.mapIndexed { idx, word ->
@@ -377,7 +369,7 @@ fun MetroLyricsLine(
             } else {
                 remember(mainText, entry.time) {
                     val words = mainText.split(Regex("\\s+")).filter { it.isNotBlank() }
-                    val wordDurationSec = 0.18
+                    val wordDurationSec = LINE_SYNC_WORD_DURATION_MS / 1000.0
                     val wordStaggerSec = 0.03
                     val startTimeSec = entry.time / 1000.0
                     words.mapIndexed { idx, wordText ->
@@ -402,7 +394,7 @@ fun MetroLyricsLine(
             val baseLineColor = expressiveAccent.copy(alpha = if (entry.isBackground) focusedAlpha else animatedAlpha)
             
             val lineColorValue = if (isActive) expressiveAccent.copy(alpha = 1f) else baseLineColor
-            if (isSynced && hasRealWordTimings && animationStyle != LyricsAnimationStyle.NONE && effectiveWords.isNotEmpty() &&
+            if (isSynced && (hasRealWordTimings || animateLineSync) && animationStyle != LyricsAnimationStyle.NONE && effectiveWords.isNotEmpty() &&
                 (isActive || distanceFromCurrent <= 3) && mainText.isNotEmpty()
             ) {
                 WordLevelLyrics(
@@ -419,7 +411,8 @@ fun MetroLyricsLine(
                     alignment = agentTextAlign,
                     textMeasurer = textMeasurer,
                     isPlaying = isPlaying,
-                    animationStyle = animationStyle
+                    animationStyle = animationStyle,
+                    minWordDurationMs = if (animateLineSync) LINE_SYNC_WORD_DURATION_MS else MIN_WORD_ANIMATION_DURATION_MS
                 )
             } else {
                 val sweeping = sweep.value < 1f
