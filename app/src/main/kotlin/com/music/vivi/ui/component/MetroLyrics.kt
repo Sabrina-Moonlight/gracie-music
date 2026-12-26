@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -223,10 +225,20 @@ fun MetroLyricsLine(
         else -> if (isPlusLighter) 0.2f else 0.35f
     }
 
+    // Letra línea por línea (sin tiempo por palabra) y, con Expressive, el "salto" al entrar.
+    val isByLine = isSynced && !entry.isBackground && entry.words.isNullOrEmpty()
+    val usePopIn = isByLine && animationStyle == LyricsAnimationStyle.EXPRESSIVE
+
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
         // Al avanzar la canción el brillo cambia al ritmo de la subida; al deslizar, rápido
-        animationSpec = tween(durationMillis = if (isAutoScrollActive) 750 else 300),
+        animationSpec = tween(
+            durationMillis = when {
+                !isAutoScrollActive -> 300
+                usePopIn -> if (isActive) 330 else 500
+                else -> 750
+            }
+        ),
         label = "lineAlpha"
     )
 
@@ -235,27 +247,37 @@ fun MetroLyricsLine(
     val lineScaleEnabled = true
     val lineScale by animateFloatAsState(
         targetValue = if (!lineScaleEnabled || !isSynced || isActive || !isAutoScrollActive || isSelectionModeActive) 1f
+        else if (usePopIn) 0.95f
         else when (distanceFromCurrent) {
             0, 1 -> 0.97f
             2, 3 -> 0.93f
             4 -> 0.90f
             else -> 0.85f
         },
-        animationSpec = tween(durationMillis = 800),
+        animationSpec = tween(durationMillis = if (usePopIn) 166 else 800),
         label = "lineScale"
     )
 
     // Letra línea por línea: al empezar a sonar, el blanco la llena de izquierda a derecha en un instante.
     // Se decide al componer (no después) para que no se vea un cuadro entero en blanco antes de la pasada.
     val wasActive = remember(entry) { booleanArrayOf(isActive) }
-    val sweep = remember(entry, isActive) {
+    // Con Expressive, además, la línea que entra se encoge un poco y vuelve a su tamaño con un resorte.
+    val (sweep, popIn) = remember(entry, isActive) {
         val justStarted = isActive && !wasActive[0]
         wasActive[0] = isActive
-        val byLine = isSynced && !entry.isBackground && entry.words.isNullOrEmpty()
-        Animatable(if (justStarted && byLine) 0f else 1f)
+        Animatable(if (justStarted && isByLine) 0f else 1f) to
+            Animatable(if (justStarted && usePopIn) 0.96f else 1f)
     }
     LaunchedEffect(sweep) {
         if (sweep.value < 1f) sweep.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(popIn) {
+        if (popIn.value < 1f) {
+            popIn.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
     }
     var textLayout by remember(entry) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -324,8 +346,8 @@ fun MetroLyricsLine(
     fun LyricContent() {
         Column(
             modifier = itemModifier.graphicsLayer {
-                scaleX = lineScale
-                scaleY = lineScale
+                scaleX = lineScale * popIn.value
+                scaleY = lineScale * popIn.value
                 // Cada línea se encoge hacia su lado, para que no se mueva de su margen.
                 transformOrigin = TransformOrigin(
                     when (agentTextAlign) {
