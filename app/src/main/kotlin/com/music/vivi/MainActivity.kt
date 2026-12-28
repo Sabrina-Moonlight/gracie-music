@@ -644,6 +644,15 @@ class MainActivity : ComponentActivity() {
                 val navHazeState = if ((frostedNavBar && !showRail) || frostedMiniPlayer) rememberHazeState() else null
                 val barsHazeState = navHazeState.takeIf { frostedNavBar && !showRail }
 
+                // Blur de abajo en toda la app. Con la barra normal visible no hace falta: ella ya es esmerilada.
+                // Se excluyen las pantallas con botones o campos de texto pegados al borde inferior.
+                val showBottomBlur = barsHazeState != null &&
+                    (floatingNav || !shouldShowNavigationBar) &&
+                    currentRoute !in setOf(
+                        "wrapped", "update", "login", "listen_together/chat",
+                        "settings/discord/login", "settings/integrations/spotify/login",
+                    )
+
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
                 } else {
@@ -677,14 +686,17 @@ class MainActivity : ComponentActivity() {
                     shouldShowNavigationBar,
                     playerBottomSheetState.isDismissed,
                     showRail,
-                    extraSnackbarHeight
+                    extraSnackbarHeight,
+                    showBottomBlur
                 ) {
                     var bottom = bottomInset
                     if (shouldShowNavigationBar && !showRail) {
                         bottom += NavigationBarHeight
                     }
                     bottom += extraSnackbarHeight
-                    if (!playerBottomSheetState.isDismissed) bottom += MiniPlayerHeight
+                    // Sin barra ni mini reproductor, deja hueco para que el final de la lista no quede bajo el blur
+                    val blurNeedsRoom = showBottomBlur && !shouldShowNavigationBar
+                    if (!playerBottomSheetState.isDismissed || blurNeedsRoom) bottom += MiniPlayerHeight
                     windowsInsets
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                         .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -1056,8 +1068,8 @@ class MainActivity : ComponentActivity() {
 
                             if (!showRail && currentRoute != "wrapped" && currentRoute != "update") {
                                 Box {
-                                    // Degradado difuminado bajo la barra flotante, como en Vivi
-                                    if (floatingNav && barsHazeState != null) {
+                                    // Degradado difuminado en el borde inferior, como en Vivi
+                                    if (showBottomBlur && barsHazeState != null) {
                                         val rampEnd = (78f / (bottomInset.value + 78f)).coerceIn(0.4f, 1f)
                                         val backdropRadius = with(LocalDensity.current) { 60f.toDp() }
                                         val backdropStyle = remember(backdropRadius, rampEnd) {
@@ -1079,15 +1091,9 @@ class MainActivity : ComponentActivity() {
                                                 .fillMaxWidth()
                                                 .height(bottomInset + 78.dp)
                                                 .graphicsLayer {
-                                                    val navBarHeightPx = navigationBarHeight.toPx()
-                                                    val totalHeightPx = navBarTotalHeight.toPx()
-                                                    translationY = if (navBarHeightPx == 0f) {
-                                                        totalHeightPx
-                                                    } else {
-                                                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                                                        totalHeightPx * progress +
-                                                            totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
-                                                    }
+                                                    // Se queda fijo aunque la barra se oculte; solo baja al abrir el reproductor
+                                                    translationY = navBarTotalHeight.toPx() *
+                                                        playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                 }
                                                 .hazeBlur(input = HazeInput.Sources(barsHazeState), style = backdropStyle)
                                                 .background(
@@ -1173,7 +1179,7 @@ class MainActivity : ComponentActivity() {
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress
                                                 // A frosted bar already covers the system inset; an opaque strip would hide it
-                                                val frostedInset = barsHazeState != null && shouldShowNavigationBar
+                                                val frostedInset = barsHazeState != null && (shouldShowNavigationBar || showBottomBlur)
                                                 alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav || frostedInset) 0f else 1f
                                             }
                                             .background(baseBg)

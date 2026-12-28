@@ -136,13 +136,14 @@ object YouLyPlus {
         }
     }
 
-    /** True si la letra tiene al menos dos tiempos de línea distintos (no todo en 00:00). */
+    /** True si los tiempos de línea sirven: varios distintos, no casi todos en 00:00. */
     private fun String.hasRealTiming(): Boolean {
         val starts = LINE_START.findAll(this).map {
             val (m, sec, frac) = it.destructured
             m.toLong() * 60_000L + sec.toLong() * 1000L + (frac.padEnd(3, '0').take(3).toLongOrNull() ?: 0L)
-        }.toSet()
-        return starts.size >= 2
+        }.toList()
+        val distinct = starts.toSet().size
+        return distinct >= 2 && distinct * 2 >= starts.size
     }
 
     private val LINE_START = Regex("""^\[(\d+):(\d{2})(?:[.:](\d+))?]""", RegexOption.MULTILINE)
@@ -163,9 +164,12 @@ object YouLyPlus {
     // ---- Conversión a LRC (con tiempo por sílaba si el servidor lo trae) ----
 
     private fun LyricsResponse.toLrc(): String? {
-        syncedLyrics?.takeIf { it.isNotBlank() }?.let { return it }
+        val synced = syncedLyrics?.takeIf { it.isNotBlank() }
+        if (synced != null && synced.hasRealTiming()) return synced
+        // Si ese campo viene roto, la lista de líneas puede traer los tiempos buenos.
         val fromLines = lyrics?.takeIf { it.isNotEmpty() }?.let { linesToLrc(it) }
-        return fromLines ?: plainLyrics?.takeIf { it.isNotBlank() }
+        if (fromLines != null && fromLines.hasRealTiming()) return fromLines
+        return synced ?: fromLines ?: plainLyrics?.takeIf { it.isNotBlank() }
     }
 
     private fun linesToLrc(lines: List<LyricLine>): String? {

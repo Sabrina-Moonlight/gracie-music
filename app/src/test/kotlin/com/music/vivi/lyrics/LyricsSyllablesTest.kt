@@ -85,7 +85,7 @@ class LyricsSyllablesTest {
     /** Vocales que se separan (ra-di-us, a-li-en, au-di-ence, gi-ant, i-de-al), "-ingly", "-iest" y str/spr. */
     @Test
     fun hiatusAndEndings() = check(
-        "ra-di-us", "me-di-um", "mu-se-um", "a-li-en", "au-di-ence", "gi-ant", "i-de-al", "the-a-ter",
+        "ra-dius", "me-dium", "mu-se-um", "a-lien", "au-dience", "gi-ant", "i-de-al", "the-a-ter",
         "ac-cor-ding-ly", "a-ma-zing-ly", "hap-pi-est", "con-struct", "in-spire", "ab-stract",
         "mis-tress", "mon-ster", "priest", "friend", "client", "sci-ence", "pa-tient",
     )
@@ -142,7 +142,7 @@ class LyricsSyllablesTest {
     /** Jerga y nombres. */
     @Test
     fun slangAndNames() = check(
-        "shoul-da", "coul-da", "woul-da", "migh-ta", "gran-de", "lou-is", "so-phi-a", "flo-ri-da", "no-ah", "ry-an",
+        "shoul-da", "coul-da", "woul-da", "migh-ta", "gran-de", "lou-is", "so-phia", "flo-ri-da", "no-ah", "ry-an",
     )
 
     /** Ninguna "y" sola al final: moo-dy, lu-cky, cat-chy. */
@@ -150,4 +150,26 @@ class LyricsSyllablesTest {
     fun noLoneY() = check(
         "moo-dy", "gree-dy", "hea-vy", "lu-cky", "tri-cky", "stor-my", "rai-ny", "cat-chy", "eigh-ty", "gal-le-ry",
     )
+
+    /** Reportadas: "ria", "vio", "pia" suenan en una sola sílaba. */
+    @Test
+    fun iPlusVowelStaysTogether() = check(
+        "glo-ria", "ma-ria", "vio-let", "vio-lin", "pia-no", "vio", "lion", "ra-dio", "hap-pi-er", "di-et", "sci-ence", "tri-umph",
+    )
+
+    /** Si el proveedor ya las manda partidas (vi|o), se juntan con sus tiempos, en cualquier idioma. */
+    @Test
+    fun providerPiecesAreJoined() {
+        val words = listOf(
+            WordTimestamp("vi", 1.0, 1.3, hasTrailingSpace = false),
+            WordTimestamp("o", 1.3, 1.8),
+            WordTimestamp("rí", 2.0, 2.4, hasTrailingSpace = false),
+            WordTimestamp("a", 2.4, 2.9),
+        )
+        val out = LyricsSyllables.apply(listOf(LyricsEntry(1000L, "vio ría", words))).first().words!!
+        assertEquals(listOf("vio", "rí", "a"), out.map { it.text })
+        assertEquals(1.0, out[0].startTime, 0.001)
+        assertEquals(1.8, out[0].endTime, 0.001)
+        assertEquals(true, out[0].hasTrailingSpace)
+    }
 }

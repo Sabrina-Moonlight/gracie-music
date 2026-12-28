@@ -760,11 +760,15 @@ fun SelectionMediaMetadataMenu(
                                 database.query {
                                     if (allLiked) {
                                         songSelection.forEach { song ->
-                                            update(song.toSongEntity().toggleLike())
+                                            // Parte de lo ya guardado para no borrar el offset de letras ni el historial
+                                            val saved = getSongByIdBlocking(song.id)?.song?.copy(liked = song.liked)
+                                            update((saved ?: song.toSongEntity()).toggleLike())
                                         }
                                     } else {
                                         songSelection.filter { !it.liked }.forEach { song ->
-                                            update(song.toSongEntity().toggleLike())
+                                            // Parte de lo ya guardado para no borrar el offset de letras ni el historial
+                                            val saved = getSongByIdBlocking(song.id)?.song?.copy(liked = song.liked)
+                                            update((saved ?: song.toSongEntity()).toggleLike())
                                         }
                                     }
                                 }

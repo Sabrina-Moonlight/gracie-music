@@ -296,7 +296,11 @@ fun LyricsV2(
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val globalLyricsOffset by rememberPreference(com.music.vivi.constants.LyricsGlobalOffsetKey, 0)
     // Como Metrolist: ajuste de la canción + ajuste global.
-    val lyricsOffset = (currentSong?.song?.lyricsOffset ?: 0).toLong() + DefaultLyricsOffsetMs + globalLyricsOffset
+    // Es un estado "vivo": los bucles de sincronía leen siempre el valor actual, no el que había
+    // al arrancar (el ajuste de la canción llega de la base de datos un momento después).
+    val lyricsOffset by rememberUpdatedState(
+        (currentSong?.song?.lyricsOffset ?: 0).toLong() + DefaultLyricsOffsetMs + globalLyricsOffset
+    )
     val showRomanized = currentSong?.song?.romanizeLyrics ?: true
 
     // Ajuste de sílabas con el audio: se saca el volumen de la voz de la canción si ya está completa en caché
@@ -827,6 +831,7 @@ fun LyricsV2(
                     var lastPlayerPos = playerConnection.player.currentPosition
                     var lastUpdateTime = System.currentTimeMillis()
                     var lastPlaybackPosition = lastPlayerPos
+                    var lastOffset = lyricsOffset
                     val hasWordTimings = lines.any { !it.words.isNullOrEmpty() }
 
                     // Puerta de audio: tras un salto (barra soltada, anterior/siguiente, cambio de
@@ -984,7 +989,10 @@ fun LyricsV2(
 
                         // Detect seek backwards or slider scrub
                         // Cualquier salto (atrás o adelante, anterior/siguiente, volver de segundo plano).
-                        val isBackwardSeek = kotlin.math.abs(position - lastPlaybackPosition) > 1500L
+                        // Cambiar el offset cuenta como salto: la lista también debe poder volver atrás.
+                        val isBackwardSeek = kotlin.math.abs(position - lastPlaybackPosition) > 1500L ||
+                            lyricsOffset != lastOffset
+                        lastOffset = lyricsOffset
                         if (isSeeking || isBackwardSeek) {
                             lastMainMaxSeen = scrollMax
                             if (scrollMax != -1) {

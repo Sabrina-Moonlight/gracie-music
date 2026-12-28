@@ -13,6 +13,7 @@ import java.text.Normalizer
  *
  * - Solo inglés: toda palabra se corta con reglas de inglés. Si la canción no es inglesa, no se toca.
  * - Solo palabras "enteras": si el proveedor ya partió la palabra en sílabas, no se toca.
+ * - "i" + vocal tras consonante (ria, vio, pia) suena junta: no se corta, ni aunque venga así del proveedor.
  * - El tiempo de la palabra se reparte entre sus sílabas según el tamaño de cada una.
  */
 object LyricsSyllables {
@@ -34,7 +35,51 @@ object LyricsSyllables {
         if (!enabled) return entries
         // Con el audio a mano, primero se recortan los finales de palabra que se estiraron sobre una pausa
         val env = audioEnvelope
-        return splitAll(if (env != null) trimStretchedEnds(entries, env) else entries)
+        val joined = joinGlides(entries)
+        return splitAll(if (env != null) trimStretchedEnds(joined, env) else joined)
+    }
+
+    /**
+     * Junta los trozos que el proveedor partió entre una "i" y su vocal (vi|o -> vio, glo|ri|a -> glo|ria),
+     * en cualquier idioma. Conserva el inicio del primer trozo y el fin del segundo.
+     */
+    private fun joinGlides(entries: List<LyricsEntry>): List<LyricsEntry> {
+        return entries.map { entry ->
+            val words = entry.words ?: return@map entry
+            val out = ArrayList<WordTimestamp>(words.size)
+            var word = "" // lo que va de la palabra actual
+            for (next in words) {
+                val prev = out.lastOrNull()?.takeIf { !it.hasTrailingSpace }
+                if (prev == null) word = ""
+                val at = word.length
+                word += next.text
+                if (prev != null && !prev.isLineTimed && !next.isLineTimed &&
+                    prev.isBackground == next.isBackground && isGlide(word, at - 1)
+                ) {
+                    out[out.lastIndex] = prev.copy(
+                        text = prev.text + next.text,
+                        endTime = next.endTime,
+                        hasTrailingSpace = next.hasTrailingSpace,
+                    )
+                } else {
+                    out.add(next)
+                }
+            }
+            if (out.size == words.size) entry else entry.copy(words = out)
+        }
+    }
+
+    /**
+     * ¿La "i" de la posición [i] se canta junta con la vocal que sigue? Solo tras consonante y sin tilde
+     * ("rí-a" sí son dos). Con "e" solo en "-ien" (a-lien, au-dience), no en di-et, sci-ence ni hap-pi-er.
+     */
+    private fun isGlide(word: String, i: Int): Boolean {
+        if (i < 1 || i + 1 >= word.length) return false
+        val w = word.lowercase()
+        val before = w[i - 1]
+        if (w[i] != 'i' || !before.isLetter() || before in "aeiouáéíóúü" || w.startsWith("giant") || w.startsWith("triumph")) return false
+        if (w[i + 1] in "aouáóú") return true
+        return before !in "cs" && IEN_END_REGEX.matches(w.substring(i).trimEnd { !it.isLetter() })
     }
 
     /**
@@ -701,8 +746,9 @@ object LyricsSyllables {
 
     /** Posiciones (dentro de la palabra) donde se corta. Vacío si es de una sola sílaba. */
     internal fun syllableCuts(core: String, es: Boolean): List<Int> {
-        val cuts = baseCuts(core, es)
-        return if (es) cuts else spokenEndings(core.lowercase().replace('’', '\''), cuts)
+        val base = baseCuts(core, es)
+        val cuts = if (es) base else spokenEndings(core.lowercase().replace('’', '\''), base)
+        return cuts.filterNot { isGlide(core, it - 1) }
     }
 
     /**

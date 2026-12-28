@@ -269,15 +269,16 @@ object Paxsenix {
         val topScore = scoredResults.first().second
 
         for ((result, score) in scoredResults.take(10)) {
-            if (topScore - score > 15.0 || (bestLyrics != null && score < bestScore)) break
+            // Con una sincronizada ya basta la mejor coincidencia; si es plana, se sigue mirando.
+            if (topScore - score > 15.0 || (bestQuality >= 2 && score < bestScore)) break
             val lyrics = fetchLyricsForTrack(result.id).getOrNull()?.takeIf { it.isNotEmpty() } ?: continue
             val quality = getQuality(lyrics)
-            if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
+            if (bestLyrics == null || (quality > bestQuality && (score == bestScore || bestQuality < 2))) {
                 bestQuality = quality
                 bestScore = score
                 bestLyrics = lyrics
             }
-            if (bestQuality == 3 && bestScore == topScore) break
+            if (bestQuality == 3) break
         }
         bestLyrics ?: throw IllegalStateException("No lyrics available from Paxsenix")
     }
@@ -305,10 +306,13 @@ object Paxsenix {
         if (lrc.isBlank()) return 0
         val hasWordTimings = (lrc.contains("<") && lrc.contains(">") && (lrc.contains("|") || lrc.contains(":"))) ||
             lrc.contains(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>"))
-        if (hasWordTimings) return 3
+        val wordStamps = Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>").findAll(lrc).map { it.value }.toList()
+        if (hasWordTimings && (wordStamps.isEmpty() || wordStamps.toSet().size * 2 >= wordStamps.size)) return 3
         val hasLineTimings = lrc.contains(Regex("\\[\\d\\d:\\d\\d\\.\\d{2,3}\\]")) ||
             lrc.contains(Regex("^\\[bg:.*\\]", RegexOption.MULTILINE))
-        if (hasLineTimings) return 2
+        // Todo en 00:00 (o casi) cuenta como texto sin tiempos.
+        val stamps = Regex("^\\[\\d\\d:\\d\\d\\.\\d{2,3}]", RegexOption.MULTILINE).findAll(lrc).map { it.value }.toList()
+        if (hasLineTimings && (stamps.size < 2 || stamps.toSet().size * 2 >= stamps.size)) return 2
         return 1
     }
 

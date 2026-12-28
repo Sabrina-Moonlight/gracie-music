@@ -394,6 +394,12 @@ constructor(
             }
             if (saved == null || lyricsHelper.isBetterSynced(result.lyrics, saved)) {
                 database.query { upsert(LyricsEntity(songId, result.lyrics, result.provider)) }
+            } else {
+                // No hay mejor: al menos se le quitan los tiempos rotos a la que había.
+                val cleaned = lyricsHelper.withoutBrokenTiming(saved, metadata.duration)
+                if (cleaned != saved) {
+                    database.query { upsert(LyricsEntity(songId, cleaned, existing?.provider ?: result.provider)) }
+                }
             }
             return true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -428,9 +434,17 @@ constructor(
     private suspend fun downloadLyricsFor(songId: String) {
         try {
             val existing = database.lyrics(songId).first()
-            if (existing != null && existing.lyrics != LyricsEntity.LYRICS_NOT_FOUND) return
             val song = database.getSongByIdBlocking(songId) ?: return
             val metadata = song.toMediaMetadata()
+            if (existing != null && existing.lyrics != LyricsEntity.LYRICS_NOT_FOUND) {
+                // La que ya había solo se conserva sin buscar si es válida o es obra de la persona.
+                if (existing.provider != "Manual" && existing.translatedLyrics.isBlank() &&
+                    !lyricsHelper.isValidSynced(existing.lyrics, metadata.duration)
+                ) {
+                    improveSavedLyrics(songId)
+                }
+                return
+            }
             if (metadata.title.isBlank() || metadata.artists.isEmpty()) return
             val result = lyricsHelper.getLyricsInProviderOrder(metadata)
             if (result.lyrics.isBlank() || result.lyrics == LyricsEntity.LYRICS_NOT_FOUND) return
@@ -447,7 +461,8 @@ constructor(
         const val OLD_DOWNLOADS_PAUSE_MS = 1_000L
         // Menos que el máximo que guarda LyricsAudioEnvelopeStore, para no borrar y rehacer sin fin.
         const val MAX_OLD_DOWNLOADS = 800
-        const val OLD_LYRICS_PREFS = "old_downloads_lyrics"
+        // "_v2": las descargas ya revisadas se revisan otra vez con el filtro de letras rotas.
+        const val OLD_LYRICS_PREFS = "old_downloads_lyrics_v2"
     }
 
     private fun Throwable?.isExpiredStreamError(): Boolean {
