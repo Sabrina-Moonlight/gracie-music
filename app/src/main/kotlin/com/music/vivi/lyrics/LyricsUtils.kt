@@ -405,6 +405,21 @@ object LyricsUtils {
         return LyricsSyllables.apply(parseTimedLyrics(lyrics))
     }
 
+    /**
+     * Igual que [parseLyrics] pero fijando los ajustes de sílabas. Va con candado porque se llama
+     * fuera del hilo de la pantalla y esos ajustes son compartidos: así no se cruzan dos canciones.
+     */
+    @Synchronized
+    fun parseLyrics(lyrics: String, syllables: Boolean, envelope: AudioEnvelope?): List<LyricsEntry> {
+        LyricsSyllables.enabled = syllables
+        LyricsSyllables.audioEnvelope = envelope
+        return try {
+            parseLyrics(lyrics)
+        } finally {
+            LyricsSyllables.audioEnvelope = null
+        }
+    }
+
     private fun parseTimedLyrics(lyrics: String): List<LyricsEntry> {
         // Unescape JSON string if needed
         val unescapedLyrics = lyrics

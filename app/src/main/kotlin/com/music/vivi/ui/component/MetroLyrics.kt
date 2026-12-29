@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -159,7 +158,7 @@ private fun DrawScope.drawLineSweep(layout: TextLayoutResult, progress: Float, c
 fun MetroLyricsLine(
     entry: LyricsEntry,
     nextEntryTime: Long?,
-    effectivePlaybackPosition: Long,
+    playbackPosition: () -> Long,
     lyricsOffset: Long = 0L,
     isSynced: Boolean,
     isActive: Boolean,
@@ -184,13 +183,12 @@ fun MetroLyricsLine(
     val textMeasurer = rememberTextMeasurer()
     val playerConnection = LocalPlayerConnection.current
     val isPlaying by (playerConnection?.isPlaying ?: remember { MutableStateFlow(true) }).collectAsState()
-    val latestPosition by rememberUpdatedState(effectivePlaybackPosition)
     val clock = remember(playerConnection) { playerConnection?.let { LyricsPlayerClock(it.player) } }
-    // Se lee latestPosition (estado de Compose) para que Apple/Simple recalculen la palabra activa
+    // Se lee playbackPosition (estado de Compose) para que Apple/Simple recalculen la palabra activa
     // en cada cuadro: sin eso, el reloj directo del reproductor no avisa de cambios y la sílaba
     // activa nunca se actualizaba. El reloj sigue dando la posición suave.
     val positionProvider: () -> Long = {
-        val stateBased = latestPosition
+        val stateBased = playbackPosition()
         clock?.now()?.plus(lyricsOffset) ?: stateBased
     }
     

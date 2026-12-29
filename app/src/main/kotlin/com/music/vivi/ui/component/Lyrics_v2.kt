@@ -38,7 +38,6 @@ import com.music.vivi.lyrics.LyricsEntry
 import com.music.vivi.lyrics.AudioEnvelope
 import com.music.vivi.lyrics.AudioEnvelopeLoad
 import com.music.vivi.lyrics.LyricsAudioEnvelopeStore
-import com.music.vivi.lyrics.LyricsSyllables
 import com.music.vivi.lyrics.LyricsUtils
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.ui.component.MetroLyricsLine
@@ -97,6 +96,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
@@ -385,34 +385,20 @@ fun LyricsV2(
         }
     }
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        when {
-            lyrics == null -> {
-                ContainedLoadingIndicator()
-            }
-
-            lyrics == LYRICS_NOT_FOUND -> {
-                Text(
-                    text = "Lyrics not found",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = adaptivePrimary.copy(alpha = 0.5f)
-                )
-            }
-
-            else -> {
-                val lines = remember(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong, activeEnvelope) {
+    // La letra se arma fuera del hilo de la pantalla: partir en sílabas toda la canción ahí congelaba
+    // la app al abrir las letras o cambiar de canción. Se guarda junto al texto del que salió para no
+    // mostrar las líneas de otra canción; si solo cambia un ajuste, se ven las anteriores mientras tanto.
+    var builtLines by remember { mutableStateOf<Pair<String, List<LyricsEntry>>?>(null) }
+    LaunchedEffect(lyrics, coroutineScope, lyricsAutoSyllables, syllablesOffForSong, activeEnvelope) {
+        if (lyrics == null || lyrics == LYRICS_NOT_FOUND) return@LaunchedEffect
+        builtLines = lyrics to withContext(Dispatchers.Default) {
                   try {
                     if (lyrics.startsWith("[")) {
-                        LyricsSyllables.enabled = lyricsAutoSyllables && !syllablesOffForSong
-                        LyricsSyllables.audioEnvelope = activeEnvelope
-                        val parsedLines = try {
-                            LyricsUtils.parseLyrics(lyrics)
-                        } finally {
-                            LyricsSyllables.audioEnvelope = null
-                        }
+                        val parsedLines = LyricsUtils.parseLyrics(
+                            lyrics,
+                            lyricsAutoSyllables && !syllablesOffForSong,
+                            activeEnvelope
+                        )
 
                         val isUrduSong = LyricsUtils.isUrduSong(lyrics)
                         val isRussianLyrics = romanizeRussianLyrics && !romanizeCyrillicByLine && LyricsUtils.isRussian(lyrics)
@@ -538,8 +524,30 @@ fun LyricsV2(
                       com.music.vivi.utils.reportException(e)
                       emptyList()
                   }
-                }
-                
+        }
+    }
+    val lines = builtLines?.takeIf { it.first == lyrics }?.second
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            lyrics == null -> {
+                ContainedLoadingIndicator()
+            }
+
+            lyrics == LYRICS_NOT_FOUND -> {
+                Text(
+                    text = "Lyrics not found",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = adaptivePrimary.copy(alpha = 0.5f)
+                )
+            }
+
+            lines == null -> Unit // armándose (una fracción de segundo)
+
+            else -> {
                 // Aplica la curva de audio nueva sin que se note: solo en pausa, al abrir la pantalla,
                 // al empezar la canción o en un hueco sin letra. Si no hay momento, queda para la próxima vez.
                 LaunchedEffect(audioEnvelope, lines) {
@@ -657,12 +665,14 @@ fun LyricsV2(
                     return
                 }
 
-                val initialPos = remember { positionProvider() }
+                val initialPos = remember { Snapshot.withoutReadObservation { positionProvider() } }
                 val initialActiveLine = remember(lines, initialPos, lyricsOffset) {
                     lineForPosition(lines, initialPos + lyricsOffset, lyricsByRealTiming)
                 }
                 var currentPlaybackPosition by remember { mutableLongStateOf(initialPos) }
                 var currentLineIndex by remember { mutableIntStateOf(initialActiveLine) }
+                // Cada línea lee la posición solo si la necesita (la que se está animando)
+                val linePosition = remember<() -> Long> { { currentPlaybackPosition + lyricsOffset } }
                 var activeLineIndices by remember {
                     mutableStateOf(if (lines.isNotEmpty()) LyricsUtils.findActiveLineIndices(lines, initialPos + lyricsOffset, lyricsByRealTiming) else emptySet())
                 }
@@ -738,7 +748,7 @@ fun LyricsV2(
                     result
                 }
 
-                val activeListIndex by remember(mergedLyricsList, deferredCurrentLineIndex, currentPlaybackPosition) {
+                val activeListIndex by remember(mergedLyricsList) {
                     derivedStateOf {
                         val activeIndicatorIndex = mergedLyricsList.indexOfFirst {
                             it is LyricsListItemV2.Indicator &&
@@ -1397,7 +1407,10 @@ fun LyricsV2(
                                         }
                                         .layout { measurable, constraints ->
                                             val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
-                                            itemHeights[listIndex] = placeable.height
+                                            // Solo se anota si cambió, para no volver a dibujar todo sin motivo
+                                            if (Snapshot.withoutReadObservation { itemHeights[listIndex] } != placeable.height) {
+                                                itemHeights[listIndex] = placeable.height
+                                            }
                                             layout(placeable.width, 0) {
                                                 placeable.place(0, 0)
                                             }
@@ -1409,15 +1422,15 @@ fun LyricsV2(
                                             val index = listItem.index
                                             val line = listItem.entry
                                             val isSelected = selectedIndices.contains(index)
-                                            val effectivePlaybackPosition = currentPlaybackPosition + lyricsOffset
-
                                             val pairedMainLineIndex = if (line.isBackground) {
                                                 (index - 1 downTo 0).firstOrNull { lines.getOrNull(it)?.isBackground == false } ?: -1
                                             } else -1
-                                            val isInGapWithMain = if (line.isBackground && pairedMainLineIndex != -1) {
-                                                val pairedMainLine = lines[pairedMainLineIndex]
-                                                effectivePlaybackPosition >= pairedMainLine.time && effectivePlaybackPosition <= line.time
-                                            } else false
+                                            val isInGapWithMain by remember(lines, index) {
+                                                derivedStateOf {
+                                                    line.isBackground && pairedMainLineIndex != -1 &&
+                                                        linePosition() in lines[pairedMainLineIndex].time..line.time
+                                                }
+                                            }
                                             val bgVisibleNow = !line.isBackground || (
                                                 activeLineIndices.contains(pairedMainLineIndex) ||
                                                 activeLineIndices.contains(index) ||
@@ -1429,7 +1442,7 @@ fun LyricsV2(
                                             MetroLyricsLine(
                                                 entry = line,
                                                 nextEntryTime = lines.getOrNull(index + 1)?.time,
-                                                effectivePlaybackPosition = effectivePlaybackPosition,
+                                                playbackPosition = linePosition,
                                                 lyricsOffset = lyricsOffset,
                                                 isSynced = true,
                                                 // La voz de fondo se ilumina cuando suena ella o su línea principal (como en Metrolist).
@@ -1465,9 +1478,12 @@ fun LyricsV2(
                                         }
 
                                         is LyricsListItemV2.Indicator -> {
-                                            val indicatorVisible = isAutoScrollEnabled &&
-                                                currentPlaybackPosition >= listItem.gapStartMs &&
-                                                currentPlaybackPosition <= listItem.gapEndMs - 650L
+                                            val isInIndicatorGap by remember(listItem) {
+                                                derivedStateOf {
+                                                    currentPlaybackPosition in listItem.gapStartMs..(listItem.gapEndMs - 650L)
+                                                }
+                                            }
+                                            val indicatorVisible = isAutoScrollEnabled && isInIndicatorGap
                                             IntervalIndicator(
                                                 gapStartMs = listItem.gapStartMs,
                                                 gapEndMs = listItem.gapEndMs - 650L,
@@ -1551,11 +1567,9 @@ fun LyricsV2(
 
     if (showShareSheet && mediaMetadata != null) {
         val rawLyrics = currentLyrics?.lyrics
-        val lines = remember(rawLyrics) {
-            rawLyrics?.let { LyricsUtils.parseLyrics(it) } ?: emptyList()
-        }
+        val shareLines = lines.orEmpty()
         val selectedLyricsText = selectedIndices.sorted()
-            .mapNotNull { lines.getOrNull(it)?.text }
+            .mapNotNull { shareLines.getOrNull(it)?.text }
             .joinToString("\n")
 
         LyricsShareBottomSheet(

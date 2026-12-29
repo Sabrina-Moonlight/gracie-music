@@ -458,7 +458,8 @@ constructor(
 
     private companion object {
         const val OLD_DOWNLOADS_START_DELAY_MS = 30_000L
-        const val OLD_DOWNLOADS_PAUSE_MS = 1_000L
+        // Analizar audio gasta procesador y batería: se descansa entre canciones para no frenar la app.
+        const val OLD_DOWNLOADS_PAUSE_MS = 10_000L
         // Menos que el máximo que guarda LyricsAudioEnvelopeStore, para no borrar y rehacer sin fin.
         const val MAX_OLD_DOWNLOADS = 800
         // "_v2": las descargas ya revisadas se revisan otra vez con el filtro de letras rotas.
