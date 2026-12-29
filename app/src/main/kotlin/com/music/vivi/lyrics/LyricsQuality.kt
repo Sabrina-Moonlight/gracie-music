@@ -22,7 +22,7 @@ object LyricsQuality {
     private val TIMED_LINE = Regex("""^((?:\[\d{1,2}:\d{2}\.\d{2,3}] ?)+)(.*)$""")
     private val LINE_STAMP = Regex("""\[(\d{1,2}):(\d{2})\.(\d{2,3})]""")
     private val WORD_STAMP = Regex("""<(\d{1,2}):(\d{2})\.(\d{2,3})>""")
-    private val ANY_TAG = Regex("""<[^>]*>|\{[^}]*}""")
+    private val ANY_TAG = Regex("""<[^>]*>|\{[^}]*\}""")
     private val METADATA = Regex("""^\[[A-Za-z#]+:.*]$""")
 
     /** [durationSec] es la duración de la canción; 0 o menos si no se sabe. */
