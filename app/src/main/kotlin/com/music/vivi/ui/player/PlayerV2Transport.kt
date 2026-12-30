@@ -5,6 +5,7 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,7 +72,7 @@ internal fun PlayerV2Transport(
             } else if (ended) {
                 Image(
                     painter = painterResource(R.drawable.replay),
-                    contentDescription = "Replay",
+                    contentDescription = stringResource(R.string.replay_cd),
                     colorFilter = ColorFilter.tint(color),
                     modifier = Modifier.size(44.dp),
                 )

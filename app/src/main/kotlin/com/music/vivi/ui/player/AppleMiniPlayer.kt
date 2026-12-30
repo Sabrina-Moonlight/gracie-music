@@ -346,7 +346,7 @@ fun AppleMiniPlayer(
                 if (isCasting) {
                     Icon(
                         painter = painterResource(R.drawable.cast_connected),
-                        contentDescription = "Casting",
+                        contentDescription = stringResource(R.string.casting_cd),
                         tint = primaryColor,
                         modifier = Modifier.size(20.dp)
                     )
@@ -409,7 +409,7 @@ fun AppleMiniPlayer(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.apple_skip_next),
-                        contentDescription = "Next",
+                        contentDescription = stringResource(R.string.next),
                         tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.3f),
                         modifier = Modifier.size(28.dp)
                     )

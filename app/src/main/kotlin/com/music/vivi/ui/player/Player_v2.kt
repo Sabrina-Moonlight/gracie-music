@@ -464,7 +464,7 @@ fun PlayerV2(
                 IconButton(onClick = playerConnection::toggleLike, modifier = Modifier.size(40.dp)) {
                     Icon(
                         painter = painterResource(if (isLiked) R.drawable.star_filled_liked else R.drawable.star_like),
-                        contentDescription = "Like",
+                        contentDescription = stringResource(R.string.like),
                         tint = adaptivePrimary,
                         modifier = Modifier.size(24.dp)
                     )
@@ -506,7 +506,7 @@ fun PlayerV2(
                 ) {
                     Icon(
                         painter = painterResource(if (inCover) R.drawable.more_horiz else R.drawable.more_vert),
-                        contentDescription = "Options",
+                        contentDescription = stringResource(R.string.options),
                         tint = adaptivePrimary,
                         modifier = Modifier.size(24.dp)
                     )
@@ -928,7 +928,7 @@ fun PlayerV2(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_speaker_24dp),
-                                    contentDescription = "Volume Down",
+                                    contentDescription = stringResource(R.string.volume_down),
                                     tint = adaptiveSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -955,7 +955,7 @@ fun PlayerV2(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Icon(
                                     painter = painterResource(R.drawable.ic_speaker_wave_3_24dp),
-                                    contentDescription = "Volume Up",
+                                    contentDescription = stringResource(R.string.volume_up),
                                     tint = adaptiveSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -985,7 +985,7 @@ fun PlayerV2(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.lyrics_apple),
-                                    contentDescription = "Lyrics",
+                                    contentDescription = stringResource(R.string.lyrics),
                                     tint = if (isLyricsActive) adaptivePrimary else adaptiveSecondary,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -1003,7 +1003,7 @@ fun PlayerV2(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.headphones_apple),
-                                            contentDescription = "Audio Device",
+                                            contentDescription = stringResource(R.string.audio_device_cd),
                                             tint = adaptivePrimary,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -1035,7 +1035,7 @@ fun PlayerV2(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.airplay_audio),
-                                            contentDescription = "Audio Routing",
+                                            contentDescription = stringResource(R.string.audio_routing),
                                             tint = adaptiveSecondary,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -1058,7 +1058,7 @@ fun PlayerV2(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.apple_queue),
-                                    contentDescription = "Queue",
+                                    contentDescription = stringResource(R.string.queue),
                                     tint = if (isQueueActive) adaptivePrimary else adaptiveSecondary,
                                     modifier = Modifier.size(28.dp)
                                 )

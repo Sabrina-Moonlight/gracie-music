@@ -80,7 +80,7 @@ fun CommentTogetherScreen(navController: NavController) {
                         )
                         roomState?.roomCode?.let { code ->
                             Text(
-                                text = "Room: $code",
+                                text = stringResource(R.string.lt_room, code),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -407,13 +407,13 @@ private fun EmptyChatPlaceholder() {
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "No messages yet",
+            text = stringResource(R.string.no_messages),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            text = "Start the conversation!",
+            text = stringResource(R.string.start_conversation),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -451,7 +451,7 @@ private fun formatMessageWithLinks(text: String): AnnotatedString {
                             `package` = context.packageName
                         }
                         context.startActivity(intent)
-                        Toast.makeText(context, "Playing now", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.playing_now), Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }

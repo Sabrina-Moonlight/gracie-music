@@ -4,6 +4,8 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.music.vivi.R
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -207,7 +209,7 @@ fun Blendingimage(
                 .data(targetUrl?.resize(1200, 1200))
                 .crossfade(400)
                 .build(),
-            contentDescription = "Cover Art",
+            contentDescription = stringResource(R.string.cover_art),
             modifier = modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -246,7 +248,7 @@ fun Blendingimage(
             if (!fromCoverUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = fromCoverUrl.resize(1200, 1200),
-                    contentDescription = "Cover Art A",
+                    contentDescription = stringResource(R.string.cover_art_a),
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -261,7 +263,7 @@ fun Blendingimage(
             }
             AsyncImage(
                 model = toCoverUrl.resize(1200, 1200),
-                contentDescription = "Cover Art B",
+                contentDescription = stringResource(R.string.cover_art_b),
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {

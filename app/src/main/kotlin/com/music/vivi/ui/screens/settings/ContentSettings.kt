@@ -747,7 +747,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.globe_location_pin),
-                    title = { Text("Suggestions Region") },
+                    title = { Text(stringResource(R.string.suggestions_region)) },
                     description = {
                         Text(
                             SuggestionRegionSlugToName.getOrElse(suggestionRegion) { "Global Charts" }
@@ -1125,7 +1125,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("YouLyPlus") },
-                    description = { Text("Letras con tiempo por palabra (servidores de la extensión YouLy+)") },
+                    description = { Text(stringResource(R.string.youlyplus_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableYouLyPlus,
@@ -1250,7 +1250,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("PaxSenix") },
-                    description = { Text("Apple Music quality synced lyrics with syllable-level timing") },
+                    description = { Text(stringResource(R.string.paxsenix_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enablePaxsenix,
@@ -1271,7 +1271,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Unison") },
-                    description = { Text("Crowdsourced community lyrics with voting & confidence scores") },
+                    description = { Text(stringResource(R.string.unison_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableUnison,
@@ -1292,7 +1292,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Limusic") },
-                    description = { Text("Word-synced lyrics matched by video") },
+                    description = { Text(stringResource(R.string.limusic_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableLimusic,
@@ -1313,7 +1313,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("SimpMusic") },
-                    description = { Text("Community lyrics matched by video") },
+                    description = { Text(stringResource(R.string.simpmusic_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableSimpMusic,
@@ -1334,7 +1334,7 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Bini Lyrics") },
-                    description = { Text("Binimum/KPoe LyricsPlus (Apple Music, Spotify & more — word-synced)") },
+                    description = { Text(stringResource(R.string.bini_desc)) },
                     trailingContent = {
                         Switch(
                             checked = enableBiniLyrics,

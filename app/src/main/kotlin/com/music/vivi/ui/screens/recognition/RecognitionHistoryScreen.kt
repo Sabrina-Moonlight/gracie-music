@@ -324,7 +324,7 @@ fun RecognitionHistoryScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = "No recognition history",
+                                text = stringResource(R.string.no_recognition_history),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -348,7 +348,7 @@ fun RecognitionHistoryScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = "No results for \"${query.text}\"",
+                                text = stringResource(R.string.no_results_for, query.text),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

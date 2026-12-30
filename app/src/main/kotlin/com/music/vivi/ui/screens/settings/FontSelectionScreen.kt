@@ -338,7 +338,7 @@ fun FontSelectionScreen(
                 )
 
                 Text(
-                    text = "Expressive typeface is applied to display, headlines, and titles. Body copy and labels remain in the system font for maximum readability.",
+                    text = stringResource(R.string.font_expressive_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
@@ -524,7 +524,7 @@ fun FontSelectionScreen(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.delete),
-                                        contentDescription = "Delete Custom Font"
+                                        contentDescription = stringResource(R.string.delete_custom_font)
                                     )
                                 }
                             },

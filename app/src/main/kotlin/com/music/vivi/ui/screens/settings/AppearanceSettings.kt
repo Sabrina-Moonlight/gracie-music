@@ -1267,8 +1267,8 @@ fun AppearanceSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.settings), // Or tuning/setting generic icon
-                        title = { Text("Enable Settings Dropdown") },
-                        description = { Text("Show a Material 3 dropdown menu when clicking the settings icon on the home screen") },
+                        title = { Text(stringResource(R.string.settings_dropdown)) },
+                        description = { Text(stringResource(R.string.settings_dropdown_desc)) },
                         trailingContent = {
                             Switch(
                                 checked = enableSettingsPopup,

@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.screens
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -52,7 +53,7 @@ fun ListeningSummaryScreen(
         return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
     }
 
-    val weekLabel = if (weekOffset == 0) "This week" else "${weekOffset}w ago"
+    val weekLabel = if (weekOffset == 0) stringResource(R.string.this_week_label) else stringResource(R.string.weeks_ago_label, weekOffset.toString())
 
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -75,7 +76,7 @@ fun ListeningSummaryScreen(
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) }
             }
         ) {
             DatePicker(
@@ -88,12 +89,12 @@ fun ListeningSummaryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Listening Summary") },
+                title = { Text(text = stringResource(R.string.listening_summary)) },
                 navigationIcon = {
                     IconButton(onClick = { navController.navigateUp() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.arrow_back),
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.nav_back)
                         )
                     }
                 }
@@ -126,7 +127,7 @@ fun ListeningSummaryScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Total listened",
+                                    text = stringResource(R.string.total_listened),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -142,7 +143,7 @@ fun ListeningSummaryScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_calendar_month),
-                                    contentDescription = "Select Date",
+                                    contentDescription = stringResource(R.string.select_date),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -186,7 +187,7 @@ fun ListeningSummaryScreen(
                                 IconButton(onClick = { viewModel.goToPreviousWeek() }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_nav_chevron_left),
-                                        contentDescription = "Previous week",
+                                        contentDescription = stringResource(R.string.previous_week),
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -198,7 +199,7 @@ fun ListeningSummaryScreen(
                                 IconButton(onClick = { viewModel.goToNextWeek() }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_nav_chevron_right),
-                                        contentDescription = "Next week",
+                                        contentDescription = stringResource(R.string.next_week),
                                         modifier = Modifier.size(16.dp),
                                         tint = if (viewModel.isCurrentWeek())
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
@@ -241,7 +242,7 @@ fun ListeningSummaryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Listening breakdown",
+                            text = stringResource(R.string.listening_breakdown),
                             style = MaterialTheme.typography.titleMedium,
                             color = contentColor
                         )
@@ -304,7 +305,9 @@ fun ListeningSummaryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = dayData.dayName,
+                                        text = java.time.DayOfWeek.valueOf(dayData.dayName.uppercase(java.util.Locale.ROOT))
+                                            .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                                            .replaceFirstChar { it.uppercase() },
                                         style = MaterialTheme.typography.bodyLarge
                                     )
                                     Row(

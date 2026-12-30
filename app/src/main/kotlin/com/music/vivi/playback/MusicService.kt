@@ -2867,7 +2867,7 @@ class MusicService :
                 b1Text, b1Visible, b2Text, b2Visible, activityType, activityName
             ).onFailure {
                 if (showFeedback) {
-                    Toast.makeText(this@MusicService, "Discord RPC update failed: ${it.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MusicService, getString(R.string.discord_failed, it.message.toString()), Toast.LENGTH_SHORT).show()
                 }
             }
         }

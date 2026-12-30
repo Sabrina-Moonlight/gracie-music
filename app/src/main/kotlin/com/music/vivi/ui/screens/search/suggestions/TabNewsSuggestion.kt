@@ -141,7 +141,7 @@ fun SuggestionsTabContent(
                         tracks = suggestionTracks!!,
                         countryCode = regionCode,
                         onTrackClick = { track ->
-                            android.widget.Toast.makeText(context, "Loading ${track.title}...", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.loading_item, track.title), android.widget.Toast.LENGTH_SHORT).show()
                             viewModel.playTrack(track, playerConnection)
                         },
                         onMoreClick = {
@@ -157,7 +157,7 @@ fun SuggestionsTabContent(
                     YouTubeLatestAlbumsSection(
                         albums = albums,
                         onAlbumClick = { album ->
-                            android.widget.Toast.makeText(context, "Loading ${album.title}...", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.loading_item, album.title), android.widget.Toast.LENGTH_SHORT).show()
                             navController.navigate("album/${album.id}")
                         },
                         onMoreClick = {
@@ -172,7 +172,7 @@ fun SuggestionsTabContent(
                     TopArtistsSection(
                         artists = artists,
                         onArtistClick = { artist ->
-                            android.widget.Toast.makeText(context, "Loading ${artist.name}...", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.loading_item, artist.name), android.widget.Toast.LENGTH_SHORT).show()
                             viewModel.navigateToArtist(artist, navController)
                         }
                     )
@@ -184,7 +184,7 @@ fun SuggestionsTabContent(
                     TrendingAlbumsSection(
                         albums = albums,
                         onAlbumClick = { album ->
-                            android.widget.Toast.makeText(context, "Loading ${album.title}...", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.loading_item, album.title), android.widget.Toast.LENGTH_SHORT).show()
                             viewModel.navigateToAlbum(album, navController)
                         },
                         onMoreClick = {
@@ -200,7 +200,7 @@ fun SuggestionsTabContent(
                     TrendingVideosSection(
                         videos = videos,
                         onVideoClick = { video ->
-                            android.widget.Toast.makeText(context, "Loading video ${video.title}...", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.loading_video, video.title), android.widget.Toast.LENGTH_SHORT).show()
                             viewModel.playVideo(video, playerConnection)
                         },
                         onMoreClick = {
@@ -219,13 +219,13 @@ fun SuggestionsTabContent(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "No suggestions available at the moment.",
+                                text = stringResource(R.string.no_suggestions),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             OutlinedButton(onClick = { viewModel.refresh(regionCode, force = true) }) {
-                                Text("Refresh")
+                                Text(stringResource(R.string.refresh_label))
                             }
                         }
                     }
@@ -240,7 +240,7 @@ fun SuggestionsTabContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Data from Apple Music",
+                            text = stringResource(R.string.data_from_apple),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
@@ -312,7 +312,7 @@ fun TrendingAppleMusicSection(
                         ) {
                             Icon(painterResource(R.drawable.globe_search), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text("View more on Apple Music", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.view_more_apple), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                     } else if (i < displayTracks.size) {
                         val track = displayTracks[i]
@@ -374,7 +374,7 @@ fun TopArtistsSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Trending Artists",
+            text = stringResource(R.string.trending_artists),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
@@ -429,7 +429,7 @@ fun TrendingAlbumsSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Trending Albums",
+            text = stringResource(R.string.trending_albums),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
@@ -488,7 +488,7 @@ fun TrendingAlbumsSection(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "More",
+                        text = stringResource(R.string.more_label),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -522,13 +522,13 @@ fun TrendingVideosSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Trending Music Videos",
+                text = stringResource(R.string.trending_videos),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             
             Text(
-                text = "More",
+                text = stringResource(R.string.more_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clickable { onMoreClick() }
@@ -622,7 +622,7 @@ fun YouTubeLatestAlbumsSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(16.dp))
         NavigationTitle(
-            title = "New Releases",
+            title = stringResource(R.string.new_releases_title),
             onClick = onMoreClick
         )
         Spacer(Modifier.height(16.dp))

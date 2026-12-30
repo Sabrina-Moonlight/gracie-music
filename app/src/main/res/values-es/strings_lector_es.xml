@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_options">Opciones de orden</string>
+    <string name="clear_text">Borrar texto</string>
+    <string name="toggle_view">Cambiar vista</string>
+    <string name="audio_device_cd">Dispositivo de audio</string>
+    <string name="audio_routing">Salida de audio</string>
+    <string name="volume_down">Bajar volumen</string>
+    <string name="volume_up">Subir volumen</string>
+    <string name="lyrics_options">Opciones de la letra</string>
+    <string name="cover_art">Carátula</string>
+    <string name="cover_art_a">Carátula A</string>
+    <string name="cover_art_b">Carátula B</string>
+    <string name="drag_reorder">Arrastra para reordenar</string>
+    <string name="casting_cd">Transmitiendo</string>
+    <string name="replay_cd">Volver a reproducir</string>
+    <string name="decrease">Disminuir</string>
+    <string name="increase">Aumentar</string>
+    <string name="nav_back">Atrás</string>
+    <string name="select_date">Elegir fecha</string>
+    <string name="previous_week">Semana anterior</string>
+    <string name="next_week">Semana siguiente</string>
+    <string name="selected_cd">Seleccionado</string>
+    <string name="artist_image">Imagen del artista</string>
+    <string name="delete_custom_font">Borrar fuente propia</string>
+    <string name="toggle_sort_order">Cambiar el orden</string>
+    <string name="show_sort_options">Ver opciones de orden</string>
+    <string name="sort_descending">Descendente</string>
+    <string name="sort_ascending">Ascendente</string>
+    <string name="state_expanded">Abierto</string>
+    <string name="state_collapsed">Cerrado</string>
+    <string name="live_badge">EN VIVO</string>
+    <string name="unknown_date">Fecha desconocida</string>
+    <string name="this_week_label">Esta semana</string>
+    <string name="weeks_ago_label">Hace %1$s sem.</string>
+</resources>

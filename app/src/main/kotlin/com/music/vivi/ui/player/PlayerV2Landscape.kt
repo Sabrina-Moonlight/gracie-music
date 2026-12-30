@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.compose.ui.res.stringResource
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -587,7 +588,7 @@ fun PlayerV2Landscape(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.lyrics_apple),
-                        contentDescription = "Lyrics",
+                        contentDescription = stringResource(R.string.lyrics),
                         tint = if (isLyricsActive) adaptivePrimary else adaptiveSecondary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -607,7 +608,7 @@ fun PlayerV2Landscape(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.headphones_apple),
-                                contentDescription = "Audio Device",
+                                contentDescription = stringResource(R.string.audio_device_cd),
                                 tint = adaptiveSecondary,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -627,7 +628,7 @@ fun PlayerV2Landscape(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.airplay_audio),
-                                contentDescription = "Audio Routing",
+                                contentDescription = stringResource(R.string.audio_routing),
                                 tint = adaptiveSecondary,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -650,7 +651,7 @@ fun PlayerV2Landscape(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.apple_queue),
-                        contentDescription = "Queue",
+                        contentDescription = stringResource(R.string.queue),
                         tint = if (isQueueActive) adaptivePrimary else adaptiveSecondary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -787,7 +788,7 @@ fun PlayerV2Landscape(
                                         }
                                     } else {
                                         Text(
-                                            text = "Unknown",
+                                            text = stringResource(R.string.unknown),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = adaptiveSecondary,
                                             fontWeight = FontWeight.Normal,
@@ -807,7 +808,7 @@ fun PlayerV2Landscape(
                                             painter = painterResource(
                                                 if (isLiked) R.drawable.star_filled_liked else R.drawable.star_like
                                             ),
-                                            contentDescription = "Like",
+                                            contentDescription = stringResource(R.string.like),
                                             tint = adaptivePrimary,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -837,7 +838,7 @@ fun PlayerV2Landscape(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_horiz),
-                                            contentDescription = "More",
+                                            contentDescription = stringResource(R.string.more_label),
                                             tint = adaptivePrimary,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -888,7 +889,7 @@ fun PlayerV2Landscape(
                                     )
                                     if (crossfadeEnabled && (mixAlpha > 0.001f || isMixing)) {
                                         Text(
-                                            text = "Mixing",
+                                            text = stringResource(R.string.mixing_label),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 brush = mixingShimmerBrush,
                                                 fontWeight = FontWeight.SemiBold
@@ -954,7 +955,7 @@ fun PlayerV2Landscape(
                                 ) {
                                 Icon(
                                     painterResource(R.drawable.ic_speaker_24dp),
-                                    contentDescription = "Volume Down",
+                                    contentDescription = stringResource(R.string.volume_down),
                                     tint = adaptiveSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -977,7 +978,7 @@ fun PlayerV2Landscape(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Icon(
                                     painterResource(R.drawable.ic_speaker_wave_3_24dp),
-                                    contentDescription = "Volume Up",
+                                    contentDescription = stringResource(R.string.volume_up),
                                     tint = adaptiveSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -1012,7 +1013,7 @@ fun PlayerV2Landscape(
                                     painter = painterResource(
                                         if (isLiked) R.drawable.star_filled_liked else R.drawable.star_like
                                     ),
-                                    contentDescription = "Like",
+                                    contentDescription = stringResource(R.string.like),
                                     tint = adaptivePrimary,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -1046,7 +1047,7 @@ fun PlayerV2Landscape(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = "Lyrics Options",
+                                    contentDescription = stringResource(R.string.lyrics_options),
                                     tint = adaptivePrimary,
                                     modifier = Modifier.size(28.dp)
                                 )

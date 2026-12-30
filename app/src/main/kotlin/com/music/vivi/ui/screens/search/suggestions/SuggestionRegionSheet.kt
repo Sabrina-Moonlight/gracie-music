@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.screens.search.suggestions
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,7 +51,7 @@ fun SuggestionRegionSheet(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Choose Suggestions Region",
+                text = stringResource(R.string.choose_suggestions_region),
                 style = MaterialTheme.typography.labelLarge
             )
             
@@ -62,11 +63,11 @@ fun SuggestionRegionSheet(
                         onSearch = {},
                         expanded = false,
                         onExpandedChange = {},
-                        placeholder = { Text("Search regions...") },
+                        placeholder = { Text(stringResource(R.string.search_regions)) },
                         leadingIcon = {
                             Icon(
                                 painterResource(R.drawable.search),
-                                contentDescription = "Search"
+                                contentDescription = stringResource(R.string.search)
                             )
                         },
                     )
@@ -88,7 +89,7 @@ fun SuggestionRegionSheet(
                 // System Default Section
                 item {
                     Text(
-                        text = "System",
+                        text = stringResource(R.string.system_section),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     )
@@ -96,7 +97,7 @@ fun SuggestionRegionSheet(
                 item {
                     val isSelected = currentRegionSlug == "system"
                     RegionListItem(
-                        headlineContent = { Text("System Default") },
+                        headlineContent = { Text(stringResource(R.string.system_default)) },
                         selected = isSelected,
                         items = 1,
                         index = 0,
@@ -117,7 +118,7 @@ fun SuggestionRegionSheet(
 
                 item {
                     Text(
-                        text = "Countries & Regions",
+                        text = stringResource(R.string.countries_regions),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(
                             top = 14.dp,
@@ -196,7 +197,7 @@ fun RegionListItem(
             {
                 Icon(
                     painterResource(R.drawable.check),
-                    contentDescription = "Selected"
+                    contentDescription = stringResource(R.string.selected_cd)
                 )
             }
         } else null,

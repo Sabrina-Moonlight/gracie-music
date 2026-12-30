@@ -5,6 +5,8 @@
 
 package com.music.vivi.ui.screens
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,7 +51,7 @@ fun DetailedListeningHistoryScreen(
 
     val dateStr = Instant.ofEpochMilli(viewModel.startTimestamp)
         .atZone(ZoneOffset.UTC)
-        .format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy"))
+        .format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
 
     Scaffold(
         topBar = {
@@ -57,7 +59,7 @@ fun DetailedListeningHistoryScreen(
                 title = { Text(text = dateStr) },
                 navigationIcon = {
                     IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(painterResource(R.drawable.arrow_back), contentDescription = "Back")
+                        Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.nav_back))
                     }
                 }
             )
@@ -99,7 +101,7 @@ fun DetailedListeningHistoryScreen(
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Total listening time",
+                                text = stringResource(R.string.total_listening_time),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -120,15 +122,15 @@ fun DetailedListeningHistoryScreen(
                         ) {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(text = "$uniqueSongsCount", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                Text(text = "Songs", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.songs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(text = "$uniqueArtistsCount", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                Text(text = "Artists", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.artists), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(text = "$uniqueAlbumsCount", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                Text(text = "Albums", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.albums), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
 
@@ -148,7 +150,7 @@ fun DetailedListeningHistoryScreen(
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Top Artist:",
+                                    text = stringResource(R.string.top_artist_label),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -167,13 +169,13 @@ fun DetailedListeningHistoryScreen(
 
             if (mostPlayedSongs.isNotEmpty()) {
                 item {
-                    NavigationTitle(title = "${mostPlayedSongs.size} Songs")
+                    NavigationTitle(title = pluralStringResource(R.plurals.n_song, mostPlayedSongs.size, mostPlayedSongs.size))
                     LazyRow {
                         itemsIndexed(mostPlayedSongs, key = { _, song -> song.id }) { index, song ->
                             LocalSongsGrid(
                                 title = "${index + 1}. ${song.title}",
                                 subtitle = joinByBullet(
-                                    "${song.songCountListened} plays",
+                                    stringResource(R.string.plays_count, song.songCountListened.toString()),
                                     makeTimeString(song.timeListened ?: 0L)
                                 ),
                                 thumbnailUrl = song.thumbnailUrl,
@@ -186,13 +188,13 @@ fun DetailedListeningHistoryScreen(
 
             if (mostPlayedArtists.isNotEmpty()) {
                 item {
-                    NavigationTitle(title = "${mostPlayedArtists.size} Artists")
+                    NavigationTitle(title = "${mostPlayedArtists.size} ${stringResource(R.string.artists)}")
                     LazyRow {
                         itemsIndexed(mostPlayedArtists, key = { _, artist -> artist.id }) { index, artist ->
                             LocalArtistsGrid(
                                 title = "${index + 1}. ${artist.artist.name}",
                                 subtitle = joinByBullet(
-                                    "${artist.songCount} plays",
+                                    stringResource(R.string.plays_count, artist.songCount.toString()),
                                     makeTimeString(artist.timeListened?.toLong() ?: 0L)
                                 ),
                                 thumbnailUrl = artist.artist.thumbnailUrl
@@ -204,13 +206,13 @@ fun DetailedListeningHistoryScreen(
 
             if (mostPlayedAlbums.isNotEmpty()) {
                 item {
-                    NavigationTitle(title = "${mostPlayedAlbums.size} Albums")
+                    NavigationTitle(title = pluralStringResource(R.plurals.n_album, mostPlayedAlbums.size, mostPlayedAlbums.size))
                     LazyRow {
                         itemsIndexed(mostPlayedAlbums, key = { _, album -> album.id }) { index, album ->
                             LocalAlbumsGrid(
                                 title = "${index + 1}. ${album.album.title}",
                                 subtitle = joinByBullet(
-                                    "${album.songCountListened} plays",
+                                    stringResource(R.string.plays_count, album.songCountListened.toString()),
                                     makeTimeString(album.timeListened ?: 0L)
                                 ),
                                 thumbnailUrl = album.album.thumbnailUrl,

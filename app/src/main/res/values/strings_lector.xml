@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_options">Sort Options</string>
+    <string name="clear_text">Clear text</string>
+    <string name="toggle_view">Toggle View</string>
+    <string name="audio_device_cd">Audio Device</string>
+    <string name="audio_routing">Audio Routing</string>
+    <string name="volume_down">Volume Down</string>
+    <string name="volume_up">Volume Up</string>
+    <string name="lyrics_options">Lyrics Options</string>
+    <string name="cover_art">Cover Art</string>
+    <string name="cover_art_a">Cover Art A</string>
+    <string name="cover_art_b">Cover Art B</string>
+    <string name="drag_reorder">Drag to reorder</string>
+    <string name="casting_cd">Casting</string>
+    <string name="replay_cd">Replay</string>
+    <string name="decrease">Decrease</string>
+    <string name="increase">Increase</string>
+    <string name="nav_back">Back</string>
+    <string name="select_date">Select Date</string>
+    <string name="previous_week">Previous week</string>
+    <string name="next_week">Next week</string>
+    <string name="selected_cd">Selected</string>
+    <string name="artist_image">Artist image</string>
+    <string name="delete_custom_font">Delete Custom Font</string>
+    <string name="toggle_sort_order">Toggle sort order</string>
+    <string name="show_sort_options">Show sort options</string>
+    <string name="sort_descending">Descending</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="live_badge">LIVE</string>
+    <string name="unknown_date">Unknown Date</string>
+    <string name="this_week_label">This week</string>
+    <string name="weeks_ago_label">%1$sw ago</string>
+</resources>

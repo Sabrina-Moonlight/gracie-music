@@ -154,22 +154,22 @@ fun ListenTogetherSettings(
                     // Room created toast is shown globally by the client
                 }
                 is ListenTogetherEvent.JoinApproved -> {
-                    Toast.makeText(context, "Joined room: ${event.roomCode}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_joined, event.roomCode), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.JoinRejected -> {
-                    Toast.makeText(context, "Join rejected: ${event.reason}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_rejected, event.reason.toString()), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.JoinRequestReceived -> {
-                    Toast.makeText(context, "${event.username} wants to join", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_wants_join, event.username), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.Kicked -> {
-                    Toast.makeText(context, "Kicked: ${event.reason}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_kicked, event.reason.toString()), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.ConnectionError -> {
-                    Toast.makeText(context, "Connection error: ${event.error}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_conn_error, event.error.toString()), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.ServerError -> {
-                    Toast.makeText(context, "Error: ${event.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.lt_error, event.message.toString()), Toast.LENGTH_SHORT).show()
                 }
                 else -> {}
             }
@@ -358,7 +358,7 @@ fun ListenTogetherSettings(
         com.music.vivi.ui.component.AvatarBottomSheet(
             avatarOptions = avatarOptions,
             selectedAvatarIndex = avatarIndex,
-            title = "Choose Avatar",
+            title = stringResource(R.string.choose_avatar),
             onAvatarSelected = { index ->
                 avatarIndex = index
                 showAvatarPicker = false

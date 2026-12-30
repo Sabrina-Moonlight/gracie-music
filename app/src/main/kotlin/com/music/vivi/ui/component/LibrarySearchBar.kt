@@ -95,7 +95,7 @@ fun LibrarySearchBar(
     ) {
         Icon(
             painter = painterResource(R.drawable.search),
-            contentDescription = "Search",
+            contentDescription = stringResource(R.string.search),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp)
         )
@@ -143,7 +143,7 @@ fun LibrarySearchBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = "Clear text",
+                        contentDescription = stringResource(R.string.clear_text),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
@@ -176,7 +176,7 @@ fun LibrarySearchBar(
             ) {
                 Icon(
                     painter = painterResource(if (isGridView) R.drawable.grid_view else R.drawable.list),
-                    contentDescription = "Toggle View",
+                    contentDescription = stringResource(R.string.toggle_view),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp)
                 )

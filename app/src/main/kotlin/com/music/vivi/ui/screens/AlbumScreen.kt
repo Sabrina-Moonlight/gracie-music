@@ -350,7 +350,7 @@ fun AlbumScreen(
                             if (albumWithSongs.album.year != null) {
                                 append(" • ${albumWithSongs.album.year}")
                             }
-                            append(" • ${albumWithSongs.songs.size} Tracks")
+                            append(" • ${pluralStringResource(R.plurals.n_song, albumWithSongs.songs.size, albumWithSongs.songs.size)}")
                             val totalDuration = albumWithSongs.songs.sumOf { it.song.duration }
                             val hours = totalDuration / 3600
                             val minutes = (totalDuration % 3600) / 60

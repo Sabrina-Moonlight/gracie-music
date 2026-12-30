@@ -69,7 +69,7 @@ inline fun <reified T : Enum<T>> SortDropdownMenu(
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_vert),
-                contentDescription = "Sort Options",
+                contentDescription = stringResource(R.string.sort_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
@@ -90,7 +90,7 @@ inline fun <reified T : Enum<T>> SortDropdownMenu(
                         .clip(RoundedCornerShape(12.dp)),
                     text = {
                         Text(
-                            text = if (sortDescending) "Descending" else "Ascending",
+                            text = if (sortDescending) descendingText else ascendingText,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                         )
@@ -187,8 +187,13 @@ inline fun <reified T : Enum<T>> SortHeader(
             }
         },
         trailingButton = {
+            val showSortText = stringResource(R.string.show_sort_options)
+            val descendingText = stringResource(R.string.sort_descending)
+            val ascendingText = stringResource(R.string.sort_ascending)
+            val expandedText = stringResource(R.string.state_expanded)
+            val collapsedText = stringResource(R.string.state_collapsed)
             if (displayDescending) {
-                val description = "Toggle sort order"
+                val description = stringResource(R.string.toggle_sort_order)
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                     tooltip = { PlainTooltip { Text(description) } },
@@ -202,7 +207,7 @@ inline fun <reified T : Enum<T>> SortHeader(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier.semantics {
-                            stateDescription = if (sortDescending) "Descending" else "Ascending"
+                            stateDescription = if (sortDescending) descendingText else ascendingText
                             contentDescription = description
                         },
                     ) {
@@ -230,8 +235,8 @@ inline fun <reified T : Enum<T>> SortHeader(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier.semantics {
-                        stateDescription = if (menuExpanded) "Expanded" else "Collapsed"
-                        contentDescription = "Show sort options"
+                        stateDescription = if (menuExpanded) expandedText else collapsedText
+                        contentDescription = showSortText
                     },
                 ) {
                     val rotation: Float by animateFloatAsState(

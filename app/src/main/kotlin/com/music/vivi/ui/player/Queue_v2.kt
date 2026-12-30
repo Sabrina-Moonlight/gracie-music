@@ -299,7 +299,7 @@ fun QueueV2(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_shuffle),
-                    contentDescription = "Shuffle",
+                    contentDescription = stringResource(R.string.shuffle),
                     tint = shuffleContent,
                     modifier = Modifier.size(20.dp)
                 )
@@ -322,7 +322,7 @@ fun QueueV2(
                     painter = painterResource(
                         if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
                     ),
-                    contentDescription = "Repeat",
+                    contentDescription = stringResource(R.string.repeat),
                     tint = repeatContent,
                     modifier = Modifier.size(20.dp)
                 )
@@ -349,7 +349,7 @@ fun QueueV2(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(R.drawable.ic_timer_24dp),
-                        contentDescription = "Sleep Timer",
+                        contentDescription = stringResource(R.string.sleep_timer),
                         tint = timerContent,
                         modifier = Modifier.size(20.dp)
                     )
@@ -380,7 +380,7 @@ fun QueueV2(
             ) {
                 Icon(
                     painter = painterResource(if (locked) R.drawable.lock else R.drawable.lock_open),
-                    contentDescription = if (locked) "Unlock Queue" else "Lock Queue",
+                    contentDescription = stringResource(if (locked) R.string.unlock_queue else R.string.lock_queue),
                     tint = lockContent,
                     modifier = Modifier.size(20.dp)
                 )
@@ -510,7 +510,7 @@ fun QueueV2(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = "Options"
+                                            contentDescription = stringResource(R.string.options)
                                         )
                                     }
                                     
@@ -521,7 +521,7 @@ fun QueueV2(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.drag_handle),
-                                                contentDescription = "Drag to reorder"
+                                                contentDescription = stringResource(R.string.drag_reorder)
                                             )
                                         }
                                     }
@@ -561,7 +561,7 @@ fun QueueV2(
                                     )
                                     Icon(
                                         painterResource(R.drawable.delete),
-                                        contentDescription = "Delete",
+                                        contentDescription = stringResource(R.string.delete),
                                         modifier = Modifier
                                             .padding(end = 16.dp)
                                             .alpha(iconAlpha),

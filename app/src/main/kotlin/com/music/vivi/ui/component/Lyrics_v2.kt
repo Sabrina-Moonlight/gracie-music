@@ -539,7 +539,7 @@ fun LyricsV2(
 
             lyrics == LYRICS_NOT_FOUND -> {
                 Text(
-                    text = "Lyrics not found",
+                    text = stringResource(R.string.lyrics_not_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = adaptivePrimary.copy(alpha = 0.5f)
                 )
@@ -587,7 +587,7 @@ fun LyricsV2(
                             if (isLyricsProviderShown) {
                                 item {
                                     Text(
-                                        text = "Lyrics from ${currentLyrics?.provider}",
+                                        text = stringResource(R.string.lyrics_from_provider, currentLyrics?.provider.toString()),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = adaptivePrimary.copy(alpha = 0.6f),
                                         fontWeight = FontWeight.Medium,
@@ -1361,7 +1361,7 @@ fun LyricsV2(
                                 label = "lyricsProviderOffset"
                             )
                             Text(
-                                text = "Lyrics from ${currentLyrics?.provider}",
+                                text = stringResource(R.string.lyrics_from_provider, currentLyrics?.provider.toString()),
                                 fontSize = 12.sp,
                                 color = adaptivePrimary.copy(alpha = 0.6f * contentAlpha),
                                 modifier = Modifier
@@ -1617,12 +1617,12 @@ private fun LyricsSelectionFloatingBox(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.close),
-                        contentDescription = "Cancel",
+                        contentDescription = stringResource(R.string.cancel),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Cancel",
+                        text = stringResource(R.string.cancel),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1646,12 +1646,12 @@ private fun LyricsSelectionFloatingBox(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.share),
-                        contentDescription = "Share",
+                        contentDescription = stringResource(R.string.share),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Share ($selectedCount)",
+                        text = "${stringResource(R.string.share)} ($selectedCount)",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )

@@ -4,6 +4,7 @@
  */
 package com.music.vivi.vivimusic
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -154,14 +155,14 @@ fun InlineSlider(
     decreaseIcon: @Composable () -> Unit = {
         Icon(
             painter = painterResource(R.drawable.volume_down),
-            contentDescription = "Decrease",
+            contentDescription = stringResource(R.string.decrease),
             modifier = Modifier.size(20.dp)
         )
     },
     increaseIcon: @Composable () -> Unit = {
         Icon(
             painter = painterResource(R.drawable.volume_up),
-            contentDescription = "Increase",
+            contentDescription = stringResource(R.string.increase),
             modifier = Modifier.size(20.dp)
         )
     },

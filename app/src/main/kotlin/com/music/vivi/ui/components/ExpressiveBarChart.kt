@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import com.music.vivi.viewmodels.DayUsageData
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
-import java.time.LocalDate
 
 @Composable
 fun ExpressiveBarChart(
@@ -57,11 +56,6 @@ fun ExpressiveBarChart(
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 10.sp, color = labelColor)
     val yLabelStyle = TextStyle(fontSize = 9.sp, color = labelColor)
-
-    // Today = index 0 (Mon) … 6 (Sun)
-    val todayIndex = remember {
-        (LocalDate.now().dayOfWeek.value - DayOfWeek.MONDAY.value).coerceIn(0, 6)
-    }
 
     val maxValue = remember(days) {
         (days.maxOfOrNull { it.totalMs } ?: 1L).toFloat().coerceAtLeast(1f)
@@ -291,7 +285,8 @@ fun ExpressiveBarChart(
             }
 
             // X label
-            val dayLabel = listOf("M", "T", "W", "T", "F", "S", "S").getOrElse(index) { "" }
+            val dayLabel = DayOfWeek.of(index % 7 + 1)
+                .getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
             val labelResult = textMeasurer.measure(dayLabel, labelStyle)
             drawText(
                 textLayoutResult = labelResult,

@@ -236,7 +236,7 @@ fun CommentSheet(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.arrow_back),
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.nav_back),
                                 modifier = Modifier.size(20.dp)
                             )
                         }

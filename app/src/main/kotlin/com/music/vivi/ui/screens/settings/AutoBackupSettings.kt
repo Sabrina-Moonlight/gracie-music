@@ -336,7 +336,7 @@ private fun parseBackupFilename(file: File, context: Context): Pair<String, Stri
             ts
         }
     } else {
-        "Unknown Date"
+        context.getString(R.string.unknown_date)
     }
 
     val type = when {

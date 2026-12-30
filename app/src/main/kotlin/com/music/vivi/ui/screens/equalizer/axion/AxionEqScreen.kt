@@ -368,7 +368,7 @@ private fun SimpleEqMode(
     ) {
         SimpleBandControl(
             label = stringResource(R.string.eq_label_bass),
-            description = "Adjust low frequencies for punch and rumble",
+            description = stringResource(R.string.eq_bass_desc),
             value = bass,
             enabled = enabled,
             onValueChange = { bass = it; applyTriangle(applyOnly = true) },
@@ -377,7 +377,7 @@ private fun SimpleEqMode(
         
         SimpleBandControl(
             label = stringResource(R.string.eq_label_mid),
-            description = "Adjust vocal range, presence, and speech clarity",
+            description = stringResource(R.string.eq_mid_desc),
             value = mid,
             enabled = enabled,
             onValueChange = { mid = it; applyTriangle(applyOnly = true) },
@@ -386,7 +386,7 @@ private fun SimpleEqMode(
         
         SimpleBandControl(
             label = stringResource(R.string.eq_label_treble),
-            description = "Adjust highs, crispness, and instrument sparkle",
+            description = stringResource(R.string.eq_treble_desc),
             value = treble,
             enabled = enabled,
             onValueChange = { treble = it; applyTriangle(applyOnly = true) },
