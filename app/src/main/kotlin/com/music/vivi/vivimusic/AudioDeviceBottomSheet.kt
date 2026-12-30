@@ -348,7 +348,7 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = errorMessage!!,
+                            text = errorMessage.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
@@ -398,7 +398,7 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
                                     val rawBattery = device.batteryLevel
                                     val hasValidBattery = device.type == AudioDeviceType.BLUETOOTH && rawBattery != null && rawBattery in 0..100
                                     val batteryProgress by animateFloatAsState(
-                                        targetValue = if (hasValidBattery) (rawBattery!! / 100f).coerceIn(0f, 1f) else 0f,
+                                        targetValue = if (hasValidBattery) ((rawBattery ?: 0) / 100f).coerceIn(0f, 1f) else 0f,
                                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                                         label = "batteryArc"
                                     )
@@ -638,7 +638,7 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
                                                                     val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
                                                                     val style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                                                                     drawArc(trackColor, -90f, 360f, false, Offset(inset, inset), arcSize, style = style)
-                                                                    drawArc(progressColor, -90f, 360f * (devBattery!! / 100f).coerceIn(0f, 1f), false, Offset(inset, inset), arcSize, style = style)
+                                                                    drawArc(progressColor, -90f, 360f * ((devBattery ?: 0) / 100f).coerceIn(0f, 1f), false, Offset(inset, inset), arcSize, style = style)
                                                                 }
                                                                 Text(
                                                                     text = "$devBattery",

@@ -137,7 +137,7 @@ object LrcRedLyricsProvider : LyricsProvider {
         return (lenientJson.decodeFromString<OldResponse>(body).hits ?: emptyList())
             .filter { !it.isrc.isNullOrBlank() }
             .map {
-                val isrc = it.isrc!!.trim().uppercase()
+                val isrc = it.isrc.orEmpty().trim().uppercase()
                 LrcredResult(
                     isrc = isrc,
                     trackName = it.title,

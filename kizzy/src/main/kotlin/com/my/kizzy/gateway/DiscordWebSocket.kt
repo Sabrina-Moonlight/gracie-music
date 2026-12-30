@@ -113,7 +113,8 @@ open class DiscordWebSocket(
                 logger.info("Successfully connected to Discord Gateway.")
                 currentReconnectDelay = INITIAL_RECONNECT_DELAY
                 // start receiving messages
-                websocket!!.incoming.receiveAsFlow()
+                val session = websocket ?: return@launch
+                session.incoming.receiveAsFlow()
                     .collect {
                         when (it) {
                             is Frame.Text -> {

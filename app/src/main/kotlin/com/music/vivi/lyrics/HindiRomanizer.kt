@@ -196,7 +196,7 @@ object HindiRomanizer {
                 }
 
                 ch in DIGITS -> {
-                    result.append(DIGITS[ch]!!)
+                    result.append(DIGITS[ch] ?: ch.toString())
                     i++
                 }
 

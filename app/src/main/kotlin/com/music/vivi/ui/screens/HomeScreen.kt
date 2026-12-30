@@ -884,10 +884,11 @@ fun HomeScreen(
                                             val songFlow = remember(originalSong.id) { database.song(originalSong.id) }
                                             val song by songFlow.collectAsState(initial = originalSong)
 
+                                            val displaySong = song ?: originalSong
                                             SongListItem(
-                                                song = song!!,
+                                                song = displaySong,
                                                 showInLibraryIcon = true,
-                                                isActive = song!!.id == mediaMetadata?.id,
+                                                isActive = displaySong.id == mediaMetadata?.id,
                                                 isPlaying = isPlaying,
                                                 isSwipeable = false,
                                                 shape = listItemShape(index = index % 4, count = 4),
@@ -896,7 +897,7 @@ fun HomeScreen(
                                                         onClick = {
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = displaySong,
                                                                     navController = navController,
                                                                     onDismiss = menuState::dismiss
                                                                 )
@@ -913,12 +914,12 @@ fun HomeScreen(
                                                     .width(horizontalLazyGridItemWidth)
                                                     .combinedClickable(
                                                         onClick = {
-                                                            if (song!!.id == mediaMetadata?.id) {
+                                                            if (displaySong.id == mediaMetadata?.id) {
                                                                 playerConnection.togglePlayPause()
                                                             } else {
                                                                 playerConnection.playQueue(
                                                                     YouTubeQueue.radio(
-                                                                        song!!.toMediaMetadata()
+                                                                        displaySong.toMediaMetadata()
                                                                     )
                                                                 )
                                                             }
@@ -927,7 +928,7 @@ fun HomeScreen(
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = displaySong,
                                                                     navController = navController,
                                                                     onDismiss = menuState::dismiss
                                                                 )
@@ -1246,10 +1247,11 @@ fun HomeScreen(
                                             val songFlow = remember(originalSong.id) { database.song(originalSong.id) }
                                             val song by songFlow.collectAsState(initial = originalSong)
 
+                                            val displaySong = song ?: originalSong
                                             SongListItem(
-                                                song = song!!,
+                                                song = displaySong,
                                                 showInLibraryIcon = true,
-                                                isActive = song!!.id == mediaMetadata?.id,
+                                                isActive = displaySong.id == mediaMetadata?.id,
                                                 isPlaying = isPlaying,
                                                 isSwipeable = false,
                                                 shape = listItemShape(index = index % rows, count = rows),
@@ -1259,7 +1261,7 @@ fun HomeScreen(
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = displaySong,
                                                                     navController = navController,
                                                                     onDismiss = menuState::dismiss
                                                                 )
@@ -1276,12 +1278,12 @@ fun HomeScreen(
                                                     .width(horizontalLazyGridItemWidth)
                                                     .combinedClickable(
                                                         onClick = {
-                                                            if (song!!.id == mediaMetadata?.id) {
+                                                            if (displaySong.id == mediaMetadata?.id) {
                                                                 playerConnection.togglePlayPause()
                                                             } else {
                                                                 playerConnection.playQueue(
                                                                     YouTubeQueue.radio(
-                                                                        song!!.toMediaMetadata()
+                                                                        displaySong.toMediaMetadata()
                                                                     )
                                                                 )
                                                             }
@@ -1290,7 +1292,7 @@ fun HomeScreen(
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = displaySong,
                                                                     navController = navController,
                                                                     onDismiss = menuState::dismiss
                                                                 )
@@ -1327,7 +1329,7 @@ fun HomeScreen(
                                         },
                                         onClick = {
                                             when (recommendation.title) {
-                                                is Song -> navController.navigate("album/${recommendation.title.album!!.id}")
+                                                is Song -> recommendation.title.album?.id?.let { navController.navigate("album/$it") }
                                                 is Album -> navController.navigate("album/${recommendation.title.id}")
                                                 is Artist -> navController.navigate("artist/${recommendation.title.id}")
                                                 is Playlist -> {}

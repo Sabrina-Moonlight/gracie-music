@@ -214,7 +214,9 @@ fun LyricsImageCard(
                             tileMode = TileMode.Clamp
                         )
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    timber.log.Timber.tag("LyricsImageCard").d(e, "palette extract failed")
+                }
             }
         }
     }

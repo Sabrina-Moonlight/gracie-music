@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
  */
 class NetworkConnectivityObserver(context: Context) {
     private val connectivityManager =
-        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        requireNotNull(context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager) {
+            "ConnectivityManager unavailable"
+        }
 
     private val _networkStatus = Channel<Boolean>(Channel.CONFLATED)
     val networkStatus = _networkStatus.receiveAsFlow()

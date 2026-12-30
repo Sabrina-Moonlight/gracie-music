@@ -120,7 +120,6 @@ constructor(
     }
 
     private suspend fun fetchParsedUrlItem(parsedUrl: YouTubeUrlParser.ParsedUrl): YTItem? {
-        Timber.d("%s", ("[LINK_PARSE_DEBUG] Fetching metadata for: $parsedUrl"))
         return try {
             val item = when (parsedUrl) {
                 is YouTubeUrlParser.ParsedUrl.Video -> {

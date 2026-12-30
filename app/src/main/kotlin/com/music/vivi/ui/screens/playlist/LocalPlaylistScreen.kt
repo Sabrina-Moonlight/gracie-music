@@ -336,7 +336,7 @@ fun LocalPlaylistScreen(
                 Text(
                     text = stringResource(
                         R.string.remove_download_playlist_confirm,
-                        playlist?.playlist!!.name
+                        playlist?.playlist?.name.orEmpty()
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
@@ -383,7 +383,7 @@ fun LocalPlaylistScreen(
                 Text(
                     text = stringResource(
                         R.string.delete_playlist_confirm,
-                        playlist?.playlist!!.name
+                        playlist?.playlist?.name.orEmpty()
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp)
@@ -439,23 +439,29 @@ fun LocalPlaylistScreen(
     LaunchedEffect(reorderableState.isAnyItemDragging) {
         if (!reorderableState.isAnyItemDragging) {
             dragInfo?.let { (from, to) ->
-                database.transaction {
-                    move(viewModel.playlistId, from, to)
-                }
+                // Índices de la lista visible -> posiciones reales (puede haber videos ocultos)
+                val fromPosition = songs.getOrNull(from)?.map?.position
+                val toPosition = songs.getOrNull(to)?.map?.position
+                val browseId = viewModel.playlist.value?.playlist?.browseId
 
-                // Sync order with YT Music
-                if (viewModel.playlist.value?.playlist?.browseId != null) {
-                    viewModel.viewModelScope.launch(Dispatchers.IO) {
-                        val playlistSongMap = database.playlistSongMaps(viewModel.playlistId, 0)
-                        val successorIndex = if (from > to) to else to + 1
-                        val successorSetVideoId = playlistSongMap.getOrNull(successorIndex)?.setVideoId
+                if (fromPosition != null && toPosition != null) {
+                    database.transaction {
+                        // Leer el orden ANTES de mover, en la misma transacción
+                        val before = playlistSongMaps(viewModel.playlistId, 0)
+                        move(viewModel.playlistId, fromPosition, toPosition)
 
-                        playlistSongMap.getOrNull(from)?.setVideoId?.let { setVideoId ->
-                            YouTube.moveSongPlaylist(
-                                viewModel.playlist.value?.playlist?.browseId!!,
-                                setVideoId,
-                                successorSetVideoId
-                            )
+                        // Sync order with YT Music
+                        val setVideoId = before.firstOrNull { it.position == fromPosition }?.setVideoId
+                        if (browseId != null && setVideoId != null) {
+                            val successor =
+                                if (fromPosition > toPosition) {
+                                    before.firstOrNull { it.position == toPosition }
+                                } else {
+                                    before.firstOrNull { it.position > toPosition }
+                                }
+                            viewModel.viewModelScope.launch(Dispatchers.IO) {
+                                YouTube.moveSongPlaylist(browseId, setVideoId, successor?.setVideoId)
+                            }
                         }
                     }
                 }
@@ -673,7 +679,7 @@ fun LocalPlaylistScreen(
                                         } else {
                                             playerConnection.playQueue(
                                                 ListQueue(
-                                                    title = playlist!!.playlist.name,
+                                                    title = playlist?.playlist?.name.orEmpty(),
                                                     items = songs.map { it.song.toMediaItem() },
                                                     startIndex = songs.indexOfFirst { it.map.id == song.map.id },
                                                 ),
@@ -967,9 +973,13 @@ fun LocalPlaylistHeader(
 
                 else -> {
                     val bytes = uriToByteArray(context, uri)
+                    if (bytes == null) {
+                        snackbarHostState.showSnackbar(context.getString(R.string.error_file_read))
+                        return@withContext
+                    }
                     YouTube.uploadCustomThumbnailLink(
                         playlist.playlist.browseId,
-                        bytes!!
+                        bytes
                     ).onSuccess { newThumbnailUrl ->
                         overrideThumbnail.value = newThumbnailUrl
                         isCustomThumbnail = true
@@ -1292,9 +1302,16 @@ fun LocalPlaylistHeader(
                             onEdit = onShowEditDialog,
                             onSync = {
                                 scope.launch(Dispatchers.IO) {
-                                    val playlistPage = YouTube.playlist(playlist.playlist.browseId!!)
+                                    val browseId = playlist.playlist.browseId ?: return@launch
+                                    val playlistPage = YouTube.playlist(browseId)
                                         .completed()
-                                        .getOrNull() ?: return@launch
+                                        .getOrNull()
+                                    if (playlistPage == null || !playlistPage.isComplete) {
+                                        withContext(Dispatchers.Main) {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.playlist_sync_incomplete))
+                                        }
+                                        return@launch
+                                    }
                                     database.transaction {
                                         clearPlaylist(playlist.id)
                                         playlistPage.songs
@@ -1310,9 +1327,9 @@ fun LocalPlaylistHeader(
                                             }
                                             .forEach(::insert)
                                     }
-                                }
-                                scope.launch(Dispatchers.Main) {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
+                                    withContext(Dispatchers.Main) {
+                                        snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
+                                    }
                                 }
                             },
                             onDelete = onshowDeletePlaylistDialog,
@@ -1409,6 +1426,8 @@ fun uriToByteArray(context: Context, uri: Uri): ByteArray? {
     return try {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     } catch (_: SecurityException) {
+        null
+    } catch (_: java.io.IOException) {
         null
     }
 }

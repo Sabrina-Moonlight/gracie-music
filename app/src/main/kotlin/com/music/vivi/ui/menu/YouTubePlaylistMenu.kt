@@ -178,10 +178,12 @@ fun YouTubePlaylistMenu(
                                 }
                             }
                         } else {
-                            database.transaction {
-                                val currentPlaylist = dbPlaylist!!.playlist
-                                update(currentPlaylist, playlist)
-                                update(currentPlaylist.toggleLike())
+                            dbPlaylist?.let { existing ->
+                                database.transaction {
+                                    val currentPlaylist = existing.playlist
+                                    update(currentPlaylist, playlist)
+                                    update(currentPlaylist.toggleLike())
+                                }
                             }
                         }
                     }

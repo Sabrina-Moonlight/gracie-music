@@ -44,9 +44,10 @@ class EqualizerService @Inject constructor() {
         if (shouldDisable) {
             processor.disable()
             // Don't clear shouldDisable here, as we might add more processors
-        } else if (pendingProfile != null) {
-            val profile = pendingProfile!!
-            applyProfileToProcessor(processor, profile)
+        } else {
+            pendingProfile?.let { profile ->
+                applyProfileToProcessor(processor, profile)
+            }
             // Don't clear pendingProfile here
         }
     }

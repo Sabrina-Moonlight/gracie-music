@@ -751,7 +751,7 @@ class MusicService :
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
         controllerFuture.addListener({ controllerFuture.get() }, MoreExecutors.directExecutor())
 
-        connectivityManager = getSystemService()!!
+        connectivityManager = requireNotNull(getSystemService()) { "ConnectivityManager unavailable" }
         connectivityObserver = NetworkConnectivityObserver(this)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
@@ -1881,10 +1881,12 @@ class MusicService :
                 player.shuffleModeEnabled = false
             }
         }
-        if (!preloadQueueCrossfadeStarted && queue.preloadItem != null) {
-            player.setMediaItem(queue.preloadItem!!.toMediaItem())
-            player.prepare()
-            player.playWhenReady = playWhenReady
+        if (!preloadQueueCrossfadeStarted) {
+            queue.preloadItem?.let { preload ->
+                player.setMediaItem(preload.toMediaItem())
+                player.prepare()
+                player.playWhenReady = playWhenReady
+            }
         }
         playQueueJob = scope.launch(SilentHandler) {
             val initialStatusResult =
@@ -1918,8 +1920,8 @@ class MusicService :
 
             if (queue.radioChips != null) {
                 radioChipsJob = scope.launch {
-                    queue.radioChips!!.collect {
-                        timber.log.Timber.tag("Chippy").e("MusicService collected chips from Queue! Size: ${it.size}")
+                    queue.radioChips?.collect {
+                        Timber.tag("Chippy").d("MusicService collected chips from Queue! Size: ${it.size}")
                         radioChips.value = it
                     }
                 }
@@ -1947,7 +1949,7 @@ class MusicService :
             if (!isActive || currentQueue != queue) return@launch
 
             if (queue.preloadItem != null) {
-                val actualIndex = initialStatus.items.indexOfFirst { it.mediaId == queue.preloadItem!!.id }
+                val actualIndex = queue.preloadItem?.id?.let { pid -> initialStatus.items.indexOfFirst { it.mediaId == pid } } ?: -1
                 val targetIndex = if (actualIndex != -1) {
                     actualIndex
                 } else {
@@ -2033,7 +2035,7 @@ class MusicService :
                 if (radioQueue.radioChips != null) {
                     radioChipsJob?.cancel()
                     radioChipsJob = scope.launch {
-                        radioQueue.radioChips!!.collect {
+                        radioQueue.radioChips?.collect {
                             radioChips.value = it
                         }
                     }
@@ -2127,7 +2129,7 @@ class MusicService :
                 if (radioQueue.radioChips != null) {
                     radioChipsJob?.cancel()
                     radioChipsJob = scope.launch {
-                        radioQueue.radioChips!!.collect {
+                        radioQueue.radioChips?.collect {
                             radioChips.value = it.map { rc -> 
                                 if (rc.title == chip.title) rc.copy(isSelected = true) else rc.copy(isSelected = false)
                             }
@@ -2886,6 +2888,7 @@ class MusicService :
 
     // Envía lo que quedó guardado mientras no había internet
     private fun syncPendingScrobbles() {
+        syncUtils.sendPendingLikes()
         scope.launch(Dispatchers.IO) {
             if (LastFM.sessionKey != null) {
                 val cached = ScrobbleCache.read(this@MusicService)
@@ -2930,7 +2933,7 @@ class MusicService :
                 scope.launch(Dispatchers.IO) { markCachedIfFullyDownloaded(finishedMediaId) }
             }
 
-            val repeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
+            val repeatMode = player.repeatMode
             if (repeatMode == REPEAT_MODE_ONE &&
                 previousMediaItemIndex != C.INDEX_UNSET &&
                 previousMediaItemIndex != player.currentMediaItemIndex) {
@@ -3109,8 +3112,8 @@ class MusicService :
     ) {
         // Force Repeat All if the player ignored it and ended playback
         if (playbackState == Player.STATE_ENDED) {
-            val repeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
-            if (repeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0) {
+            // Prefer live player state (already synced to DataStore) to avoid blocking the main thread
+            if (player.repeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0) {
                 player.seekTo(0, 0)
                 player.prepare()
                 player.play()
@@ -4622,10 +4625,9 @@ class MusicService :
     private fun startCrossfade(trigger: CrossfadeTrigger = CrossfadeTrigger.AUTO) {
         if (isCrossfading) return
 
-        // Preserve player state before creating the secondary player
-        // Use runBlocking to ensure we get the correct state from DataStore
-        val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
-        val savedShuffleEnabled = runBlocking { dataStore.get(ShuffleModeKey, false) }
+        // Preserve player state before creating the secondary player (live player values)
+        val savedRepeatMode = player.repeatMode
+        val savedShuffleEnabled = player.shuffleModeEnabled
 
         val targetIndex = when {
             // Manual "previous" skip: crossfade back into the previous track.
@@ -4640,8 +4642,8 @@ class MusicService :
         }
         if (targetIndex == C.INDEX_UNSET) return
 
-        secondaryPlayer = createExoPlayer()
-        val secPlayer = secondaryPlayer!!
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
         secPlayer.addListener(secondaryPlayerListener)
 
         val itemCount = player.mediaItemCount
@@ -4675,7 +4677,7 @@ class MusicService :
 
         if (restoredShuffleOrder) {
             secPlayer.setShuffleOrder(
-                DefaultShuffleOrder(preservedShuffleOrder!!, System.currentTimeMillis())
+                DefaultShuffleOrder(requireNotNull(preservedShuffleOrder), System.currentTimeMillis())
             )
         }
 
@@ -4777,11 +4779,11 @@ class MusicService :
         if (isCrossfading) return
         if (targetIndex < 0 || targetIndex >= player.mediaItemCount) return
 
-        val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
-        val savedShuffleEnabled = runBlocking { dataStore.get(ShuffleModeKey, false) }
+        val savedRepeatMode = player.repeatMode
+        val savedShuffleEnabled = player.shuffleModeEnabled
 
-        secondaryPlayer = createExoPlayer()
-        val secPlayer = secondaryPlayer!!
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
         secPlayer.addListener(secondaryPlayerListener)
 
         val itemCount = player.mediaItemCount
@@ -4808,7 +4810,7 @@ class MusicService :
 
         if (restoredShuffleOrder) {
             secPlayer.setShuffleOrder(
-                DefaultShuffleOrder(preservedShuffleOrder!!, System.currentTimeMillis())
+                DefaultShuffleOrder(requireNotNull(preservedShuffleOrder), System.currentTimeMillis())
             )
         }
 
@@ -4849,7 +4851,7 @@ class MusicService :
             return false
         }
 
-        val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
+        val savedRepeatMode = player.repeatMode
         val targetIndex = if (status.mediaItemIndex > 0) status.mediaItemIndex else 0
 
         // If the new queue is actually the same items as the current queue,
@@ -4862,8 +4864,8 @@ class MusicService :
         val preservedShuffleOrder =
             if (carryingShuffle && sameQueue) getCurrentShuffleOrderIndices(player) else null
 
-        secondaryPlayer = createExoPlayer()
-        val secPlayer = secondaryPlayer!!
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
         secPlayer.addListener(secondaryPlayerListener)
 
         secPlayer.setMediaItems(status.items, targetIndex, status.position)
@@ -4876,7 +4878,7 @@ class MusicService :
 
         if (restoredShuffleOrder) {
             secPlayer.setShuffleOrder(
-                DefaultShuffleOrder(preservedShuffleOrder!!, System.currentTimeMillis())
+                DefaultShuffleOrder(requireNotNull(preservedShuffleOrder), System.currentTimeMillis())
             )
         }
 
@@ -4925,10 +4927,10 @@ class MusicService :
             return false
         }
 
-        val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
+        val savedRepeatMode = player.repeatMode
 
-        secondaryPlayer = createExoPlayer()
-        val secPlayer = secondaryPlayer!!
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
         secPlayer.addListener(secondaryPlayerListener)
 
         secPlayer.setMediaItem(preloadItem.toMediaItem())

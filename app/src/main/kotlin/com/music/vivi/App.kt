@@ -373,6 +373,7 @@ class App : Application(), SingletonImageLoader.Factory {
             Timber.d("forgetAccount: Clearing DataStore preferences")
             context.dataStore.edit { settings ->
                 settings.remove(InnerTubeCookieKey)
+                settings.remove(PendingYtLikesKey) // belong to the account being closed
                 settings.remove(VisitorCookieKey)
                 settings.remove(VisitorDataKey)
                 settings.remove(DataSyncIdKey)
@@ -384,12 +385,12 @@ class App : Application(), SingletonImageLoader.Factory {
 
             // Immediately clear YouTube object's auth state
             Timber.d("forgetAccount: Clearing YouTube object auth state")
-            Timber.d("forgetAccount: Before - cookie=${YouTube.cookie?.take(50)}, visitorData=${YouTube.visitorData?.take(20)}, dataSyncId=${YouTube.dataSyncId?.take(20)}")
+            Timber.d("forgetAccount: Before")
             YouTube.cookie = null
             YouTube.visitorCookie = null
             YouTube.visitorData = null
             YouTube.dataSyncId = null
-            Timber.d("forgetAccount: After - cookie=${YouTube.cookie}, visitorData=${YouTube.visitorData}, dataSyncId=${YouTube.dataSyncId}")
+            Timber.d("forgetAccount: After")
 
             // Clear WebView cookies to prevent auto-relogin
             Timber.d("forgetAccount: Clearing WebView CookieManager")

@@ -228,8 +228,8 @@ fun ListenTogetherScreen(
     val serverStrength = when {
         connectionState != ConnectionState.CONNECTED -> 0
         pingMs == null -> 3 // Full strength on initial connect before first pong
-        pingMs!! < 300L -> 3 // Excellent (< 300ms for cloud server)
-        pingMs!! <= 600L -> 2 // Good (300 - 600ms)
+        (pingMs ?: Long.MAX_VALUE) < 300L -> 3 // Excellent (< 300ms for cloud server)
+        (pingMs ?: Long.MAX_VALUE) <= 600L -> 2 // Good (300 - 600ms)
         else -> 1 // Weak (> 600ms)
     }
 

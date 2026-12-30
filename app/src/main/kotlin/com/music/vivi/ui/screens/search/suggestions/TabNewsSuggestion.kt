@@ -138,7 +138,7 @@ fun SuggestionsTabContent(
         suggestionTracks?.let { tracks ->
                 item {
                     TrendingAppleMusicSection(
-                        tracks = suggestionTracks!!,
+                        tracks = suggestionTracks.orEmpty(),
                         countryCode = regionCode,
                         onTrackClick = { track ->
                             android.widget.Toast.makeText(context, context.getString(R.string.loading_item, track.title), android.widget.Toast.LENGTH_SHORT).show()

@@ -265,6 +265,8 @@ val MixSortTypeKey = stringPreferencesKey("mixSortType")
 val MixSortDescendingKey = booleanPreferencesKey("mixSortDescending")
 
 val LastFullSyncKey = longPreferencesKey("last_full_sync")
+// Likes not yet confirmed by YouTube, stored as "videoId:true|false"
+val PendingYtLikesKey = stringSetPreferencesKey("pending_yt_likes")
 
 // Sync cooldown in seconds (30 minutes)
 const val SYNC_COOLDOWN = 30 * 60L

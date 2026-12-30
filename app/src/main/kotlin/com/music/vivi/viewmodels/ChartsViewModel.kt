@@ -88,9 +88,9 @@ class ChartsViewModel @Inject constructor(
                     val rawSongs = firstSection?.items?.filterIsInstance<SongItem>().orEmpty()
                     if (rawSongs.isNotEmpty()) {
                         val resolvedSongs = runCatching { YouTube.resolveChartAudioArt(rawSongs) }.getOrNull()
-                        if (resolvedSongs != null && resolvedSongs.isNotEmpty()) {
+                        if (resolvedSongs != null && resolvedSongs.isNotEmpty() && firstSection != null) {
                             val updatedPage = page.copy(
-                                sections = listOf(firstSection!!.copy(items = resolvedSongs)) + page.sections.drop(1)
+                                sections = listOf(firstSection.copy(items = resolvedSongs)) + page.sections.drop(1)
                             )
                             _chartsPage.value = updatedPage
                             withContext(Dispatchers.IO) { writeChartsCache(cacheKey, updatedPage) }

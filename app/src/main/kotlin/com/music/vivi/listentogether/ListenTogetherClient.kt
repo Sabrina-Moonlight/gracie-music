@@ -329,8 +329,8 @@ class ListenTogetherClient @Inject constructor(
         try {
             scope.launch {
                 context.dataStore.edit { preferences ->
-                    if (sessionToken != null) {
-                        preferences[ListenTogetherSessionTokenKey] = sessionToken!!
+                    sessionToken?.let { token ->
+                        preferences[ListenTogetherSessionTokenKey] = token
                         preferences[ListenTogetherRoomCodeKey] = storedRoomCode ?: ""
                         preferences[ListenTogetherUserIdKey] = _userId.value ?: ""
                         preferences[ListenTogetherIsHostKey] = wasHost
@@ -505,7 +505,7 @@ class ListenTogetherClient @Inject constructor(
                 // Try to reconnect to previous session if we have a valid token
                 if (sessionToken != null && storedRoomCode != null) {
                     log(LogLevel.INFO, "Attempting to reconnect to previous session", "Room: $storedRoomCode")
-                    sendMessage(MessageTypes.RECONNECT, ReconnectPayload(sessionToken!!))
+                    sessionToken?.let { sendMessage(MessageTypes.RECONNECT, ReconnectPayload(it)) }
                 } else {
                     // Execute any pending action
                     executePendingAction()
@@ -913,9 +913,9 @@ class ListenTogetherClient @Inject constructor(
                 
                 MessageTypes.USER_JOINED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserJoinedPayload ?: return
-                    _roomState.value = _roomState.value?.copy(
-                        users = _roomState.value!!.users + UserInfo(payload.userId, payload.username, false, avatarIndex = payload.avatarIndex)
-                    )
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(users = state.users + UserInfo(payload.userId, payload.username, false, avatarIndex = payload.avatarIndex))
+                    }
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filter { it.userId != payload.userId }
                     
                     // Dismiss notification if it exists
@@ -929,21 +929,23 @@ class ListenTogetherClient @Inject constructor(
                 
                 MessageTypes.USER_LEFT -> {
                     val payload = codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserLeftPayload ?: return
-                    _roomState.value = _roomState.value?.copy(
-                        users = _roomState.value!!.users.filter { it.userId != payload.userId }
-                    )
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(users = state.users.filter { it.userId != payload.userId })
+                    }
                     log(LogLevel.INFO, "User left", payload.username)
                     scope.launch { _events.emit(ListenTogetherEvent.UserLeft(payload.userId, payload.username)) }
                 }
                 
                 MessageTypes.HOST_CHANGED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes, detectedFormat) as? HostChangedPayload ?: return
-                    _roomState.value = _roomState.value?.copy(
-                        hostId = payload.newHostId,
-                        users = _roomState.value!!.users.map { 
-                            it.copy(isHost = it.userId == payload.newHostId)
-                        }
-                    )
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
+                            hostId = payload.newHostId,
+                            users = state.users.map {
+                                it.copy(isHost = it.userId == payload.newHostId)
+                            }
+                        )
+                    }
                     if (payload.newHostId == _userId.value) {
                         _role.value = RoomRole.HOST
                     } else if (_role.value == RoomRole.HOST) {
@@ -973,18 +975,18 @@ class ListenTogetherClient @Inject constructor(
                         PlaybackActions.PLAY -> {
                             _roomState.value = _roomState.value?.copy(
                                 isPlaying = true,
-                                position = payload.position ?: _roomState.value!!.position
+                                position = payload.position ?: (_roomState.value?.position ?: 0)
                             )
                         }
                         PlaybackActions.PAUSE -> {
                             _roomState.value = _roomState.value?.copy(
                                 isPlaying = false,
-                                position = payload.position ?: _roomState.value!!.position
+                                position = payload.position ?: (_roomState.value?.position ?: 0)
                             )
                         }
                         PlaybackActions.SEEK -> {
                             _roomState.value = _roomState.value?.copy(
-                                position = payload.position ?: _roomState.value!!.position
+                                position = payload.position ?: (_roomState.value?.position ?: 0)
                             )
                         }
                         PlaybackActions.CHANGE_TRACK -> {
@@ -1111,7 +1113,11 @@ class ListenTogetherClient @Inject constructor(
                                 // Try rejoining as a guest
                                 scope.launch {
                                     delay(500) // Small delay before rejoin attempt
-                                    joinRoom(storedRoomCode!!, storedUsername!!)
+                                    val code = storedRoomCode
+                                    val name = storedUsername
+                                    if (code != null && name != null) {
+                                        joinRoom(code, name)
+                                    }
                                 }
                             } else if (storedRoomCode != null && storedUsername != null) {
                                 // Host session expired - would need to create new room
@@ -1161,11 +1167,13 @@ class ListenTogetherClient @Inject constructor(
                 MessageTypes.USER_RECONNECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserReconnectedPayload ?: return
                     // Mark user as connected in the room state
-                    _roomState.value = _roomState.value?.copy(
-                        users = _roomState.value!!.users.map { user ->
-                            if (user.userId == payload.userId) user.copy(isConnected = true) else user
-                        }
-                    )
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
+                            users = state.users.map { user ->
+                                if (user.userId == payload.userId) user.copy(isConnected = true) else user
+                            }
+                        )
+                    }
                     log(LogLevel.INFO, "User reconnected", payload.username)
                     scope.launch { _events.emit(ListenTogetherEvent.UserReconnected(payload.userId, payload.username)) }
                 }
@@ -1173,11 +1181,13 @@ class ListenTogetherClient @Inject constructor(
                 MessageTypes.USER_DISCONNECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserDisconnectedPayload ?: return
                     // Mark user as disconnected in the room state
-                    _roomState.value = _roomState.value?.copy(
-                        users = _roomState.value!!.users.map { user ->
-                            if (user.userId == payload.userId) user.copy(isConnected = false) else user
-                        }
-                    )
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
+                            users = state.users.map { user ->
+                                if (user.userId == payload.userId) user.copy(isConnected = false) else user
+                            }
+                        )
+                    }
                     log(LogLevel.INFO, "User temporarily disconnected", payload.username)
                     scope.launch { _events.emit(ListenTogetherEvent.UserDisconnected(payload.userId, payload.username)) }
                 }

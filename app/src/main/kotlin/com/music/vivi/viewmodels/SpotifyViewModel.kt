@@ -5,6 +5,7 @@
 package com.music.vivi.viewmodels
 
 import android.content.Context
+import android.widget.Toast
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -448,31 +450,11 @@ class SpotifyViewModel @Inject constructor(
                         )
                     }
 
-                    database.withTransaction {
-                        val existing = getPlaylist(importData.localPlaylistId)
-                        val now = LocalDateTime.now()
-                        val entity = existing?.playlist?.copy(
-                            name = importData.title,
-                            bookmarkedAt = existing.playlist.bookmarkedAt ?: now,
-                            lastUpdateTime = now,
-                            thumbnailUrl = importData.thumbnailUrl,
-                            isEditable = true,
-                        ) ?: PlaylistEntity(
-                            id = importData.localPlaylistId,
-                            name = importData.title,
-                            bookmarkedAt = now,
-                            lastUpdateTime = now,
-                            thumbnailUrl = importData.thumbnailUrl,
-                            isEditable = true,
-                        )
-                        if (existing == null) insert(entity) else update(entity)
-                        clearPlaylist(importData.localPlaylistId)
-                    }
-
                     val completedCount = AtomicInteger(0)
+                    val failedSearches = AtomicInteger(0)
                     val semaphore = Semaphore(4)
 
-                    importData.songs.mapIndexed { index, song ->
+                    val matches = importData.songs.mapIndexed { index, song ->
                         async {
                             semaphore.withPermit {
                                 try {
@@ -483,7 +465,8 @@ class SpotifyViewModel @Inject constructor(
                                     val searchResult = YouTube.search(
                                         query = query,
                                         filter = YouTube.SearchFilter.FILTER_SONG,
-                                    ).getOrNull()
+                                    ).onFailure { failedSearches.incrementAndGet() }
+                                        .getOrNull()
 
                                     val candidates = searchResult?.items
                                         ?.filterIsInstance<SongItem>()
@@ -501,25 +484,13 @@ class SpotifyViewModel @Inject constructor(
                                         )
                                     }
 
-                                    if (best != null) {
-                                        val resultMedia = best.toMediaMetadata().copy(
-                                            inLibrary = LocalDateTime.now()
-                                        )
-                                        database.withTransaction {
-                                            insert(resultMedia)
-                                            inLibrary(resultMedia.id, resultMedia.inLibrary)
-                                            insert(
-                                                PlaylistSongMap(
-                                                    playlistId = importData.localPlaylistId,
-                                                    songId = resultMedia.id,
-                                                    position = index,
-                                                    setVideoId = resultMedia.setVideoId,
-                                                )
-                                            )
-                                        }
+                                    best?.let {
+                                        index to it.toMediaMetadata().copy(inLibrary = LocalDateTime.now())
                                     }
                                 } catch (e: Exception) {
                                     reportException(e)
+                                    failedSearches.incrementAndGet()
+                                    null
                                 } finally {
                                     val done = completedCount.incrementAndGet()
                                     _importProgress.update {
@@ -533,12 +504,55 @@ class SpotifyViewModel @Inject constructor(
                                 }
                             }
                         }
-                    }.awaitAll()
-                    
-                    database.withTransaction {
-                        val existing = getPlaylist(importData.localPlaylistId)
-                        if (existing != null) {
-                            update(existing.playlist.copy(lastUpdateTime = LocalDateTime.now()))
+                    }.awaitAll().filterNotNull()
+
+                    // A cancelled import must leave the saved playlist as it was
+                    ensureActive()
+
+                    val failed = failedSearches.get() > 0
+                    val savedCount = database.playlistSongs(importData.localPlaylistId).first().size
+                    // Replace in one step, and never with a shorter list caused by failed searches
+                    if (!failed || matches.size >= savedCount) {
+                        database.withTransaction {
+                            val existing = getPlaylist(importData.localPlaylistId)
+                            val now = LocalDateTime.now()
+                            val entity = existing?.playlist?.copy(
+                                name = importData.title,
+                                bookmarkedAt = existing.playlist.bookmarkedAt ?: now,
+                                lastUpdateTime = now,
+                                thumbnailUrl = importData.thumbnailUrl,
+                                isEditable = true,
+                            ) ?: PlaylistEntity(
+                                id = importData.localPlaylistId,
+                                name = importData.title,
+                                bookmarkedAt = now,
+                                lastUpdateTime = now,
+                                thumbnailUrl = importData.thumbnailUrl,
+                                isEditable = true,
+                            )
+                            if (existing == null) insert(entity) else update(entity)
+                            clearPlaylist(importData.localPlaylistId)
+                            matches.forEach { (position, media) ->
+                                insert(media)
+                                inLibrary(media.id, media.inLibrary)
+                                insert(
+                                    PlaylistSongMap(
+                                        playlistId = importData.localPlaylistId,
+                                        songId = media.id,
+                                        position = position,
+                                        setVideoId = media.setVideoId,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    if (failed) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.spotify_import_incomplete, importData.title),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }

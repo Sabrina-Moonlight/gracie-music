@@ -80,7 +80,7 @@ constructor(
     @PlayerCache val playerCache: SimpleCache,
     private val lyricsHelper: LyricsHelper,
 ) {
-    private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
+    private val connectivityManager = requireNotNull(context.getSystemService<ConnectivityManager>()) { "ConnectivityManager unavailable" }
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
     private val ipVersion by enumPreference(context, IpVersionKey, IpVersion.AUTO)
     private val songUrlCache = StreamUrlCache()
@@ -124,15 +124,12 @@ constructor(
         ) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
             val length = if (dataSpec.length >= 0) dataSpec.length else 1
-            Timber.tag("DownloadDiagnostics").d("dataSourceFactory triggered for mediaId=$mediaId, position=${dataSpec.position}, length=${dataSpec.length}")
 
             if (playerCache.isCached(mediaId, dataSpec.position, length)) {
-                Timber.tag("DownloadDiagnostics").d("Stream already heavily cached in playerCache: $mediaId")
                 return@Factory dataSpec
             }
 
             songUrlCache[mediaId]?.let { cachedStream ->
-                Timber.tag("DownloadDiagnostics").d("Using cached stream URL from valid songUrlCache for $mediaId")
                 return@Factory dataSpec
                     .withUri(cachedStream.url.toUri())
                     .withRequestHeaders(dataSpec.httpRequestHeaders + cachedStream.requestHeaders)

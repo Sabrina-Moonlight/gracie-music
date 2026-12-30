@@ -516,7 +516,7 @@ fun QueueMenu(
                                         val newSong = it.firstOrNull()
                                         if (newSong != null && librarySong != null) {
                                             database.transaction {
-                                                update(librarySong!!, newSong.toMediaMetadata())
+                                                librarySong?.let { update(it, newSong.toMediaMetadata()) }
                                             }
                                         }
                                     }

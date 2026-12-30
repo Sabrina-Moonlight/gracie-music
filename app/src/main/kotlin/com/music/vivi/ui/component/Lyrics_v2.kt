@@ -893,10 +893,11 @@ fun LyricsV2(
                         val gpPos = gp.currentPosition
                         val gpMediaId = gp.currentMediaItem?.mediaId
                         // Barra soltada: ir al punto elegido al instante y esperar el audio.
-                        if (prevSliderPos != null && sliderPos == null) {
+                        val previousSlider = prevSliderPos
+                        if (previousSlider != null && sliderPos == null) {
                             gateActive = true
                             gateFromSlider = true
-                            gateTarget = prevSliderPos!!
+                            gateTarget = previousSlider
                             gateRef = gpPos
                             gateSince = now
                         }
@@ -934,7 +935,7 @@ fun LyricsV2(
                         }
 
                         val position = if (isSeeking) {
-                            sliderPos!!
+                            sliderPos ?: positionProvider()
                         } else if (gateActive) {
                             gateTarget
                         } else {

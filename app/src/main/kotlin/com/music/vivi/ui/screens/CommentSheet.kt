@@ -257,7 +257,7 @@ fun CommentSheet(
                             fontWeight = FontWeight.Bold
                         )
                         val countDisplay = if (!totalComments.isNullOrBlank()) {
-                            totalComments!!.replace("Comments", "", ignoreCase = true).replace("Comment", "", ignoreCase = true).trim()
+                            totalComments.orEmpty().replace("Comments", "", ignoreCase = true).replace("Comment", "", ignoreCase = true).trim()
                         } else if (comments.isNotEmpty()) {
                             "${comments.size}"
                         } else null

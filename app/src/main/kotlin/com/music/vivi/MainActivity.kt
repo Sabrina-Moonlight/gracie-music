@@ -635,7 +635,7 @@ class MainActivity : ComponentActivity() {
                 val shouldShowNavigationBar = remember(currentRoute, navigationItemRoutes) {
                     currentRoute == null ||
                         navigationItemRoutes.contains(currentRoute) ||
-                        currentRoute!!.startsWith("search/")
+                        currentRoute.orEmpty().startsWith("search/")
                 }
 
                 val isLandscape = configuration.containerDpSize.width > configuration.containerDpSize.height
@@ -721,7 +721,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(navBackStackEntry) {
                     if (inSearchScreen) {
                         val searchQuery = withContext(Dispatchers.IO) {
-                            val rawQuery = navBackStackEntry?.arguments?.getString("query")!!
+                            val rawQuery = navBackStackEntry?.arguments?.getString("query").orEmpty()
                             try {
                                 URLDecoder.decode(rawQuery, "UTF-8")
                             } catch (e: IllegalArgumentException) {
@@ -838,7 +838,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     if (pendingIntent != null) {
-                        handleDeepLinkIntent(pendingIntent!!, navController)
+                        pendingIntent?.let { handleDeepLinkIntent(it, navController) }
                         pendingIntent = null
                     } else {
                         handleDeepLinkIntent(intent, navController)

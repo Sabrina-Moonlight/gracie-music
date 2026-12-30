@@ -29,6 +29,7 @@ import com.music.innertube.utils.completed
 import com.music.innertube.utils.parseCookieString
 import com.music.vivi.constants.InnerTubeCookieKey
 import com.music.vivi.constants.LastFullSyncKey
+import com.music.vivi.constants.PendingYtLikesKey
 import com.music.vivi.constants.SYNC_COOLDOWN
 import com.music.vivi.db.MusicDatabase
 import com.music.vivi.db.entities.ArtistEntity
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,6 +76,7 @@ sealed class SyncOperation {
     data class SinglePlaylist(val browseId: String, val playlistId: String) : SyncOperation()
     data class LikeSong(val song: SongEntity) : SyncOperation()
     data object ClearAllSynced : SyncOperation()
+    data object PendingLikes : SyncOperation()
 }
 
 sealed class SyncStatus {
@@ -161,6 +164,7 @@ class SyncUtils @Inject constructor(
             is SyncOperation.SinglePlaylist -> executeSyncPlaylist(operation.browseId, operation.playlistId)
             is SyncOperation.LikeSong -> executeLikeSong(operation.song)
             is SyncOperation.ClearAllSynced -> executeClearAllSyncedContent()
+            is SyncOperation.PendingLikes -> executeSendPendingLikes()
         }
     }
 
@@ -184,7 +188,10 @@ class SyncUtils @Inject constructor(
         var currentDelay = initialDelay
         repeat(maxRetries) { attempt ->
             try {
-                return Result.success(block())
+                val value = block()
+                // YouTube calls report errors inside a Result instead of throwing: unwrap so they are retried
+                (value as? Result<*>)?.getOrThrow()
+                return Result.success(value)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -311,7 +318,44 @@ class SyncUtils @Inject constructor(
 
     fun likeSong(s: SongEntity) {
         syncScope.launch {
+            // Saved before queueing, so a running sync or a closed app cannot lose it
+            if (!s.isLocal && isLoggedIn()) savePendingLike(s.id, s.liked)
             syncChannel.send(SyncOperation.LikeSong(s))
+        }
+    }
+
+    fun sendPendingLikes() {
+        syncScope.launch {
+            syncChannel.send(SyncOperation.PendingLikes)
+        }
+    }
+
+    private suspend fun pendingLikes(): Map<String, Boolean> =
+        context.dataStore.data.first()[PendingYtLikesKey].orEmpty()
+            .associate { it.substringBeforeLast(':') to it.substringAfterLast(':').toBoolean() }
+
+    private suspend fun savePendingLike(id: String, liked: Boolean) {
+        context.dataStore.edit {
+            it[PendingYtLikesKey] = it[PendingYtLikesKey].orEmpty() - "$id:${!liked}" + "$id:$liked"
+        }
+    }
+
+    // Matches the value too: a newer change for the same song stays pending
+    private suspend fun removePendingLike(id: String, liked: Boolean) {
+        context.dataStore.edit {
+            it[PendingYtLikesKey] = it[PendingYtLikesKey].orEmpty() - "$id:$liked"
+        }
+    }
+
+    private suspend fun executeSendPendingLikes() {
+        if (!isLoggedIn()) return
+        for ((id, liked) in pendingLikes()) {
+            val result = YouTube.likeVideo(id, liked)
+            if (result.isSuccess) {
+                removePendingLike(id, liked)
+            } else if (result.exceptionOrNull() is IOException) {
+                break // still offline, try again later
+            }
         }
     }
 
@@ -461,6 +505,9 @@ class SyncUtils @Inject constructor(
 
         withRetry {
             YouTube.likeVideo(s.id, s.liked)
+        }.onSuccess {
+            removePendingLike(s.id, s.liked)
+            executeSendPendingLikes()
         }.onFailure { e ->
             Timber.e(e, "Failed to like song on YouTube: ${s.id}")
         }
@@ -474,6 +521,8 @@ class SyncUtils @Inject constructor(
 
         updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = "Syncing liked songs") }
 
+        executeSendPendingLikes()
+
         withRetry {
             YouTube.playlist("LM").completed()
         }.onSuccess { result ->
@@ -482,6 +531,7 @@ class SyncUtils @Inject constructor(
                     val remoteSongs = page.songs
                     val remoteIds = remoteSongs.map { it.id }.toSet()
                     val localSongs = database.likedSongsByNameAsc().first()
+                    val pending = pendingLikes()
                     
                     val advertisedCount = page.playlist.songCountText?.filter { it.isDigit() }?.toIntOrNull()
                     val hasCompleteResponse = hasCompleteLikedSongsResponse(remoteSongs.size, advertisedCount)
@@ -490,8 +540,8 @@ class SyncUtils @Inject constructor(
                     }
 
                     // Remove likes from songs not in remote only if we fetched everything
-                    if (hasCompleteResponse) {
-                        localSongs.filterNot { it.id in remoteIds }.forEach { song ->
+                    if (hasCompleteResponse && page.isComplete) {
+                        localSongs.filterNot { it.id in remoteIds || pending[it.id] == true }.forEach { song ->
                             try {
                                 database.update(song.song.localToggleLike())
                                 delay(DB_OPERATION_DELAY_MS)
@@ -504,6 +554,7 @@ class SyncUtils @Inject constructor(
                     // Add/update songs from remote
                     val now = LocalDateTime.now()
                     remoteSongs.forEachIndexed { index, song ->
+                        if (pending[song.id] == false) return@forEachIndexed // unlike not sent yet
                         try {
                             val dbSong = database.song(song.id).firstOrNull()
                             val timestamp = now.minusSeconds(index.toLong())
@@ -557,7 +608,10 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remoteSongs.map { it.id }.toSet()
                     val localSongs = database.songsByNameAsc().first()
 
-                    localSongs.filterNot { it.id in remoteIds }.forEach { song ->
+                    val pending = pendingLikes()
+
+                    // An empty page may mean an unrecognized response: never unmark everything because of it
+                    localSongs.filterNot { !page.isComplete || remoteIds.isEmpty() || it.id in remoteIds || pending[it.id] == true }.forEach { song ->
                         try {
                             database.update(song.song.toggleLibrary())
                             delay(DB_OPERATION_DELAY_MS)
@@ -618,7 +672,7 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remoteAlbums.map { it.id }.toSet()
                     val localAlbums = database.albumsLikedByNameAsc().first()
 
-                    localAlbums.filterNot { it.id in remoteIds }.forEach { album ->
+                    localAlbums.filterNot { !page.isComplete || remoteIds.isEmpty() || it.id in remoteIds }.forEach { album ->
                         try {
                             database.update(album.album.localToggleLike())
                             delay(DB_OPERATION_DELAY_MS)
@@ -695,7 +749,7 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remoteArtists.map { it.id }.toSet()
                     val localArtists = database.artistsBookmarkedByNameAsc().first()
 
-                    localArtists.filterNot { it.id in remoteIds }.forEach { artist ->
+                    localArtists.filterNot { !page.isComplete || remoteIds.isEmpty() || it.id in remoteIds }.forEach { artist ->
                         try {
                             database.update(artist.artist.localToggleLike())
                             delay(DB_OPERATION_DELAY_MS)
@@ -787,7 +841,7 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remotePlaylists.map { it.id }.toSet()
 
                     val localPlaylists = database.playlistsByNameAsc().first()
-                    localPlaylists.filterNot { it.playlist.browseId in remoteIds }
+                    localPlaylists.filterNot { !page.isComplete || remoteIds.isEmpty() || it.playlist.browseId in remoteIds }
                         .filterNot { it.playlist.browseId == null }
                         .forEach { playlist ->
                             try {
@@ -864,7 +918,9 @@ class SyncUtils @Inject constructor(
 
             autoSyncPlaylists.forEach { playlist ->
                 try {
-                    executeSyncPlaylist(playlist.playlist.browseId!!, playlist.playlist.id)
+                    playlist.playlist.browseId?.let { browseId ->
+                        executeSyncPlaylist(browseId, playlist.playlist.id)
+                    }
                     delay(DB_OPERATION_DELAY_MS)
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to sync playlist ${playlist.playlist.name}")
@@ -885,6 +941,12 @@ class SyncUtils @Inject constructor(
                 try {
                     val songs = page.songs.map(SongItem::toMediaMetadata)
                     Timber.d("syncPlaylist: Fetched ${songs.size} songs from remote")
+
+                    // A half downloaded list must not replace what is already saved
+                    if (!page.isComplete && database.playlistSongs(playlistId).first().isNotEmpty()) {
+                        Timber.w("syncPlaylist: Incomplete download, keeping local playlist")
+                        return@onSuccess
+                    }
 
                     if (songs.isEmpty()) {
                         Timber.w("syncPlaylist: Remote playlist is empty, clearing local playlist")
@@ -980,6 +1042,8 @@ class SyncUtils @Inject constructor(
                 // Clear uploaded songs
 
             }
+
+            context.dataStore.edit { it.remove(PendingYtLikesKey) }
 
             // Reset sync timestamp
             context.dataStore.edit { settings ->

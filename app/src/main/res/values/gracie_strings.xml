@@ -736,4 +736,6 @@
     <string name="lyrics_global_offset_desc">Applies to all songs, added to each song\'s own adjustment. Positive values show lyrics earlier; negative values show them later.</string>
     <string name="lyrics_line_scale">Line size like Metrolist</string>
     <string name="lyrics_line_scale_desc">Lines far from the one playing look smaller</string>
+    <string name="playlist_sync_incomplete">Couldn\'t sync the whole playlist. Nothing was changed.</string>
+    <string name="spotify_import_incomplete">Some songs in %1$s couldn\'t be searched. Import it again to complete it.</string>
 </resources>

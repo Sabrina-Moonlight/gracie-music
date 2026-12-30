@@ -61,7 +61,7 @@ class YouTubeQueue(
                     endpoint = nextResult.endpoint
                     continuation = nextResult.continuation
                     _radioChips.value = nextResult.radioChips
-                    timber.log.Timber.tag("Chippy").e("YouTubeQueue fetched NextResult, pushing ${nextResult.radioChips.size} chips to StateFlow! Endpoint: ${endpoint.playlistId}")
+                    timber.log.Timber.tag("Chippy").d("YouTubeQueue fetched NextResult, pushing ${nextResult.radioChips.size} chips to StateFlow! Endpoint: ${endpoint.playlistId}")
                     retryCount = 0
                     return@withContext Queue.Status(
                         title = nextResult.title,

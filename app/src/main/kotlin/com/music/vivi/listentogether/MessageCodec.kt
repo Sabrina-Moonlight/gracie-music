@@ -478,7 +478,7 @@ class MessageCodec(
             is ReconnectPayload -> ReconnectPayload.serializer()
             is TransferHostPayload -> TransferHostPayload.serializer()
             is ChatPayload -> ChatPayload.serializer()
-            else -> throw IllegalArgumentException("Unknown type: ${value!!::class.simpleName}")
+            else -> throw IllegalArgumentException("Unknown type: ${value?.let { it::class.simpleName } ?: "null"}")
         } as kotlinx.serialization.KSerializer<T>
     }
 }

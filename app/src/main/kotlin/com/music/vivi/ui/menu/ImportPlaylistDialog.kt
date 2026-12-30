@@ -57,7 +57,7 @@ fun ImportPlaylistDialog(
 
                     if (playlist != null) {
                         songIds = onGetSong()
-                        database.addSongToPlaylist(playlist, songIds!!)
+                        database.addSongToPlaylist(playlist, songIds.orEmpty())
                     }
 
                     onDismiss()

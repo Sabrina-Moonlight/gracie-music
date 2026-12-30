@@ -533,6 +533,7 @@ fun SelectionMediaMetadataMenu(
     onDismiss: () -> Unit,
     clearAction: () -> Unit,
 ) {
+    val syncUtils = LocalSyncUtils.current
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
@@ -762,13 +763,17 @@ fun SelectionMediaMetadataMenu(
                                         songSelection.forEach { song ->
                                             // Parte de lo ya guardado para no borrar el offset de letras ni el historial
                                             val saved = getSongByIdBlocking(song.id)?.song?.copy(liked = song.liked)
-                                            update((saved ?: song.toSongEntity()).toggleLike())
+                                            val toggled = (saved ?: song.toSongEntity()).toggleLike()
+                                            update(toggled)
+                                            syncUtils.likeSong(toggled)
                                         }
                                     } else {
                                         songSelection.filter { !it.liked }.forEach { song ->
                                             // Parte de lo ya guardado para no borrar el offset de letras ni el historial
                                             val saved = getSongByIdBlocking(song.id)?.song?.copy(liked = song.liked)
-                                            update((saved ?: song.toSongEntity()).toggleLike())
+                                            val toggled = (saved ?: song.toSongEntity()).toggleLike()
+                                            update(toggled)
+                                            syncUtils.likeSong(toggled)
                                         }
                                     }
                                 }

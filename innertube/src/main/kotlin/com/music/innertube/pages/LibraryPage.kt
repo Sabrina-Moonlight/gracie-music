@@ -16,11 +16,11 @@ import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import com.music.innertube.models.oddElements
 import com.music.innertube.utils.parseTime
-import android.util.Log
 
 data class LibraryPage(
     val items: List<YTItem>,
     val continuation: String?,
+    val isComplete: Boolean = true,
 ) {
     companion object {
         fun fromMusicTwoRowItemRenderer(renderer: MusicTwoRowItemRenderer): YTItem? {
@@ -100,7 +100,6 @@ data class LibraryPage(
                 renderer.isSong -> {
                     val videoId = renderer.playlistItemData?.videoId
                     if (videoId == null) {
-                        Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse FAILED: videoId is null"))
                         return null
                     }
 
@@ -108,18 +107,15 @@ data class LibraryPage(
                         ?.musicResponsiveListItemFlexColumnRenderer?.text
                         ?.runs?.firstOrNull()?.text
                     if (title == null) {
-                        Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse FAILED: title is null for videoId=$videoId"))
                         return null
                     }
 
                     val artistRuns = renderer.flexColumns.getOrNull(1)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.oddElements()
-                    Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse: videoId=$videoId, title=$title, artistRuns=${artistRuns?.map { "${it.text}(browseId=${it.navigationEndpoint?.browseEndpoint?.browseId})" }}"))
 
                     // For uploaded songs, artists may not have browseEndpoint - make it optional
                     val artists = artistRuns?.mapNotNull {
                         val browseId = it.navigationEndpoint?.browseEndpoint?.browseId
                         if (browseId == null) {
-                            Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse: Artist '${it.text}' has no browseId, using empty string"))
                             // For uploaded songs, use empty string for artist ID if not available
                             Artist(name = it.text, id = "")
                         } else {
@@ -128,13 +124,11 @@ data class LibraryPage(
                     } ?: emptyList()
 
                     val albumRun = renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()
-                    Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse: albumRun=${albumRun?.text}, albumBrowseId=${albumRun?.navigationEndpoint?.browseEndpoint?.browseId}"))
 
                     // For uploaded songs, album may not have browseEndpoint - make it optional
                     val album = albumRun?.let {
                         val albumBrowseId = it.navigationEndpoint?.browseEndpoint?.browseId
                         if (albumBrowseId == null) {
-                            Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse: Album '${it.text}' has no browseId, using empty string"))
                             Album(name = it.text, id = "")
                         } else {
                             Album(name = it.text, id = albumBrowseId)
@@ -143,11 +137,9 @@ data class LibraryPage(
 
                     val thumbnailUrl = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
                     if (thumbnailUrl == null) {
-                        Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse FAILED: thumbnail is null for videoId=$videoId"))
                         return null
                     }
 
-                    Log.d("LibraryPage", "" + ("[UPLOAD_DEBUG] LibraryPage.parse SUCCESS: videoId=$videoId, title=$title, artists=${artists.map { it.name }}, album=${album?.name}"))
 
                     SongItem(
                         id = videoId,

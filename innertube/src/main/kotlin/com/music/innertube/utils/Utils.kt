@@ -18,6 +18,7 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
     var requestCount = 0
     val maxRequests = 50
     var consecutiveEmptyResponses = 0
+    var endedOnEmptyPage = false
     
     while (continuation != null && requestCount < maxRequests) {
         if (continuation in seenContinuations) {
@@ -28,6 +29,7 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
         
         val continuationPage = YouTube.playlistContinuation(continuation).getOrNull() ?: break
         
+        endedOnEmptyPage = continuationPage.songs.isEmpty()
         if (continuationPage.songs.isEmpty()) {
             consecutiveEmptyResponses++
             if (consecutiveEmptyResponses >= 2) break
@@ -42,7 +44,9 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
         playlist = page.playlist,
         songs = songs,
         songsContinuation = null,
-        continuation = page.continuation
+        continuation = page.continuation,
+        // A pending token or a trailing empty page means some songs may be missing
+        isComplete = continuation == null && !endedOnEmptyPage
     )
 }
 
@@ -55,6 +59,7 @@ suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
     var requestCount = 0
     val maxRequests = 50
     var consecutiveEmptyResponses = 0
+    var endedOnEmptyPage = false
     
     while (continuation != null && requestCount < maxRequests) {
         if (continuation in seenContinuations) {
@@ -65,6 +70,7 @@ suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
         
         val continuationPage = YouTube.libraryContinuation(continuation).getOrNull() ?: break
         
+        endedOnEmptyPage = continuationPage.items.isEmpty()
         if (continuationPage.items.isEmpty()) {
             consecutiveEmptyResponses++
             if (consecutiveEmptyResponses >= 2) break
@@ -77,7 +83,8 @@ suspend fun Result<LibraryPage>.completed(): Result<LibraryPage> = runCatching {
     }
     LibraryPage(
         items = items,
-        continuation = null
+        continuation = null,
+        isComplete = continuation == null && !endedOnEmptyPage
     )
 }
 

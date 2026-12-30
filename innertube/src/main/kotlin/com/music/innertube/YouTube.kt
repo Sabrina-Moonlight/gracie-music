@@ -884,9 +884,7 @@ object YouTube {
         val useHtmlScraping = params == null
         val response = if (useHtmlScraping) {
             try {
-                android.util.Log.d("QP_DEBUG", "home: Starting HTML scraping")
                 val html = innerTube.getWebPage("https://music.youtube.com/")
-                android.util.Log.d("QP_DEBUG", "home: HTML fetched successfully, length: ${html.length}")
                 
                 var parsedJson: String? = null
                 
@@ -914,7 +912,6 @@ object YouTube {
                 }
 
                 if (rawData != null) {
-                    android.util.Log.d("QP_DEBUG", "home: FEmusic_home match found, rawData length: ${rawData.length}")
                     
                     val builder = java.lang.StringBuilder(rawData.length)
                     var i = 0
@@ -936,13 +933,10 @@ object YouTube {
                         }
                     }
                     parsedJson = builder.toString().replace("\\\\", "\\")
-                    android.util.Log.d("QP_DEBUG", "home: Decoded hex strings (fast), parsedJson length: ${parsedJson.length}")
                 } else {
-                    android.util.Log.d("QP_DEBUG", "home: Regex match FAILED. Fallback to var ytInitialData")
                     val searchPattern = "var ytInitialData = "
                     var startIndex = html.indexOf(searchPattern)
                     if (startIndex == -1) startIndex = html.indexOf("window[\"ytInitialData\"] = ")
-                    android.util.Log.d("QP_DEBUG", "home: Fallback startIndex: $startIndex")
                     
                     if (startIndex != -1) {
                         val jsonStart = html.indexOf("{", startIndex)
@@ -950,28 +944,22 @@ object YouTube {
                         val jsonEnd = html.indexOf(jsonEndPattern, jsonStart)
                         if (jsonStart != -1 && jsonEnd != -1) {
                             parsedJson = html.substring(jsonStart, jsonEnd + 1)
-                            android.util.Log.d("QP_DEBUG", "home: Legacy fallback parsed snippet, length: ${parsedJson.length}")
                         } else {
-                            android.util.Log.d("QP_DEBUG", "home: Legacy fallback failed to find closing brace/script")
                         }
                     }
                 }
 
                 if (parsedJson != null) {
-                    android.util.Log.d("QP_DEBUG", "home: Proceeding to decode lenientJson for BrowseResponse")
                     val lenientJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
                     lenientJson.decodeFromString<BrowseResponse>(parsedJson)
                 } else {
-                    android.util.Log.d("QP_DEBUG", "home: parsedJson is null! Falling back to InnerTube API browse(...)")
                     innerTube.browse(WEB_REMIX, browseId = "FEmusic_home", params = params).body<BrowseResponse>()
                 }
             } catch (e: Exception) {
-                android.util.Log.e("QP_DEBUG", "home: Exception during HTML scraping: ${e.message}", e)
                 Log.e("YouTube", "error", e)
                 innerTube.browse(WEB_REMIX, browseId = "FEmusic_home", params = params).body<BrowseResponse>()
             }
         } else {
-            android.util.Log.d("QP_DEBUG", "home: useHtmlScraping is false. Using InnerTube API browse(...)")
             innerTube.browse(WEB_REMIX, browseId = "FEmusic_home", params = params).body<BrowseResponse>()
         }
 
@@ -979,12 +967,13 @@ object YouTube {
             ?.tabRenderer?.content?.sectionListRenderer?.continuations?.getContinuation()
         val sectionListRender = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
             ?.tabRenderer?.content?.sectionListRenderer
-        val sections = sectionListRender?.contents!!
+        val sections = sectionListRender?.contents
+            .orEmpty()
             .mapNotNull { it.musicCarouselShelfRenderer }
             .mapNotNull {
                 HomePage.Section.fromMusicCarouselShelfRenderer(it)
             }.toMutableList()
-        val chips = sectionListRender.header?.chipCloudRenderer?.chips?.mapNotNull { HomePage.Chip.fromChipCloudChipRenderer(it) }
+        val chips = sectionListRender?.header?.chipCloudRenderer?.chips?.mapNotNull { HomePage.Chip.fromChipCloudChipRenderer(it) }
         HomePage(chips, sections, continuation)
     }
 
@@ -1030,7 +1019,8 @@ object YouTube {
 
     suspend fun moodAndGenres(): Result<List<MoodAndGenres>> = runCatching {
         val response = innerTube.browse(WEB_REMIX, browseId = "FEmusic_moods_and_genres").body<BrowseResponse>()
-        response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents!!
+        response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
+            .orEmpty()
             .mapNotNull(MoodAndGenres.Companion::fromSectionListRendererContent)
     }
 
@@ -1065,7 +1055,6 @@ object YouTube {
     }
 
     suspend fun library(browseId: String, tabIndex: Int = 0): Result<LibraryPage> {
-        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] library() called with browseId=$browseId, tabIndex=$tabIndex"))
         return runCatching {
             val response = innerTube.browse(
                 client = WEB_REMIX,
@@ -1074,41 +1063,20 @@ object YouTube {
             ).body<BrowseResponse>()
 
             val tabs = response.contents?.singleColumnBrowseResultsRenderer?.tabs
-            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] tabs count: ${tabs?.size ?: 0}"))
 
-            // Debug: log the structure for uploaded songs browseId
-            if (browseId == "FEmusic_library_privately_owned_tracks") {
-                Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Raw response.contents: ${response.contents}"))
-                tabs?.forEachIndexed { idx, tab ->
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: tabRenderer.content null? ${tab.tabRenderer.content == null}"))
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer null? ${tab.tabRenderer.content?.sectionListRenderer == null}"))
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer.contents size: ${tab.tabRenderer.content?.sectionListRenderer?.contents?.size ?: 0}"))
-                    tab.tabRenderer.content?.sectionListRenderer?.contents?.forEachIndexed { cIdx, content ->
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx Content $cIdx: gridRenderer=${content.gridRenderer != null}, musicShelfRenderer=${content.musicShelfRenderer != null}"))
-                    }
-                }
-            }
-
-            val contents = if (tabs != null && tabs.size >= tabIndex) {
+            val contents = if (tabs != null && tabs.size > tabIndex) {
                 tabs[tabIndex].tabRenderer.content?.sectionListRenderer?.contents?.firstOrNull()
             }
             else {
-                Log.d("YouTube", "" + ("[UPLOAD_DEBUG] No tabs or tabIndex out of range"))
                 null
             }
 
-            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] contents null? ${contents == null}"))
-            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] gridRenderer null? ${contents?.gridRenderer == null}"))
-            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicShelfRenderer null? ${contents?.musicShelfRenderer == null}"))
 
             when {
                 contents?.gridRenderer != null -> {
                     val gridItems = contents.gridRenderer.items
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] gridRenderer items count: ${gridItems.size}"))
                     val twoRowItems = gridItems.mapNotNull(GridRenderer.Item::musicTwoRowItemRenderer)
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicTwoRowItemRenderer count: ${twoRowItems.size}"))
                     val parsedItems = twoRowItems.mapNotNull { LibraryPage.fromMusicTwoRowItemRenderer(it) }
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}"))
                     LibraryPage(
                         items = parsedItems,
                         continuation = contents.gridRenderer.continuations?.getContinuation()
@@ -1117,37 +1085,16 @@ object YouTube {
 
                 else -> { // contents?.musicShelfRenderer != null
                     val shelfContents = contents?.musicShelfRenderer?.contents
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicShelfRenderer contents count: ${shelfContents?.size ?: 0}"))
                     if (shelfContents == null) {
                         // API response format may have changed (e.g. Google updated response structure).
                         // Return an empty page gracefully instead of crashing the entire library fetch,
                         // which would keep accountPlaylists null and hide the homescreen playlists section.
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] WARNING: No gridRenderer or musicShelfRenderer found for browseId=$browseId. API format may have changed. contents=$contents"))
                         return@runCatching LibraryPage(items = emptyList(), continuation = null)
                     }
                     val listItemRenderers = shelfContents.mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicResponsiveListItemRenderer count: ${listItemRenderers.size}"))
-
-                    listItemRenderers.forEachIndexed { index, renderer ->
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: isSong=${renderer.isSong}, isArtist=${renderer.isArtist}, isAlbum=${renderer.isAlbum}, isPlaylist=${renderer.isPlaylist}"))
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: playlistItemData=${renderer.playlistItemData}"))
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: flexColumns count=${renderer.flexColumns.size}"))
-                        renderer.flexColumns.forEachIndexed { colIdx, col ->
-                            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index flexColumn $colIdx: ${col.musicResponsiveListItemFlexColumnRenderer.text?.runs?.map { it.text }}"))
-                        }
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: thumbnail=${renderer.thumbnail?.musicThumbnailRenderer?.thumbnail}"))
-                    }
 
                     val parsedItems = listItemRenderers.mapNotNull { renderer ->
-                        val result = LibraryPage.fromMusicResponsiveListItemRenderer(renderer)
-                        if (result == null) {
-                            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Failed to parse renderer: videoId=${renderer.playlistItemData?.videoId}"))
-                        }
-                        result
-                    }
-                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}"))
-                    parsedItems.filterIsInstance<SongItem>().forEach { song ->
-                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Parsed song: id=${song.id}, title=${song.title}, artists=${song.artists.map { it.name }}"))
+                        LibraryPage.fromMusicResponsiveListItemRenderer(renderer)
                     }
                     LibraryPage(
                         items = parsedItems,
@@ -1156,7 +1103,6 @@ object YouTube {
                 }
             }
         }.onFailure { e ->
-            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] library() EXCEPTION for browseId=$browseId: ${e::class.simpleName}: ${e.message}"))
             Log.e("YouTube", "error", e)
         }
     }
@@ -1180,12 +1126,14 @@ object YouTube {
                 )
             }
 
-            else -> { // contents?.musicShelfContinuation != null
+            else -> {
+                val shelf = contents?.musicShelfContinuation
                 LibraryContinuationPage(
-                    items = contents?.musicShelfContinuation?.contents!!
-                        .mapNotNull (MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
+                    items = shelf?.contents
+                        .orEmpty()
+                        .mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
                         .mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it) },
-                    continuation = contents.musicShelfContinuation.continuations?.getContinuation()
+                    continuation = shelf?.continuations?.getContinuation()
                 )
             }
         }
@@ -1441,7 +1389,7 @@ object YouTube {
                 else -> null
             }
         } catch (e: Exception) {
-            Log.d("YouTube", "" + ("Error converting chart item: ${e.message}\n${Json.encodeToString(renderer)}"))
+            Log.w("YouTube", "Error converting chart item: ${e.message}")
             null
         }
     }
@@ -1489,7 +1437,7 @@ object YouTube {
                 else -> null
             }
         } catch (e: Exception) {
-            Log.d("YouTube", "" + ("Error converting two row item: ${e.message}\n${Json.encodeToString(renderer)}"))
+            Log.w("YouTube", "Error converting two row item: ${e.message}")
             null
         }
     }
@@ -2120,7 +2068,6 @@ object YouTube {
                 if (idMatch != null) {
                     val foundId = idMatch.groupValues[1]
                     tokensByCommentId[foundId] = token
-                    android.util.Log.d("YouTubeComments", "Mapped action token directly from raw payload for commentId=$foundId")
                 }
             } catch (e: Exception) {
                 android.util.Log.w("YouTubeComments", "Failed to decode action token: $e")
@@ -2137,7 +2084,6 @@ object YouTube {
                 if (idMatch != null) {
                     val foundId = idMatch.groupValues[1]
                     tokensByCommentId[foundId] = token
-                    android.util.Log.d("YouTubeComments", "Mapped action token from raw window for commentId=$foundId")
                 }
             }
         }
@@ -2206,14 +2152,11 @@ object YouTube {
         val actionIdx = rawText.indexOf("performCommentActionEndpoint")
         if (actionIdx != -1) {
             val snippet = rawText.substring(maxOf(0, actionIdx - 150), minOf(rawText.length, actionIdx + 250))
-            android.util.Log.d("YouTubeComments", "RAW JSON found performCommentActionEndpoint: $snippet")
         } else {
             val deleteIdx = rawText.indexOf("\"delete\"")
             if (deleteIdx != -1) {
                 val snippet = rawText.substring(maxOf(0, deleteIdx - 100), minOf(rawText.length, deleteIdx + 200))
-                android.util.Log.d("YouTubeComments", "RAW JSON: performCommentActionEndpoint not found, but found 'delete': $snippet")
             } else {
-                android.util.Log.d("YouTubeComments", "RAW JSON: Neither performCommentActionEndpoint nor 'delete' found in response length=${rawText.length}")
             }
         }
 
@@ -2281,10 +2224,8 @@ object YouTube {
             }
         }
 
-        android.util.Log.d("YouTubeComments", "Parsed ${legacyThreads.size} threads. Found ${menusByCommentId.size} menus and ${actionButtonsByCommentId.size} action buttons maps.")
         if (menusByCommentId.isEmpty() && legacyThreads.isNotEmpty()) {
             val sampleThread = legacyThreads.firstOrNull()
-            android.util.Log.d("YouTubeComments", "Thread 0 diagnostics: hasComment=${sampleThread?.comment != null}, hasVM=${sampleThread?.commentViewModel != null}, hasReplies=${sampleThread?.replies != null}, menu=${sampleThread?.menu != null}, actionMenu=${sampleThread?.actionMenu != null}")
         }
 
         // 2. Extract Framework-based comments
@@ -2329,7 +2270,6 @@ object YouTube {
                     createSyntheticActionMenu(rawActionToken)
                 } else null
 
-                android.util.Log.d("YouTubeComments", "Framework commentId=$commentId: resolvedMenu=${resolvedMenu != null}, hasDeleteAction=${finalMenu?.getDeleteActionToken() != null}, isAuthor=$isAuthor, deleteToken=${finalMenu?.getDeleteActionToken() ?: resolvedButtons?.commentActionButtonsRenderer?.deleteButton?.buttonRenderer?.serviceEndpoint?.performCommentActionEndpoint?.action}")
 
                 CommentThreadRenderer(
                     comment = CommentThreadRenderer.Comment(
@@ -2581,8 +2521,7 @@ object YouTube {
             commentText = commentText,
             createCommentParams = params
         )
-        val bodyText = response.bodyAsText()
-        android.util.Log.d("CommentCreate", "createComment response status=${response.status.value}, body=${bodyText.take(500)}")
+        android.util.Log.d("CommentCreate", "createComment response status=${response.status.value}")
         response.status.value in 200..299
     }
 
@@ -2603,8 +2542,7 @@ object YouTube {
             commentText = commentText,
             createReplyParams = params
         )
-        val bodyText = response.bodyAsText()
-        android.util.Log.d("CommentCreate", "createCommentReply response status=${response.status.value}, body=${bodyText.take(500)}")
+        android.util.Log.d("CommentCreate", "createCommentReply response status=${response.status.value}")
         response.status.value in 200..299
     }
 
@@ -2616,8 +2554,7 @@ object YouTube {
             client = YouTubeClient.WEB,
             action = actionToken
         )
-        val bodyText = response.bodyAsText()
-        android.util.Log.d("CommentDelete", "deleteComment() response code: ${response.status.value}, body: $bodyText")
+        android.util.Log.d("CommentDelete", "deleteComment() response code: ${response.status.value}")
         response.status.value in 200..299
     }
 }

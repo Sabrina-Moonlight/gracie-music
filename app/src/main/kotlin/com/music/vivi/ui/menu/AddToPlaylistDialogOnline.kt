@@ -408,12 +408,14 @@ fun AddToPlaylistDialogOnline(
                         showDuplicateDialog = false
                         onDismiss()
                         database.transaction {
-                            addSongToPlaylist(
-                                selectedPlaylist!!,
-                                songIds!!.filter {
-                                    !duplicates.contains(it)
-                                }
-                            )
+                            selectedPlaylist?.let { pl ->
+                                addSongToPlaylist(
+                                    pl,
+                                    songIds.orEmpty().filter {
+                                        !duplicates.contains(it)
+                                    }
+                                )
+                            }
                         }
                     }
                 ) {
@@ -425,7 +427,9 @@ fun AddToPlaylistDialogOnline(
                         showDuplicateDialog = false
                         onDismiss()
                         database.transaction {
-                            addSongToPlaylist(selectedPlaylist!!, songIds!!)
+                            selectedPlaylist?.let { pl ->
+                                addSongToPlaylist(pl, songIds.orEmpty())
+                            }
                         }
                     }
                 ) {

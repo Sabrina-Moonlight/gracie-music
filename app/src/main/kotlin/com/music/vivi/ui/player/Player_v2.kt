@@ -479,7 +479,7 @@ fun PlayerV2(
                                 LyricsMenu(
                                     lyricsProvider = { currentLyrics },
                                     songProvider = { currentSong?.song },
-                                    mediaMetadataProvider = { mediaMetadata!! },
+                                    mediaMetadataProvider = { mediaMetadata ?: error("mediaMetadata null") },
                                     onDismiss = menuState::dismiss,
                                     onShowOffsetDialog = {
                                         bottomSheetPageState.show {

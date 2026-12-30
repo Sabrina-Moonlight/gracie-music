@@ -479,9 +479,10 @@ fun QueueV2(
                         }
                     }
 
-                    val content: @Composable () -> Unit = {
+                    val content: @Composable () -> Unit = content@{
+                        val itemMetadata = window.mediaItem.metadata ?: return@content
                         MediaMetadataListItem(
-                            mediaMetadata = window.mediaItem.metadata!!,
+                            mediaMetadata = itemMetadata,
                             isSelected = false,
                             isActive = isActive,
                             isPlaying = isPlaying && isActive,
@@ -493,7 +494,7 @@ fun QueueV2(
                                         onClick = {
                                             menuState.show {
                                                 QueueMenu(
-                                                    mediaMetadata = window.mediaItem.metadata!!,
+                                                    mediaMetadata = itemMetadata,
                                                     navController = navController,
                                                     playerBottomSheetState = playerBottomSheetState,
                                                     onShowDetailsDialog = {

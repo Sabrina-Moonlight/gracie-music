@@ -370,7 +370,7 @@ fun YouTubeSongMenu(
                                 },
                                 onClick = {
                                     coroutineScope.launch {
-                                        YouTube.feedback(listOf(song.historyRemoveToken!!))
+                                        song.historyRemoveToken?.let { YouTube.feedback(listOf(it)) }
                                         delay(500)
                                         onHistoryRemoved()
                                         onDismiss()

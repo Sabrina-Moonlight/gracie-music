@@ -291,7 +291,7 @@ fun DiscordSettings(
                             }
                             if (error != null) {
                                 Text(
-                                    text = error!!,
+                                    text = error.orEmpty(),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 8.dp),

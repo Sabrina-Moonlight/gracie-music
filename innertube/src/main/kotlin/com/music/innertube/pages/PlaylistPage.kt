@@ -21,6 +21,7 @@ data class PlaylistPage(
     val continuation: String?,
     val related: List<YTItem>? = null,
     val relatedTitle: String? = null,
+    val isComplete: Boolean = true,
 ) {
     companion object {
         fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): SongItem? {

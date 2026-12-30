@@ -244,15 +244,15 @@ fun AddToPlaylistDialog(
                             if (songIds == null) {
                                 songIds = onGetSong(playlist)
                             }
-                            duplicates = database.playlistDuplicates(playlist.id, songIds!!)
+                            duplicates = database.playlistDuplicates(playlist.id, songIds.orEmpty())
                             if (duplicates.isNotEmpty()) {
                                 showDuplicateDialog = true
                             } else {
                                 onDismiss()
-                                database.addSongToPlaylist(playlist, songIds!!)
+                                database.addSongToPlaylist(playlist, songIds.orEmpty())
 
                                 playlist.playlist.browseId?.let { plist ->
-                                    syncSongsToYouTube(plist, songIds!!.toList())
+                                    syncSongsToYouTube(plist, songIds.orEmpty())
                                 }
                             }
                         }
@@ -279,9 +279,9 @@ fun AddToPlaylistDialog(
                         onClick = {
                             showDuplicateDialog = false
                             onDismiss()
-                            val filteredIds = songIds!!.filter { !duplicates.contains(it) }
+                            val filteredIds = songIds.orEmpty().filter { !duplicates.contains(it) }
                             database.transaction {
-                                addSongToPlaylist(selectedPlaylist!!, filteredIds)
+                                selectedPlaylist?.let { addSongToPlaylist(it, filteredIds) }
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
                                 syncSongsToYouTube(plist, filteredIds)
@@ -295,9 +295,9 @@ fun AddToPlaylistDialog(
                         onClick = {
                             showDuplicateDialog = false
                             onDismiss()
-                            val idsToSync = songIds!!.toList()
+                            val idsToSync = songIds.orEmpty()
                             database.transaction {
-                                addSongToPlaylist(selectedPlaylist!!, idsToSync)
+                                selectedPlaylist?.let { addSongToPlaylist(it, idsToSync) }
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
                                 syncSongsToYouTube(plist, idsToSync)
