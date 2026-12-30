@@ -23,12 +23,12 @@
     <string name="discord_button_2">Button 2</string>
     <string name="discord_button_text_variables">Variables: {song_name}, {artist_name}, {album_name}</string>
     <string name="discord_buttons">Buttons</string>
-    <string name="discord_competing_vivimusic">Competing in Gracie Music</string>
+    <string name="discord_competing_graciemusic">Competing in Gracie Music</string>
     <string name="discord_connect_description">Sign in with Discord to share what you\'re listening to</string>
     <string name="discord_customization">Customization</string>
     <string name="discord_information_warning">Discord integration may violate Discord’s terms of service. Use it at your own risk.</string>
     <string name="discord_integration">Discord</string>
-    <string name="discord_playing_vivimusic">Playing Gracie Music</string>
+    <string name="discord_playing_graciemusic">Playing Gracie Music</string>
     <string name="discord_presence">Presence</string>
     <string name="discord_presence_info">Your friends can see your music and status on your Discord profile while a song is playing.</string>
     <string name="discord_rpc_preview">Rich Presence Preview</string>
@@ -39,10 +39,10 @@
     <string name="discord_status_subtitle">Shown on your Discord profile</string>
     <string name="discord_use_details">Use details instead of state</string>
     <string name="discord_use_details_description">Show song title prominently instead of artist names</string>
-    <string name="discord_watching_vivimusic">Watching Gracie Music</string>
+    <string name="discord_watching_graciemusic">Watching Gracie Music</string>
     <string name="enable_discord_rpc">Enable Rich Presence</string>
     <string name="listen_on_youtube_music">Listen on YouTube Music</string>
-    <string name="listening_to_vivimusic">Listening to Gracie Music</string>
+    <string name="listening_to_graciemusic">Listening to Gracie Music</string>
     <string name="login_successful">Login successful!</string>
-    <string name="visit_vivimusic">Visit vivimusic</string>
+    <string name="visit_graciemusic">Visit Gracie Music</string>
 </resources>

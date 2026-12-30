@@ -97,6 +97,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -141,11 +142,11 @@ fun SearchScreen(
         { searchQuery ->
             if (searchQuery.isNotEmpty()) {
                 focusManager.clearFocus()
-                println("[LINK_PARSE_DEBUG] onSearch initiated for: $searchQuery")
+                Timber.d("%s", ("[LINK_PARSE_DEBUG] onSearch initiated for: $searchQuery"))
                 
                 when (val parsedUrl = YouTubeUrlParser.parse(searchQuery)) {
                     is YouTubeUrlParser.ParsedUrl.Video -> {
-                        println("[LINK_PARSE_DEBUG] Performing direct playback for Video ID: ${parsedUrl.id}")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] Performing direct playback for Video ID: ${parsedUrl.id}"))
                         playerConnection?.playQueue(
                             YouTubeQueue(
                                 WatchEndpoint(videoId = parsedUrl.id),
@@ -154,12 +155,12 @@ fun SearchScreen(
                     }
 
                     is YouTubeUrlParser.ParsedUrl.Artist -> {
-                        println("[LINK_PARSE_DEBUG] Navigating to Artist: ${parsedUrl.id}")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] Navigating to Artist: ${parsedUrl.id}"))
                         navController.navigate("artist/${parsedUrl.id}")
                     }
 
                     null -> {
-                        println("[LINK_PARSE_DEBUG] No URL detected in search action")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] No URL detected in search action"))
                         clearQueryOnReturn = true
                         navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}")
                     }
@@ -180,11 +181,11 @@ fun SearchScreen(
         { searchQuery ->
             if (searchQuery.isNotEmpty()) {
                 focusManager.clearFocus()
-                println("[LINK_PARSE_DEBUG] onSearchFromSuggestion initiated for: $searchQuery")
+                Timber.d("%s", ("[LINK_PARSE_DEBUG] onSearchFromSuggestion initiated for: $searchQuery"))
                 
                 when (val parsedUrl = YouTubeUrlParser.parse(searchQuery)) {
                     is YouTubeUrlParser.ParsedUrl.Video -> {
-                        println("[LINK_PARSE_DEBUG] Performing direct playback from suggestion for Video ID: ${parsedUrl.id}")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] Performing direct playback from suggestion for Video ID: ${parsedUrl.id}"))
                         playerConnection?.playQueue(
                             YouTubeQueue(
                                 WatchEndpoint(videoId = parsedUrl.id),
@@ -193,12 +194,12 @@ fun SearchScreen(
                     }
 
                     is YouTubeUrlParser.ParsedUrl.Artist -> {
-                        println("[LINK_PARSE_DEBUG] Navigating to Artist from suggestion: ${parsedUrl.id}")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] Navigating to Artist from suggestion: ${parsedUrl.id}"))
                         navController.navigate("artist/${parsedUrl.id}")
                     }
 
                     null -> {
-                        println("[LINK_PARSE_DEBUG] No URL detected in suggestion action")
+                        Timber.d("%s", ("[LINK_PARSE_DEBUG] No URL detected in suggestion action"))
                         clearQueryOnReturn = true
                         navController.navigate("search/${URLEncoder.encode(searchQuery, "UTF-8")}")
                     }

@@ -1495,7 +1495,7 @@ fun HomeScreen(
                     }
                 }
 
-                // Estados de ánimo y géneros, al final del Inicio (como en Vivi Music)
+                // Estados de ánimo y géneros, al final del Inicio (como en Gracie Music)
                 explorePage?.moodAndGenres?.takeIf { it.isNotEmpty() }?.let { moodAndGenres ->
                     item(key = "mood_and_genres_title") {
                         NavigationTitle(

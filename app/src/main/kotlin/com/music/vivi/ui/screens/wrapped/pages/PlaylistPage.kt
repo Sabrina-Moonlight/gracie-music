@@ -59,9 +59,9 @@ fun PlaylistPage() {
 
     val (playlistImageRes, playlistImageName) = remember {
         if (Random.nextBoolean()) {
-            Pair(R.drawable.viviwrapped_v1, "viviwrapped_v1")
+            Pair(R.drawable.graciewrapped_v1, "graciewrapped_v1")
         } else {
-            Pair(R.drawable.viviwrapped_v2, "viviwrapped_v2")
+            Pair(R.drawable.graciewrapped_v2, "graciewrapped_v2")
         }
     }
 

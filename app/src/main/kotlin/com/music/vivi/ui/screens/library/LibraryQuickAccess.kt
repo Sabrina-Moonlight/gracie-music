@@ -1,7 +1,7 @@
 /**
  * Gracie Music
  * Accesos rápidos de la biblioteca: Me gusta, Descargadas, Mi top y En caché.
- * El diseño es el de Vivi Music.
+ * El diseño es el de Gracie Music.
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.screens.library

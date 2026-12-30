@@ -539,7 +539,7 @@ fun PlayerV2(
         ) {
             if (hidePlayerThumbnail) {
                 Icon(
-                    painter = painterResource(R.drawable.vivi_music_small_icon),
+                    painter = painterResource(R.drawable.gracie_music_small_icon),
                     contentDescription = null,
                     tint = adaptivePrimary.copy(alpha = 0.5f),
                     modifier = Modifier.size(72.dp)

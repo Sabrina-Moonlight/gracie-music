@@ -11,6 +11,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.readBytes
 import io.ktor.http.HttpStatusCode
+import android.util.Log
 
 object SpotifyCanvasProvider {
     private val client = HttpClient(OkHttp) {
@@ -38,7 +39,7 @@ object SpotifyCanvasProvider {
             setBody(payload)
         }
 
-        println("SpotifyCanvas: Canvas API responded with status ${response.status}")
+        Log.d("SpotifyCanvas", "" + ("SpotifyCanvas: Canvas API responded with status ${response.status}"))
 
         if (response.status != HttpStatusCode.OK) {
             error("Canvas API error: ${response.status}")

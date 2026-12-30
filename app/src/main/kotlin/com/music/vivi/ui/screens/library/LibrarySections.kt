@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Filas de Artistas, Álbumes y Listas de la biblioteca (diseño de Vivi Music).
+ * Filas de Artistas, Álbumes y Listas de la biblioteca (diseño de Gracie Music).
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.screens.library

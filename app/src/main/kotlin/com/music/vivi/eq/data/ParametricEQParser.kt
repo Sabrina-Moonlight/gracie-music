@@ -5,6 +5,7 @@
 package com.music.vivi.eq.data
 
 import java.io.File
+import timber.log.Timber
 
 /**
  * Parser for AutoEq ParametricEQ.txt files.
@@ -127,8 +128,8 @@ object ParametricEQParser {
                 q = q
             )
         } catch (e: Exception) {
-            println("Warning: Failed to parse filter line: $line")
-            println("Error: ${e.message}")
+            Timber.d("%s", ("Warning: Failed to parse filter line: $line"))
+            Timber.d("%s", ("Error: ${e.message}"))
             return null
         }
     }

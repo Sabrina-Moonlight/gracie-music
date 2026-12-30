@@ -138,15 +138,15 @@
     <string name="audio_track_playback_params">Usar procesamiento de audio por hardware</string>
     <string name="audio_track_playback_params_description">Usa AudioTrack de Android para cambiar velocidad y tono en vez de hacerlo por software. Más fiable con tonos extremos</string>
     <string name="miniplayer_background_style">Fondo del minirreproductor</string>
-    <string name="vivi_equalizer">Ecualizador Gracie</string>
-    <string name="vivi_equalizer_desc">Ajuste acústico y efectos profesionales</string>
+    <string name="gracie_equalizer">Ecualizador Gracie</string>
+    <string name="gracie_equalizer_desc">Ajuste acústico y efectos profesionales</string>
     <string name="eq_simple">Simple</string>
     <string name="eq_advanced">Avanzado</string>
     <string name="eq_label_bass">Graves</string>
     <string name="eq_label_mid">Medios</string>
     <string name="eq_label_treble">Agudos</string>
     <string name="eq_preset_flat">Plano</string>
-    <string name="eq_preset_vivi_signature">Firma Gracie</string>
+    <string name="eq_preset_gracie_signature">Firma Gracie</string>
     <string name="eq_preset_acoustic">Acústico</string>
     <string name="eq_preset_spatial">Escenario 3D</string>
     <string name="eq_preset_bass_boost">Más graves</string>
@@ -165,7 +165,7 @@
     <string name="eq_preset_dirac_game">Dirac juegos</string>
     <string name="eq_enable_title">Ecualizador Gracie</string>
     <string name="eq_enable_summary">Activa el procesamiento de audio profesional</string>
-    <string name="eq_label_vivi">Firma Gracie</string>
+    <string name="eq_label_gracie">Firma Gracie</string>
     <string name="eq_reset">Restablecer</string>
     <string name="eq_label_custom">Personalizado</string>
     <string name="eq_save">Guardar</string>

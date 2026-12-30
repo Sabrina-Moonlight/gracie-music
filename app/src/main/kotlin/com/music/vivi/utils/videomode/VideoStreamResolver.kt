@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Busca el video de una canción. La búsqueda de coincidencias es la de Vivi Music;
+ * Busca el video de una canción. La búsqueda de coincidencias es la de Gracie Music;
  * las direcciones se piden con el módulo innertube de la app.
  * Licensed under GPL-3.0 | See git history for contributors
  */

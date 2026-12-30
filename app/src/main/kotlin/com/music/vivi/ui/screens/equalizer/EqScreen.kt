@@ -243,7 +243,7 @@ private fun EqScreenContent(
                     IconButton(onClick = onNavigateToAxion) {
                         Icon(
                             painter = painterResource(R.drawable.tune),
-                            contentDescription = stringResource(R.string.vivi_equalizer)
+                            contentDescription = stringResource(R.string.gracie_equalizer)
                         )
                     }
                     IconButton(onClick = onImportCustomEQ) {

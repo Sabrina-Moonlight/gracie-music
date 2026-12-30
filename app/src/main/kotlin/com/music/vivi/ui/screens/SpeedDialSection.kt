@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Acceso rápido del Inicio: lo fijado y sugerencias (diseño de Vivi Music).
+ * Acceso rápido del Inicio: lo fijado y sugerencias (diseño de Gracie Music).
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.screens

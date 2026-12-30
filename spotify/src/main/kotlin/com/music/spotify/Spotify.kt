@@ -21,6 +21,7 @@ import io.ktor.http.content.TextContent
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
+import android.util.Log
 
 object Spotify {
     @Volatile
@@ -384,7 +385,7 @@ object Spotify {
         }
 
         val response = graphqlPost(operationName = "searchTracks", variables = vars)
-        println("SpotifyCanvas GraphQL Response: $response")
+        Log.d("Spotify", "" + ("SpotifyCanvas GraphQL Response: $response"))
         val data = response.obj("data")?.obj("searchV2") ?: return@runCatching null
         val tracks = data.obj("tracksV2")?.arr("items") ?: return@runCatching null
 
@@ -398,8 +399,8 @@ object Spotify {
         }
         null
     }.onFailure {
-        println("SpotifyCanvas GraphQL Error: ${it.message}")
-        it.printStackTrace()
+        Log.d("Spotify", "" + ("SpotifyCanvas GraphQL Error: ${it.message}"))
+        Log.e("Spotify", "error", it)
     }.getOrNull()
     
     suspend fun searchTrackRest(query: String): String? = runCatching {
@@ -413,10 +414,10 @@ object Spotify {
             val js = json.parseToJsonElement(body).jsonObject
             val track = js.obj("tracks")?.arr("items")?.firstOrNull()?.jsonObject
             val trackId = track?.str("id")
-            println("SpotifyCanvas: searchTrackRest success. Track ID: $trackId")
+            Log.d("Spotify", "" + ("SpotifyCanvas: searchTrackRest success. Track ID: $trackId"))
             return@runCatching trackId
         } else {
-            println("SpotifyCanvas: searchTrackRest failed with HTTP status ${response.status.value}")
+            Log.d("Spotify", "" + ("SpotifyCanvas: searchTrackRest failed with HTTP status ${response.status.value}"))
         }
         null
     }.getOrNull()

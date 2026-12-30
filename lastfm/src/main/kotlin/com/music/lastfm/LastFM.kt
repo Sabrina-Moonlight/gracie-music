@@ -56,7 +56,7 @@ object LastFM {
         format: String = "json"
     ) {
         contentType(ContentType.Application.FormUrlEncoded)
-        userAgent("vivimusic (https://github.com/vivizzz007/vivi-music)")
+        userAgent("Gracie Music (https://play.google.com/store/apps/details?id=com.gracie.graciemusic)")
         val paramsForSig = mutableMapOf(
             "method" to method,
             "api_key" to apiKey

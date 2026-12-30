@@ -37,6 +37,7 @@ import java.io.IOException
 import kotlinx.coroutines.delay
 import java.util.*
 import kotlin.io.encoding.Base64
+import android.util.Log
 
 /**
  * Provide access to InnerTube endpoints.
@@ -809,7 +810,7 @@ class InnerTube {
         playlistId: String,
     ) = withRetry {
         httpClient.post("playlist/delete") {
-            println("deleting $playlistId")
+            Log.d("InnerTube", "" + ("deleting $playlistId"))
             ytClient(client, setLogin = true)
             setBody(
                 PlaylistDeleteBody(

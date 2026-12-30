@@ -4,7 +4,7 @@
     <string name="enable_scrobbling">Habilitar scrobbling</string>
     <string name="integrations">Integraciones</string>
     <string name="last_fm_send_likes">Enviar Me gusta/No me gusta</string>
-    <string name="last_fm_send_likes_description">Marcar como Me gusta o No me gusta las canciones en Last.fm cuando aparecen marcadas como Me gusta o No me gusta en vivimusic</string>
+    <string name="last_fm_send_likes_description">Marcar como Me gusta o No me gusta las canciones en Last.fm cuando aparecen marcadas como Me gusta o No me gusta en Gracie Music</string>
     <string name="lastfm_integration">Integración con Last.fm</string>
     <string name="lastfm_now_playing">Enviar Reproduciendo ahora</string>
     <string name="logging_in">Iniciando sesión…</string>

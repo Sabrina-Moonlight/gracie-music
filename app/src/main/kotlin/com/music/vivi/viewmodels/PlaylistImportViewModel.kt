@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Importar una lista desde un enlace (adaptado de Vivi Music).
+ * Importar una lista desde un enlace (adaptado de Gracie Music).
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.viewmodels

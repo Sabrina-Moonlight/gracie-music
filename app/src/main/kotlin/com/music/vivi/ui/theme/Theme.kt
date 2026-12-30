@@ -36,7 +36,7 @@ import com.music.vivi.utils.rememberPreference
 val DefaultThemeColor = Color(0xFFED5564)
 
 @Composable
-fun vivimusicTheme(
+fun graciemusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,

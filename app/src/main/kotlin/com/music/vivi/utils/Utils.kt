@@ -13,8 +13,9 @@ import androidx.compose.ui.unit.dp
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import androidx.compose.ui.graphics.Shape
 import java.util.Locale
+import timber.log.Timber
 fun reportException(throwable: Throwable) {
-    throwable.printStackTrace()
+    Timber.e(throwable)
 }
 
 @Suppress("DEPRECATION")

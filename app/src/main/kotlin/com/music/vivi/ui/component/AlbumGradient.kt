@@ -30,6 +30,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 
 @Composable
@@ -69,7 +70,7 @@ fun AlbumGradient(
                         extractedColors = colors
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Timber.w(e, "AlbumGradient palette extract failed")
                 }
             }
         }

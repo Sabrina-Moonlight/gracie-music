@@ -28,6 +28,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import android.util.Log
 
 /**
  * A canvas provider that fetches Tidal video covers directly from api.tidal.com
@@ -79,10 +80,10 @@ object TidalMotionartworkProvider {
         artist: String,
         album: String? = null
     ): Motionartwork? {
-        println("TidalMotionartwork: getBySongArtist called - song='$song', artist='$artist', album='$album'")
+        Log.d("TidalMotion", "" + ("TidalMotionartwork: getBySongArtist called - song='$song', artist='$artist', album='$album'"))
         val key = cacheKey("search_song", song, artist, album ?: "")
         cache[key]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
-            println("TidalMotionartwork: getBySongArtist returning cached result")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: getBySongArtist returning cached result"))
             return it.value
         }
 
@@ -104,10 +105,10 @@ object TidalMotionartworkProvider {
         album: String,
         artist: String
     ): Motionartwork? {
-        println("TidalMotionartwork: getByAlbumArtist called - album='$album', artist='$artist'")
+        Log.d("TidalMotion", "" + ("TidalMotionartwork: getByAlbumArtist called - album='$album', artist='$artist'"))
         val key = cacheKey("search_album", album, artist)
         cache[key]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
-            println("TidalMotionartwork: getByAlbumArtist returning cached result")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: getByAlbumArtist returning cached result"))
             return it.value
         }
 
@@ -132,7 +133,7 @@ object TidalMotionartworkProvider {
         albumValidation: String? = null
     ): Motionartwork? {
         try {
-            println("TidalMotionartwork: searching query='$query', types=$types, songValidation='$songValidation', artistValidation='$artistValidation', albumValidation='$albumValidation', countryCode=$countryCode")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: searching query='$query', types=$types, songValidation='$songValidation', artistValidation='$artistValidation', albumValidation='$albumValidation', countryCode=$countryCode"))
             val response = client.get("${BASE_URL}search") {
                 header("X-Tidal-Token", TIDAL_TOKEN)
                 parameter("query", query)
@@ -141,7 +142,7 @@ object TidalMotionartworkProvider {
                 parameter("countryCode", countryCode)
             }
             if (response.status != HttpStatusCode.OK) {
-                println("TidalMotionartwork: API returned status ${response.status}")
+                Log.d("TidalMotion", "" + ("TidalMotionartwork: API returned status ${response.status}"))
                 return null
             }
 
@@ -149,15 +150,15 @@ object TidalMotionartworkProvider {
             val key = types.lowercase(Locale.ROOT) // "tracks" or "albums"
             val section = findSearchSection(root, key)
             if (section == null) {
-                println("TidalMotionartwork: No '$key' section found in response")
+                Log.d("TidalMotion", "" + ("TidalMotionartwork: No '$key' section found in response"))
                 return null
             }
             val items = section.jsonObject["items"]?.jsonArray
             if (items == null) {
-                println("TidalMotionartwork: No 'items' array found in section")
+                Log.d("TidalMotion", "" + ("TidalMotionartwork: No 'items' array found in section"))
                 return null
             }
-            println("TidalMotionartwork: Found ${items.size} results")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: Found ${items.size} results"))
 
             for ((index, item) in items.withIndex()) {
                 val obj = item.jsonObject
@@ -177,12 +178,12 @@ object TidalMotionartworkProvider {
                     obj["artist"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull ?: ""
                 }
 
-                println("TidalMotionartwork: [$index] title='$resultTitle', artists='$combinedArtistStr'")
+                Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] title='$resultTitle', artists='$combinedArtistStr'"))
 
                 // Validate track title if searching tracks (strict exact match)
                 if (songValidation != null && resultTitle != null) {
                     if (resultTitle.normalizeForComparison() != songValidation.normalizeForComparison()) {
-                        println("TidalMotionartwork: [$index] SKIP - song title mismatch: '$resultTitle' != '$songValidation'")
+                        Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] SKIP - song title mismatch: '$resultTitle' != '$songValidation'"))
                         continue
                     }
                 }
@@ -190,7 +191,7 @@ object TidalMotionartworkProvider {
                 // Validate album title if searching albums (strict exact match)
                 if (albumValidation != null && resultTitle != null) {
                     if (resultTitle.normalizeForComparison() != albumValidation.normalizeForComparison()) {
-                        println("TidalMotionartwork: [$index] SKIP - album title mismatch: '$resultTitle' != '$albumValidation'")
+                        Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] SKIP - album title mismatch: '$resultTitle' != '$albumValidation'"))
                         continue
                     }
                 }
@@ -205,9 +206,9 @@ object TidalMotionartworkProvider {
                     val returnedList = allArtistNames.map { it.normalizeForComparison() }
                     val artistMatches = requestedList.isNotEmpty() && returnedList.isNotEmpty() &&
                         requestedList.all { req -> returnedList.any { res -> res == req } }
-                    println("TidalMotionartwork: [$index] artistValidation: requestedList=$requestedList, returnedList=$returnedList, matches=$artistMatches")
+                    Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] artistValidation: requestedList=$requestedList, returnedList=$returnedList, matches=$artistMatches"))
                     if (!artistMatches) {
-                        println("TidalMotionartwork: [$index] SKIP - artist mismatch")
+                        Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] SKIP - artist mismatch"))
                         continue
                     }
                 }
@@ -217,12 +218,12 @@ object TidalMotionartworkProvider {
                 val videoCover = albumObj?.get("videoCover")?.jsonPrimitive?.contentOrNull
                 val albumTitle = if (types == "TRACKS") albumObj?.get("title")?.jsonPrimitive?.contentOrNull else resultTitle
 
-                println("TidalMotionartwork: [$index] videoCover='$videoCover', albumTitle='$albumTitle'")
+                Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] videoCover='$videoCover', albumTitle='$albumTitle'"))
 
                 if (!videoCover.isNullOrBlank()) {
                     val videoUrl = formatVideoUrl(videoCover)
                     if (videoUrl != null) {
-                        println("TidalMotionartwork: [$index] SUCCESS - returning videoUrl='$videoUrl'")
+                        Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] SUCCESS - returning videoUrl='$videoUrl'"))
                         return Motionartwork(
                             name = resultTitle ?: songValidation ?: albumValidation ?: "",
                             artist = combinedArtistStr.ifBlank { artistValidation ?: "" },
@@ -231,12 +232,12 @@ object TidalMotionartworkProvider {
                         )
                     }
                 } else {
-                    println("TidalMotionartwork: [$index] No videoCover found for this result")
+                    Log.d("TidalMotion", "" + ("TidalMotionartwork: [$index] No videoCover found for this result"))
                 }
             }
-            println("TidalMotionartwork: No matching result with videoCover found")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: No matching result with videoCover found"))
         } catch (e: Exception) {
-            println("TidalMotionartwork: Exception during search: ${e.message}")
+            Log.d("TidalMotion", "" + ("TidalMotionartwork: Exception during search: ${e.message}"))
         }
         return null
     }

@@ -688,9 +688,9 @@ fun PlayerSettings(
                     onClick = { onSeekExtraSeconds(!seekExtraSeconds) }
                 ))
                 add(Material3SettingsItem(
-                    icon = painterResource(R.drawable.viviequlizer),
-                    title = { Text(stringResource(R.string.vivi_equalizer)) },
-                    description = { Text(stringResource(R.string.vivi_equalizer_desc)) },
+                    icon = painterResource(R.drawable.gracieequlizer),
+                    title = { Text(stringResource(R.string.gracie_equalizer)) },
+                    description = { Text(stringResource(R.string.gracie_equalizer_desc)) },
                     onClick = { navController.navigate("settings/equalizer") }
                 ))
             }

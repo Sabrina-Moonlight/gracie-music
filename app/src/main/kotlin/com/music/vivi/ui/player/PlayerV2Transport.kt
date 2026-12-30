@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Anterior · Play/Pausa · Siguiente del player v2, con las animaciones de Vivi Music.
+ * Anterior · Play/Pausa · Siguiente del player v2, con las animaciones de Gracie Music.
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.player

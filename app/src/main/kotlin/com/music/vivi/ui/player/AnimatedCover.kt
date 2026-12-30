@@ -1,7 +1,7 @@
 /**
  * Gracie Music
- * Carátulas animadas (Apple Music, Tidal y ViviMusic).
- * La búsqueda y la comprobación de coincidencias siguen la lógica de Vivi Music.
+ * Carátulas animadas (Apple Music, Tidal y GracieMusic).
+ * La búsqueda y la comprobación de coincidencias siguen la lógica de Gracie Music.
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.player

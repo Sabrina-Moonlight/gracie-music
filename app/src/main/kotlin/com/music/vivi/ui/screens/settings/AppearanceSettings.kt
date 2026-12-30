@@ -264,7 +264,7 @@ fun AppearanceSettings(
         when (it) {
             MotionartworkSource.AUTO -> stringResource(R.string.animated_cover_source_auto)
             MotionartworkSource.APPLE_MUSIC -> "Apple Music"
-            MotionartworkSource.VIVIMUSIC -> "ViviMusic"
+            MotionartworkSource.VIVIMUSIC -> "GracieMusic"
             MotionartworkSource.TIDAL -> "Tidal"
         }
     }
@@ -391,7 +391,7 @@ fun AppearanceSettings(
 
     // Density scale preferences
     val context = activity as Context
-    val sharedPreferences = remember { context.getSharedPreferences("vivimusic_settings", Context.MODE_PRIVATE) }
+    val sharedPreferences = remember { context.getSharedPreferences("graciemusic_settings", Context.MODE_PRIVATE) }
     val prefDensityScale = remember(sharedPreferences) {
         sharedPreferences.getFloat("density_scale_factor", 1.0f)
     }

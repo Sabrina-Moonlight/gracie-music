@@ -121,12 +121,12 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                         addHeader("Authorization", "Bearer ${apiKey.trim()}")
                     }
                     if (targetUrl.toHttpUrlOrNull()?.host.equals("api.perplexity.ai", ignoreCase = true)) {
-                        addHeader("X-Pplx-Integration", "vivi-music")
+                        addHeader("X-Pplx-Integration", "gracie-music")
                     }
                 }
                 .addHeader("Content-Type", "application/json")
-                .addHeader("HTTP-Referer", "https://github.com/vivizzz007/vivi-music")
-                .addHeader("X-Title", "vivimusic")
+                .addHeader("HTTP-Referer", "https://play.google.com/store/apps/details?id=com.gracie.graciemusic")
+                .addHeader("X-Title", "Gracie Music")
                 .post(jsonBody.toString().toRequestBody(JSON))
                 .build()
 

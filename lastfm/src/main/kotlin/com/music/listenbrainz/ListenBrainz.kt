@@ -116,7 +116,7 @@ object ListenBrainz {
                                     "additional_info",
                                     buildJsonObject {
                                         scrobble.duration?.takeIf { it > 0 }?.let { put("duration_ms", it * 1000L) }
-                                        put("submission_client", "vivimusic")
+                                        put("submission_client", "Gracie Music")
                                     },
                                 )
                             },

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import com.music.vivi.db.entities.EventWithSong
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import timber.log.Timber
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -119,7 +120,7 @@ constructor(
     }
 
     private suspend fun fetchParsedUrlItem(parsedUrl: YouTubeUrlParser.ParsedUrl): YTItem? {
-        println("[LINK_PARSE_DEBUG] Fetching metadata for: $parsedUrl")
+        Timber.d("%s", ("[LINK_PARSE_DEBUG] Fetching metadata for: $parsedUrl"))
         return try {
             val item = when (parsedUrl) {
                 is YouTubeUrlParser.ParsedUrl.Video -> {
@@ -130,11 +131,11 @@ constructor(
                     YouTube.artist(parsedUrl.id).getOrNull()?.artist
                 }
             }
-            println("[LINK_PARSE_DEBUG] Fetch successful: ${item?.id} (${item?.javaClass?.simpleName})")
+            Timber.d("LINK_PARSE Fetch successful: %s (%s)", item?.id, item?.javaClass?.simpleName)
             item
         } catch (e: Exception) {
-            println("[LINK_PARSE_DEBUG] Fetch failed: ${e.message}")
-            e.printStackTrace()
+            Timber.w(e, "LINK_PARSE Fetch failed")
+            Timber.e(e)
             null
         }
     }

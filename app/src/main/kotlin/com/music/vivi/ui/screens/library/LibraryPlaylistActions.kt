@@ -1,6 +1,6 @@
 /**
  * Gracie Music
- * Botón de la biblioteca para crear una lista o importarla desde un enlace (diseño de Vivi Music).
+ * Botón de la biblioteca para crear una lista o importarla desde un enlace (diseño de Gracie Music).
  * Licensed under GPL-3.0 | See git history for contributors
  */
 package com.music.vivi.ui.screens.library

@@ -379,7 +379,7 @@ object YTPlayerUtils {
     ): Result<InnerTubeXPlayer.PlaybackData> {
         Timber.tag(logTag).d("Fetching player response for videoId: ${videoId} via InnerTubeX")
         PlaybackLogManager.log(PlaybackLogLevel.INFO, "Resolving playback data", "Video: ${videoId}")
-        println("[PLAYBACK_DEBUG] resolvePlaybackData (InnerTubeX) called: videoId=${videoId}")
+        Timber.d("%s", ("[PLAYBACK_DEBUG] resolvePlaybackData (InnerTubeX) called: videoId=${videoId}"))
         
         val mappedHints = com.metrolist.innertubex.extraction.ContentHints(
             isKidsContent = contentHints.isKidsContent,

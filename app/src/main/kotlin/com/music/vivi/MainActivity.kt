@@ -212,7 +212,7 @@ import com.music.vivi.ui.screens.settings.NavigationTab
 import com.music.vivi.ui.theme.LargeScreenScale
 import com.music.vivi.ui.theme.ColorSaver
 import com.music.vivi.ui.theme.DefaultThemeColor
-import com.music.vivi.ui.theme.vivimusicTheme
+import com.music.vivi.ui.theme.graciemusicTheme
 import com.music.vivi.ui.theme.extractThemeColor
 import com.music.vivi.ui.utils.appBarScrollBehavior
 import com.music.vivi.ui.utils.resetHeightOffset
@@ -396,7 +396,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LargeScreenScale {
-                vivimusicApp(
+                graciemusicApp(
                     playerConnection = playerConnection,
                     database = database,
                     downloadUtil = downloadUtil,
@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun vivimusicApp(
+    private fun graciemusicApp(
         playerConnection: PlayerConnection?,
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
@@ -540,7 +540,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        vivimusicTheme(
+        graciemusicTheme(
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
             themeColor = themeColor,

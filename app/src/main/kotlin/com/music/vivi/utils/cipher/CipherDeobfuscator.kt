@@ -12,7 +12,7 @@ import timber.log.Timber
  * Holds the app context for the cipher package.
  */
 object CipherDeobfuscator {
-    private const val TAG = "vivimusic_CipherDeobfusc"
+    private const val TAG = "graciemusic_CipherDeobfusc"
 
     lateinit var appContext: Context
         private set

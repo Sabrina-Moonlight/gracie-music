@@ -134,7 +134,7 @@ private val settingEntries = listOf(
     SettingEntry(R.string.audio_track_playback_params, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
     SettingEntry(R.string.google_cast, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
     SettingEntry(R.string.seek_seconds_addup, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
-    SettingEntry(R.string.vivi_equalizer, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
+    SettingEntry(R.string.gracie_equalizer, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
     SettingEntry(R.string.persistent_queue, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
     SettingEntry(R.string.auto_load_more, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),
     SettingEntry(R.string.disable_load_more_when_repeat_all, R.string.player_and_audio, "settings/player", R.drawable.earbud_case),

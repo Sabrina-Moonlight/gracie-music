@@ -24,7 +24,7 @@ android {
         applicationId = "com.gracie.graciemusic"
         minSdk = 26
         targetSdk = 37
-        versionCode = 82
+        versionCode = 83
         val betaVersionName = project.findProperty("betaVersionName") as String?
         versionName = betaVersionName ?: "9.0.0"
 
@@ -35,7 +35,7 @@ android {
         val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
         buildConfigField("Boolean", "IS_NIGHTLY", isNightly.toString())
 
-        // Last.fm: usa las claves de Vivi Music, salvo que haya secretos propios en GitHub
+        // Last.fm: usa claves por defecto, salvo que haya secretos propios en GitHub
         buildConfigField("String", "LASTFM_API_KEY", "\"${System.getenv("LASTFM_API_KEY")?.takeIf { it.isNotBlank() } ?: "694cbaa17c78202a133eac4656dff651"}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${System.getenv("LASTFM_SECRET")?.takeIf { it.isNotBlank() } ?: "a0fdaf6060f19128c4a84f297c71e627"}\"")
     }

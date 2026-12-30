@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:paddingTop="18dp"
     android:paddingBottom="18dp"
-    android:theme="@style/Theme.Widget.vivimusic">
+    android:theme="@style/Theme.Widget.graciemusic">
 
   <!-- Margen arriba y abajo: así queda igual de alto que el widget de reloj de Samsung -->
   <FrameLayout

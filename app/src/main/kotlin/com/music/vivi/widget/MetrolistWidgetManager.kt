@@ -41,7 +41,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class vivimusicWidgetManager @Inject constructor(
+class graciemusicWidgetManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase
 ) {

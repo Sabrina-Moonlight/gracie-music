@@ -29,7 +29,7 @@ class AxionEqViewModel @Inject constructor(
     private val eqProfileRepository: EQProfileRepository
 ) : ViewModel() {
 
-    private val prefs = context.getSharedPreferences("vivi_eq_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("gracie_eq_prefs", Context.MODE_PRIVATE)
 
     private val _enabled = MutableStateFlow(prefs.getBoolean("enabled", false))
     val enabled = _enabled.asStateFlow()
@@ -48,7 +48,7 @@ class AxionEqViewModel @Inject constructor(
     val isDirty = _isDirty.asStateFlow()
 
     val customProfiles = eqProfileRepository.profiles.map { profiles ->
-        profiles.filter { it.isCustom && it.id != "vivi_tuning" }
+        profiles.filter { it.isCustom && it.id != "gracie_tuning" }
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     init {
@@ -176,7 +176,7 @@ class AxionEqViewModel @Inject constructor(
             }
             
             val profile = SavedEQProfile(
-                id = "vivi_tuning",
+                id = "gracie_tuning",
                 name = "Gracie Tuning",
                 deviceModel = "ViviEqualizer",
                 bands = bands,

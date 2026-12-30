@@ -73,7 +73,9 @@ class App : Application(), SingletonImageLoader.Factory {
 
         // En el proceso :crash solo se muestra la pantalla de error; no se arranca nada más
         if (isCrashProcess()) {
-            Timber.plant(Timber.DebugTree())
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                Timber.plant(Timber.DebugTree())
+            }
             return
         }
 
@@ -92,7 +94,9 @@ class App : Application(), SingletonImageLoader.Factory {
         // Initialize cipher deobfuscator for WEB_REMIX streaming
         CipherDeobfuscator.initialize(this)
 
-        Timber.plant(Timber.DebugTree())
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            Timber.plant(Timber.DebugTree())
+        }
 
         // تهيئة إعدادات التطبيق عند الإقلاع
         applicationScope.launch {

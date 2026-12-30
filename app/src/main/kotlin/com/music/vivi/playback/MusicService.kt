@@ -229,7 +229,7 @@ import com.music.vivi.utils.YTPlayerUtils
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
 import com.music.vivi.utils.reportException
-import com.music.vivi.widget.vivimusicWidgetManager
+import com.music.vivi.widget.graciemusicWidgetManager
 import com.music.vivi.widget.MusicWidgetReceiver
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.pow
@@ -299,7 +299,7 @@ class MusicService :
     lateinit var eqProfileRepository: EQProfileRepository
 
     @Inject
-    lateinit var widgetManager: vivimusicWidgetManager
+    lateinit var widgetManager: graciemusicWidgetManager
 
     private lateinit var audioManager: AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -687,7 +687,7 @@ class MusicService :
             val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(getString(R.string.music_player))
                 .setContentText("")
-                .setSmallIcon(R.drawable.vivimusicnotification)  //vivimusicnotification
+                .setSmallIcon(R.drawable.graciemusicnotification)  //graciemusicnotification
                 .setContentIntent(pending)
                 .setOngoing(true)
                 .build()
@@ -705,7 +705,7 @@ class MusicService :
                 R.string.music_player
             )
                 .apply {
-                    setSmallIcon(R.drawable.vivimusicnotification)
+                    setSmallIcon(R.drawable.graciemusicnotification)
                 },
         )
         player = createExoPlayer()

@@ -87,6 +87,7 @@ import java.time.LocalDateTime
 import com.music.vivi.utils.PlaylistExporter
 import com.music.vivi.utils.getExportFileUri
 import com.music.vivi.utils.saveToPublicDocuments
+import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -662,7 +663,7 @@ fun PlaylistMenu(
                                                     if (result.isSuccess) {
                                                         successCount++
                                                     } else {
-                                                        result.exceptionOrNull()?.printStackTrace()
+                                                        result.exceptionOrNull()?.let { Timber.w(it, "addToPlaylist failed") }
                                                     }
                                                     withContext(Dispatchers.Main) {
                                                         syncedCount = index + 1

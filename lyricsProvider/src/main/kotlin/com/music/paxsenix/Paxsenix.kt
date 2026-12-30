@@ -79,7 +79,7 @@ object Paxsenix {
 
                 defaultRequest {
                     url("https://lyrics.paxsenix.org")
-                    header("User-Agent", "ViviMusic/$appVersion")
+                    header("User-Agent", "GracieMusic/$appVersion")
                 }
 
                 expectSuccess = true

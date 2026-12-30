@@ -30,13 +30,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import android.util.Log
 
 private object AppleMotionartworkLogger {
-    fun d(msg: String) = println("AppleMusicMotionartwork: D: $msg")
-    fun w(msg: String) = println("AppleMusicMotionartwork: W: $msg")
+    fun d(msg: String) = Log.d("AppleMotion", msg)
+    fun w(msg: String) = Log.w("AppleMotion", msg)
     fun e(t: Throwable, msg: String) {
-        println("AppleMusicMotionartwork: E: $msg")
-        t.printStackTrace()
+        Log.e("AppleMotion", msg, t)
     }
 }
 

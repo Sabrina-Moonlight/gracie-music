@@ -88,6 +88,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.Proxy
 import java.util.Locale
 import kotlin.random.Random
+import android.util.Log
 
 /**
  * Parse useful data with [InnerTube] sending requests.
@@ -966,7 +967,7 @@ object YouTube {
                 }
             } catch (e: Exception) {
                 android.util.Log.e("QP_DEBUG", "home: Exception during HTML scraping: ${e.message}", e)
-                e.printStackTrace()
+                Log.e("YouTube", "error", e)
                 innerTube.browse(WEB_REMIX, browseId = "FEmusic_home", params = params).body<BrowseResponse>()
             }
         } else {
@@ -1064,7 +1065,7 @@ object YouTube {
     }
 
     suspend fun library(browseId: String, tabIndex: Int = 0): Result<LibraryPage> {
-        println("[UPLOAD_DEBUG] library() called with browseId=$browseId, tabIndex=$tabIndex")
+        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] library() called with browseId=$browseId, tabIndex=$tabIndex"))
         return runCatching {
             val response = innerTube.browse(
                 client = WEB_REMIX,
@@ -1073,17 +1074,17 @@ object YouTube {
             ).body<BrowseResponse>()
 
             val tabs = response.contents?.singleColumnBrowseResultsRenderer?.tabs
-            println("[UPLOAD_DEBUG] tabs count: ${tabs?.size ?: 0}")
+            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] tabs count: ${tabs?.size ?: 0}"))
 
             // Debug: log the structure for uploaded songs browseId
             if (browseId == "FEmusic_library_privately_owned_tracks") {
-                println("[UPLOAD_DEBUG] Raw response.contents: ${response.contents}")
+                Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Raw response.contents: ${response.contents}"))
                 tabs?.forEachIndexed { idx, tab ->
-                    println("[UPLOAD_DEBUG] Tab $idx: tabRenderer.content null? ${tab.tabRenderer.content == null}")
-                    println("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer null? ${tab.tabRenderer.content?.sectionListRenderer == null}")
-                    println("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer.contents size: ${tab.tabRenderer.content?.sectionListRenderer?.contents?.size ?: 0}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: tabRenderer.content null? ${tab.tabRenderer.content == null}"))
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer null? ${tab.tabRenderer.content?.sectionListRenderer == null}"))
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx: sectionListRenderer.contents size: ${tab.tabRenderer.content?.sectionListRenderer?.contents?.size ?: 0}"))
                     tab.tabRenderer.content?.sectionListRenderer?.contents?.forEachIndexed { cIdx, content ->
-                        println("[UPLOAD_DEBUG] Tab $idx Content $cIdx: gridRenderer=${content.gridRenderer != null}, musicShelfRenderer=${content.musicShelfRenderer != null}")
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Tab $idx Content $cIdx: gridRenderer=${content.gridRenderer != null}, musicShelfRenderer=${content.musicShelfRenderer != null}"))
                     }
                 }
             }
@@ -1092,22 +1093,22 @@ object YouTube {
                 tabs[tabIndex].tabRenderer.content?.sectionListRenderer?.contents?.firstOrNull()
             }
             else {
-                println("[UPLOAD_DEBUG] No tabs or tabIndex out of range")
+                Log.d("YouTube", "" + ("[UPLOAD_DEBUG] No tabs or tabIndex out of range"))
                 null
             }
 
-            println("[UPLOAD_DEBUG] contents null? ${contents == null}")
-            println("[UPLOAD_DEBUG] gridRenderer null? ${contents?.gridRenderer == null}")
-            println("[UPLOAD_DEBUG] musicShelfRenderer null? ${contents?.musicShelfRenderer == null}")
+            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] contents null? ${contents == null}"))
+            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] gridRenderer null? ${contents?.gridRenderer == null}"))
+            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicShelfRenderer null? ${contents?.musicShelfRenderer == null}"))
 
             when {
                 contents?.gridRenderer != null -> {
                     val gridItems = contents.gridRenderer.items
-                    println("[UPLOAD_DEBUG] gridRenderer items count: ${gridItems.size}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] gridRenderer items count: ${gridItems.size}"))
                     val twoRowItems = gridItems.mapNotNull(GridRenderer.Item::musicTwoRowItemRenderer)
-                    println("[UPLOAD_DEBUG] musicTwoRowItemRenderer count: ${twoRowItems.size}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicTwoRowItemRenderer count: ${twoRowItems.size}"))
                     val parsedItems = twoRowItems.mapNotNull { LibraryPage.fromMusicTwoRowItemRenderer(it) }
-                    println("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}"))
                     LibraryPage(
                         items = parsedItems,
                         continuation = contents.gridRenderer.continuations?.getContinuation()
@@ -1116,37 +1117,37 @@ object YouTube {
 
                 else -> { // contents?.musicShelfRenderer != null
                     val shelfContents = contents?.musicShelfRenderer?.contents
-                    println("[UPLOAD_DEBUG] musicShelfRenderer contents count: ${shelfContents?.size ?: 0}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicShelfRenderer contents count: ${shelfContents?.size ?: 0}"))
                     if (shelfContents == null) {
                         // API response format may have changed (e.g. Google updated response structure).
                         // Return an empty page gracefully instead of crashing the entire library fetch,
                         // which would keep accountPlaylists null and hide the homescreen playlists section.
-                        println("[UPLOAD_DEBUG] WARNING: No gridRenderer or musicShelfRenderer found for browseId=$browseId. API format may have changed. contents=$contents")
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] WARNING: No gridRenderer or musicShelfRenderer found for browseId=$browseId. API format may have changed. contents=$contents"))
                         return@runCatching LibraryPage(items = emptyList(), continuation = null)
                     }
                     val listItemRenderers = shelfContents.mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
-                    println("[UPLOAD_DEBUG] musicResponsiveListItemRenderer count: ${listItemRenderers.size}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] musicResponsiveListItemRenderer count: ${listItemRenderers.size}"))
 
                     listItemRenderers.forEachIndexed { index, renderer ->
-                        println("[UPLOAD_DEBUG] Item $index: isSong=${renderer.isSong}, isArtist=${renderer.isArtist}, isAlbum=${renderer.isAlbum}, isPlaylist=${renderer.isPlaylist}")
-                        println("[UPLOAD_DEBUG] Item $index: playlistItemData=${renderer.playlistItemData}")
-                        println("[UPLOAD_DEBUG] Item $index: flexColumns count=${renderer.flexColumns.size}")
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: isSong=${renderer.isSong}, isArtist=${renderer.isArtist}, isAlbum=${renderer.isAlbum}, isPlaylist=${renderer.isPlaylist}"))
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: playlistItemData=${renderer.playlistItemData}"))
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: flexColumns count=${renderer.flexColumns.size}"))
                         renderer.flexColumns.forEachIndexed { colIdx, col ->
-                            println("[UPLOAD_DEBUG] Item $index flexColumn $colIdx: ${col.musicResponsiveListItemFlexColumnRenderer.text?.runs?.map { it.text }}")
+                            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index flexColumn $colIdx: ${col.musicResponsiveListItemFlexColumnRenderer.text?.runs?.map { it.text }}"))
                         }
-                        println("[UPLOAD_DEBUG] Item $index: thumbnail=${renderer.thumbnail?.musicThumbnailRenderer?.thumbnail}")
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Item $index: thumbnail=${renderer.thumbnail?.musicThumbnailRenderer?.thumbnail}"))
                     }
 
                     val parsedItems = listItemRenderers.mapNotNull { renderer ->
                         val result = LibraryPage.fromMusicResponsiveListItemRenderer(renderer)
                         if (result == null) {
-                            println("[UPLOAD_DEBUG] Failed to parse renderer: videoId=${renderer.playlistItemData?.videoId}")
+                            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Failed to parse renderer: videoId=${renderer.playlistItemData?.videoId}"))
                         }
                         result
                     }
-                    println("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}")
+                    Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Successfully parsed items: ${parsedItems.size}"))
                     parsedItems.filterIsInstance<SongItem>().forEach { song ->
-                        println("[UPLOAD_DEBUG] Parsed song: id=${song.id}, title=${song.title}, artists=${song.artists.map { it.name }}")
+                        Log.d("YouTube", "" + ("[UPLOAD_DEBUG] Parsed song: id=${song.id}, title=${song.title}, artists=${song.artists.map { it.name }}"))
                     }
                     LibraryPage(
                         items = parsedItems,
@@ -1155,8 +1156,8 @@ object YouTube {
                 }
             }
         }.onFailure { e ->
-            println("[UPLOAD_DEBUG] library() EXCEPTION for browseId=$browseId: ${e::class.simpleName}: ${e.message}")
-            e.printStackTrace()
+            Log.d("YouTube", "" + ("[UPLOAD_DEBUG] library() EXCEPTION for browseId=$browseId: ${e::class.simpleName}: ${e.message}"))
+            Log.e("YouTube", "error", e)
         }
     }
 
@@ -1440,7 +1441,7 @@ object YouTube {
                 else -> null
             }
         } catch (e: Exception) {
-            println("Error converting chart item: ${e.message}\n${Json.encodeToString(renderer)}")
+            Log.d("YouTube", "" + ("Error converting chart item: ${e.message}\n${Json.encodeToString(renderer)}"))
             null
         }
     }
@@ -1488,7 +1489,7 @@ object YouTube {
                 else -> null
             }
         } catch (e: Exception) {
-            println("Error converting two row item: ${e.message}\n${Json.encodeToString(renderer)}")
+            Log.d("YouTube", "" + ("Error converting two row item: ${e.message}\n${Json.encodeToString(renderer)}"))
             null
         }
     }

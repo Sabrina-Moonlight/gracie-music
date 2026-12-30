@@ -1018,10 +1018,10 @@ fun DiscordSettings(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = if (activityName.isNotEmpty()) activityName else when (activityType) {
-                            "playing" -> stringResource(R.string.discord_playing_vivimusic)
-                            "watching" -> stringResource(R.string.discord_watching_vivimusic)
-                            "competing" -> stringResource(R.string.discord_competing_vivimusic)
-                            else -> stringResource(R.string.listening_to_vivimusic)
+                            "playing" -> stringResource(R.string.discord_playing_graciemusic)
+                            "watching" -> stringResource(R.string.discord_watching_graciemusic)
+                            "competing" -> stringResource(R.string.discord_competing_graciemusic)
+                            else -> stringResource(R.string.listening_to_graciemusic)
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -1167,7 +1167,7 @@ fun DiscordSettings(
                 Surface(
                     onClick = {
                         context.startActivity(
-                            Intent(Intent.ACTION_VIEW, "https://github.com/vivizzz007/vivi-music".toUri())
+                            Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=com.gracie.graciemusic".toUri())
                         )
                     },
                     shape = RoundedCornerShape(
@@ -1182,7 +1182,7 @@ fun DiscordSettings(
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = button2Text.ifEmpty { stringResource(R.string.visit_vivimusic) },
+                            text = button2Text.ifEmpty { stringResource(R.string.visit_graciemusic) },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
