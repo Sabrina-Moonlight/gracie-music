@@ -90,7 +90,7 @@ inline fun <reified T : Enum<T>> SortDropdownMenu(
                         .clip(RoundedCornerShape(12.dp)),
                     text = {
                         Text(
-                            text = if (sortDescending) descendingText else ascendingText,
+                            text = stringResource(if (sortDescending) R.string.sort_descending else R.string.sort_ascending),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                         )
