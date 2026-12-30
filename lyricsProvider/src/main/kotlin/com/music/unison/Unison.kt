@@ -65,7 +65,7 @@ object Unison {
         Regex("""\s*\(feat\..*?\)""", RegexOption.IGNORE_CASE),
         Regex("""\s*\(ft\..*?\)""", RegexOption.IGNORE_CASE),
         Regex("""\s*feat\..*$""", RegexOption.IGNORE_CASE),
-        Regex("""\s*ft\..*$""", RegexOption.IGNORE_CASE),
+        Regex("""\s*\bft\..*$""", RegexOption.IGNORE_CASE),
     )
 
     private val artistSeparators =

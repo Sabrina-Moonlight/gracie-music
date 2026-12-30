@@ -5,6 +5,8 @@
  */
 package com.music.vivi.ui.player
 
+import com.music.vivi.BuildConfig
+
 import android.view.TextureView
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
@@ -114,7 +116,7 @@ internal fun VideoModeController(metadata: MediaMetadata?, playerOpen: Boolean) 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.d(e, "Modo video: no se pudo buscar")
+            if (BuildConfig.DEBUG) Timber.d(e, "Modo video: no se pudo buscar")
             null
         }
         val audioId = found?.audioVideoId
@@ -203,7 +205,7 @@ internal fun SongVideo(songId: String?, modifier: Modifier = Modifier) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Timber.d(error, "Modo video: no se pudo reproducir")
+                if (BuildConfig.DEBUG) Timber.d(error, "Modo video: no se pudo reproducir")
                 // Probar la siguiente dirección; sin más, queda la carátula.
                 if (VideoModeState.current == candidate) {
                     forgetVideo(songId)

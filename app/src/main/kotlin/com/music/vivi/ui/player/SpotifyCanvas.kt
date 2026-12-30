@@ -5,6 +5,8 @@
  */
 package com.music.vivi.ui.player
 
+import com.music.vivi.BuildConfig
+
 import com.music.vivi.utils.isWifiConnected
 import com.music.vivi.utils.get
 import com.music.vivi.utils.dataStore
@@ -111,7 +113,7 @@ private suspend fun findCanvasUrl(context: Context, song: MediaMetadata): String
         .onFailure {
             // Solo se recuerda "no tiene" cuando Spotify respondió sin video (no por fallos de red).
             if (it.message?.contains("not found") == true) songsWithoutCanvas.add(song.id)
-            Timber.d(it, "SpotifyCanvas: sin video para ${song.title}")
+            if (BuildConfig.DEBUG) Timber.d(it, "SpotifyCanvas: sin video para ${song.title}")
         }
         .getOrNull()
 }
@@ -195,7 +197,7 @@ private fun CanvasVideo(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Timber.d(error, "SpotifyCanvas: no se pudo reproducir")
+                if (BuildConfig.DEBUG) Timber.d(error, "SpotifyCanvas: no se pudo reproducir")
                 rendered = false
                 SpotifyCanvasState.ready = false
                 // Una dirección caducada se vuelve a pedir la próxima vez.

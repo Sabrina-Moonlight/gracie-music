@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.stringResource
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -245,14 +246,18 @@ fun PlayerV2Landscape(
     }
 
     // Position update — only poll local player when not casting
+    // Solo refresca con la pantalla a la vista: en segundo plano no gasta batería.
+    val screenLifecycle0 = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(isPlaying, isCasting) {
         if (!isCasting && isPlaying) {
-            while (isActive) {
-                delay(100)
-                if (sliderPosition == null) {
-                    val rawDuration = playerConnection.player.duration
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+            screenLifecycle0.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(100)
+                    if (sliderPosition == null) {
+                        val rawDuration = playerConnection.player.duration
+                        position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                        duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+                    }
                 }
             }
         }

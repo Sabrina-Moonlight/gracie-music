@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -165,9 +166,12 @@ object YouLyPlus {
 
     private fun LyricsResponse.toLrc(): String? {
         val synced = syncedLyrics?.takeIf { it.isNotBlank() }
+        val fromLines = lyrics?.takeIf { it.isNotEmpty() }?.let { linesToLrc(it) }
+        // La lista de líneas gana si trae tiempo por sílaba y el otro campo es solo por línea.
+        val hasSyllables = lyrics?.any { !it.syllabus.isNullOrEmpty() } == true
+        if (hasSyllables && synced?.contains('<') != true && fromLines?.hasRealTiming() == true) return fromLines
         if (synced != null && synced.hasRealTiming()) return synced
         // Si ese campo viene roto, la lista de líneas puede traer los tiempos buenos.
-        val fromLines = lyrics?.takeIf { it.isNotEmpty() }?.let { linesToLrc(it) }
         if (fromLines != null && fromLines.hasRealTiming()) return fromLines
         return synced ?: fromLines ?: plainLyrics?.takeIf { it.isNotBlank() }
     }
@@ -221,7 +225,21 @@ object YouLyPlus {
         val sb = StringBuilder(stamp(start, '[', ']'))
         if (background) sb.append("{bg}")
         sb.append(agent)
-        parts.forEachIndexed { i, p -> sb.append(stamp(p.time ?: 0L, '<', '>')).append(texts[i]) }
+        parts.forEachIndexed { i, p ->
+            val wordStart = p.time ?: 0L
+            sb.append(stamp(wordStart, '<', '>')).append(texts[i])
+            // Fin real de la sílaba: si hay pausa antes de la siguiente, se marca con un tramo vacío.
+            // Sin esto la palabra duraba hasta la siguiente y la pausa quedaba dentro.
+            val nextStart = parts.getOrNull(i + 1)?.time ?: return@forEachIndexed
+            val duration = p.duration ?: 0L
+            if (duration <= 0L) return@forEachIndexed
+            val wordEnd = wordStart + maxOf(duration, MIN_SYLLABLE_MS)
+            if (nextStart - wordEnd > MIN_PAUSE_MS) {
+                sb.append(stamp(wordEnd, '<', '>'))
+                // El espacio entre palabras puede venir al principio de la siguiente.
+                if (texts[i + 1].firstOrNull()?.isWhitespace() == true) sb.append(' ')
+            }
+        }
 
         // Marca final: sin ella la última palabra dura hasta la línea siguiente.
         val lastStart = parts.last().time ?: start
@@ -231,8 +249,11 @@ object YouLyPlus {
         return sb.toString().trimEnd()
     }
 
+    private const val MIN_SYLLABLE_MS = 220L
+    private const val MIN_PAUSE_MS = 20L
+
     private fun stamp(ms: Long, open: Char, close: Char): String {
         val total = ms / 1000
-        return "%c%02d:%02d.%03d%c".format(open, total / 60, total % 60, ms % 1000, close)
+        return "%c%02d:%02d.%03d%c".format(Locale.US, open, total / 60, total % 60, ms % 1000, close)
     }
 }

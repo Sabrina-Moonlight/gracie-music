@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.menu
 
+import com.music.vivi.playback.rememberDownload
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -100,11 +101,11 @@ fun YouTubeSongMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val librarySong by database.song(song.id).collectAsState(initial = null)
-    val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
+    val librarySong by remember(song.id) { database.song(song.id) }.collectAsState(initial = null)
+    val download by LocalDownloadUtil.current.rememberDownload(song.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
     val syncUtils = LocalSyncUtils.current
-    val isPinned by database.speedDialDao.isPinned(song.id).collectAsState(initial = false)
+    val isPinned by remember(song.id) { database.speedDialDao.isPinned(song.id) }.collectAsState(initial = false)
     val artists = remember {
         song.artists.mapNotNull {
             it.id?.let { artistId ->

@@ -17,6 +17,8 @@ import com.music.vivi.di.PlayerCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flow
@@ -46,13 +48,19 @@ class LibraryQuickAccessViewModel @Inject constructor(
 
     /** Mismo criterio que la pantalla "En caché": solo canciones guardadas enteras. */
     val cachedCount = flow {
-        while (true) {
+        var lastCount = -1
+        while (currentCoroutineContext().isActive) {
             val ids = playerCache.keys.filter { id ->
                 val length = playerCache.getContentMetadata(id).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
                 length > 0 && playerCache.isCached(id, 0, length)
             }
-            emit(if (ids.isEmpty()) 0 else database.getSongsByIds(ids).size)
-            delay(5_000)
+            // Solo consulta la base si hay ids; y solo emite si el número cambió.
+            val count = if (ids.isEmpty()) 0 else database.getSongsByIds(ids).size
+            if (count != lastCount) {
+                lastCount = count
+                emit(count)
+            }
+            delay(15_000)
         }
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, whileVisible, 0)

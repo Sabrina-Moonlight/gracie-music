@@ -440,14 +440,15 @@ object LrcLib {
         if (parsedLines.none { it.words.isNotEmpty() }) return null
 
         // Palabras sin fin: terminan donde empieza la siguiente (o al cierre de la línea)
-        for (line in parsedLines) {
+        for ((l, line) in parsedLines.withIndex()) {
             for (w in line.words.indices) {
                 val word = line.words[w]
                 if (word.endTimeSec <= word.startTimeSec) {
                     val nextStart = if (w + 1 < line.words.size) {
                         line.words[w + 1].startTimeSec
                     } else {
-                        line.endMs?.let { it / 1000.0 } ?: (word.startTimeSec + 0.5)
+                        line.endMs?.let { it / 1000.0 }
+                            ?: lastWordEnd(word.startTimeSec, word.text, parsedLines.getOrNull(l + 1)?.startMs)
                     }
                     word.endTimeSec = maxOf(word.startTimeSec + 0.1, nextStart)
                 }
@@ -474,6 +475,19 @@ object LrcLib {
                     appendLine("<$wordsData>")
                 }
             }
+        }
+    }
+
+    /**
+     * Fin de la última palabra de una línea que no trae ningún fin: hasta la línea siguiente si
+     * empieza pronto; si no, lo que pide su largo (misma regla que la app usa en otros formatos).
+     */
+    private fun lastWordEnd(start: Double, text: String, nextLineStartMs: Long?): Double {
+        val next = nextLineStartMs?.let { it / 1000.0 }
+        return if (next != null && next > start && next - start < 4.0) {
+            next
+        } else {
+            start + (text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
         }
     }
 

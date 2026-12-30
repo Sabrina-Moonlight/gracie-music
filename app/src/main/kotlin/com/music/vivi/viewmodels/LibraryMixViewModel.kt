@@ -67,6 +67,8 @@ constructor(
     database: MusicDatabase,
     private val syncUtils: SyncUtils,
 ) : ViewModel() {
+    private val whileVisible = SharingStarted.WhileSubscribed(5_000)
+
     val syncAllLibrary = {
          viewModelScope.launch(Dispatchers.IO) {
              syncUtils.tryAutoSync()
@@ -102,17 +104,17 @@ constructor(
             .artistsBookmarked(
                 ArtistSortType.CREATE_DATE,
                 true,
-            ).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            ).stateIn(viewModelScope, whileVisible, emptyList())
 
     var albums = context.dataStore.data
         .map { it[HideExplicitKey] ?: false }
         .distinctUntilChanged()
         .flatMapLatest { hideExplicit ->
             database.albumsLiked(AlbumSortType.CREATE_DATE, true).map { it.filterExplicitAlbums(hideExplicit) }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }.stateIn(viewModelScope, whileVisible, emptyList())
 
     val playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, whileVisible, emptyList())
 
 
 
@@ -293,7 +295,7 @@ constructor(
         result
     }.flowOn(Dispatchers.Default)
      .onEach { _isLibraryLoaded.value = true }
-     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+     .stateIn(viewModelScope, whileVisible, emptyList())
 
     init {
         viewModelScope.launch(Dispatchers.IO) {

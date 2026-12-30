@@ -23,7 +23,7 @@ import com.music.vivi.constants.HideVideoSongsKey
 import com.music.vivi.constants.HideYoutubeShortsKey
 import com.music.vivi.models.ItemsPage
 import com.music.vivi.utils.dataStore
-import com.music.vivi.utils.get
+import com.music.vivi.utils.getAsync
 import com.music.vivi.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,9 +56,9 @@ constructor(
                         YouTube
                             .searchSummary(query)
                             .onSuccess {
-                                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-                                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                                val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
+                                val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
+                                val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
                                 summaryPage =
                                     it.filterExplicit(
                                         hideExplicit,
@@ -72,9 +72,9 @@ constructor(
                         YouTube
                             .search(query, filter)
                             .onSuccess { result ->
-                                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-                                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                                val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
+                                val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
+                                val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
                                 viewStateMap[filter.value] =
                                     ItemsPage(
                                         result.items
@@ -104,9 +104,9 @@ constructor(
             if (continuation != null) {
                 val searchResult =
                     YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
+                val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
+                val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
                 val newItems = searchResult.items
                     .filterExplicit(hideExplicit)
                     .filterVideoSongs(hideVideoSongs)

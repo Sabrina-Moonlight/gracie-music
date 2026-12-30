@@ -56,9 +56,7 @@ import com.music.vivi.models.MediaMetadata
 import com.music.vivi.models.toMediaMetadata
 import com.music.vivi.ui.utils.resize
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 import java.text.Collator
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -534,6 +532,17 @@ interface DatabaseDao {
     @Transaction
     @Query("SELECT * FROM song")
     fun allSongs(): Flow<List<Song>>
+
+    /** Busca en todas las canciones (también descargadas fuera de la biblioteca) por título, álbum o artista. */
+    @Transaction
+    @Query(
+        "SELECT * FROM song WHERE title LIKE '%' || :query || '%' " +
+            "OR EXISTS(SELECT * FROM album WHERE album.id = song.albumId AND album.title LIKE '%' || :query || '%') " +
+            "OR EXISTS(SELECT * FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId " +
+            "WHERE song_artist_map.songId = song.id AND artist.name LIKE '%' || :query || '%') " +
+            "LIMIT :limit",
+    )
+    fun searchAllSongs(query: String, limit: Int): Flow<List<Song>>
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
@@ -1044,18 +1053,12 @@ interface DatabaseDao {
 
     /**
      * Increment by one the play count with today's year and month.
+     * La fila del mes se crea si falta (insert la ignora si ya existe) y se suma en una sola transacción.
      */
+    @Transaction
     fun incrementPlayCount(songId: String) {
         val time = LocalDateTime.now().atOffset(ZoneOffset.UTC)
-        var oldCount: Int
-        runBlocking {
-            oldCount = getPlayCountByMonth(songId, time.year, time.monthValue).first()
-        }
-
-        // add new
-        if (oldCount <= 0) {
-            insert(PlayCountEntity(songId, time.year, time.monthValue, 0))
-        }
+        insert(PlayCountEntity(songId, time.year, time.monthValue, 0))
         incrementPlayCount(songId, time.year, time.monthValue)
     }
 

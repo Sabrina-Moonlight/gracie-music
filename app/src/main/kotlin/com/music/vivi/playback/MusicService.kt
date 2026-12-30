@@ -7,6 +7,7 @@
 
 package com.music.vivi.playback
 
+import com.music.vivi.BuildConfig
 import com.music.vivi.constants.DiscordTokenKey
 import com.music.vivi.constants.EnableDiscordRPCKey
 import com.music.vivi.constants.DiscordUseDetailsKey
@@ -519,6 +520,7 @@ class MusicService :
 
     private var consecutivePlaybackErr = 0
     private var retryJob: Job? = null
+    private var errorRecoveryJob: Job? = null
     private var retryCount = 0
     private var silenceSkipJob: Job? = null
     /** Background job that pre-resolves the next/previous tracks' stream URLs into [songUrlCache]. */
@@ -562,6 +564,8 @@ class MusicService :
 
     // URL cache for stream URLs - class-level so it can be invalidated on errors
     private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, CachedStream>()
+    /** Longitudes de formato ya leídas de la DB: evita runBlocking + consulta por cada open del DataSource. */
+    private val contentLengthCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     // Flag to bypass cache when quality changes - forces fresh stream fetch
     private val bypassCacheForQualityChange = mutableSetOf<String>()
@@ -821,7 +825,6 @@ class MusicService :
                     // Reload current song with new quality
                     val mediaId = player.currentMediaItem?.mediaId ?: return@collect
                     val currentPosition = player.currentPosition
-                    val wasPlaying = player.isPlaying
                     val currentIndex = player.currentMediaItemIndex
 
                     Timber.tag("MusicService").i("RELOADING STREAM: $mediaId at position ${currentPosition}ms")
@@ -829,8 +832,11 @@ class MusicService :
                     // Clear cached URL to force fresh fetch
                     songUrlCache.remove(mediaId)
 
-                    // CRITICAL: Clear caches synchronously to prevent format parsing errors
-                    runBlocking(Dispatchers.IO) {
+                    contentLengthCache.remove(mediaId)
+
+                    // Se detiene antes de borrar y se espera sin congelar la pantalla.
+                    player.stop()
+                    withContext(Dispatchers.IO) {
                         try {
                             playerCache.removeResource(mediaId)
                             downloadCache.removeResource(mediaId)
@@ -845,12 +851,11 @@ class MusicService :
                     Timber.tag("MusicService").d("Set bypass cache flag for $mediaId")
 
                     // Reload player at same position
-                    player.stop()
-                    player.seekTo(currentIndex, currentPosition)
-                    player.prepare()
-                    if (wasPlaying) {
-                        player.play()
+                    // Si mientras tanto cambió la canción, no se toca su posición.
+                    if (player.currentMediaItem?.mediaId == mediaId) {
+                        player.seekTo(currentIndex, currentPosition)
                     }
+                    player.prepare()
                 }
         }
 
@@ -1335,9 +1340,10 @@ class MusicService :
         }
 
         // Save queue more frequently when playing to ensure state is preserved
+        // 30 s en reproducción basta: cada cambio de canción/cola ya guarda al momento.
         scope.launch {
             while (isActive) {
-                delay(10.seconds)
+                delay(30.seconds)
                 if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT) && player.isPlaying) {
                     saveQueueToDisk()
                 }
@@ -3481,11 +3487,19 @@ class MusicService :
         // y el reintento vuelve a usar la misma.
         val failedClient = mediaId?.let { songUrlCache[it]?.clientName }
 
-        // Aggressive cache clearing for all playback errors
-        if (mediaId != null) {
-            performAggressiveCacheClear(mediaId)
+        // La caché se borra fuera del hilo principal y la recuperación espera a que termine.
+        errorRecoveryJob?.cancel()
+        errorRecoveryJob = scope.launch {
+            if (mediaId != null) {
+                performAggressiveCacheClear(mediaId)
+                // Si mientras tanto cambió la canción, este error ya no se atiende.
+                if (player.currentMediaItem?.mediaId != mediaId) return@launch
+            }
+            recoverFromPlayerError(error, mediaId, failedClient)
         }
+    }
 
+    private fun recoverFromPlayerError(error: PlaybackException, mediaId: String?, failedClient: String?) {
         // Handle specific error types with strict strategies
         when {
             isStreamResolveFailure(error) -> {
@@ -3549,25 +3563,26 @@ class MusicService :
      * Performs aggressive cache clearing for a media item.
      * Clears both player cache and download cache, plus URL cache.
      */
-    private fun performAggressiveCacheClear(mediaId: String) {
+    private suspend fun performAggressiveCacheClear(mediaId: String) {
         Timber.tag(TAG).d("Performing aggressive cache clear for $mediaId")
 
         // Clear URL cache
         songUrlCache.remove(mediaId)
+        contentLengthCache.remove(mediaId)
 
-        // Clear player cache
-        try {
-            playerCache.removeResource(mediaId)
-            Timber.tag(TAG).d("Cleared player cache for $mediaId")
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to clear player cache for $mediaId")
+        // Clear player cache (borra archivos: nunca en el hilo principal)
+        withContext(Dispatchers.IO) {
+            try {
+                playerCache.removeResource(mediaId)
+                Timber.tag(TAG).d("Cleared player cache for $mediaId")
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to clear player cache for $mediaId")
+            }
         }
-
-
     }
 
     /**
-     * Stops the player, clears all caches for the current song on the IO thread,
+     * Stops the player, clears the caches for the current song in the background,
      * then restarts playback — ensuring no stale cache data causes parse errors.
      * Safe to call from the main thread (UI).
      */
@@ -3577,15 +3592,15 @@ class MusicService :
         // Stop player before touching the cache so ExoPlayer isn't mid-read
         player.stop()
 
-        // Clear all caches synchronously on IO — must finish before prepare()
-        runBlocking(Dispatchers.IO) {
-            performAggressiveCacheClear(mediaId)
-        }
-
-        // Now safe to restart — ExoPlayer will fetch a fresh stream
-        player.seekTo(0)
-        player.prepare()
+        // Se marca ya la intención de reproducir: si el usuario pausa durante la espera, se respeta.
         player.play()
+
+        scope.launch {
+            // La caché se borra antes de prepare(), sin congelar la pantalla
+            performAggressiveCacheClear(mediaId)
+            if (player.currentMediaItem?.mediaId == mediaId) player.seekTo(0)
+            player.prepare()
+        }
     }
 
     /**
@@ -3986,9 +4001,11 @@ class MusicService :
                 val cachedLength = androidx.media3.datasource.cache.ContentMetadata
                     .getContentLength(downloadCache.getContentMetadata(mediaId))
                     .takeIf { it > 0L }
-                val contentLength = cachedLength ?: runBlocking(Dispatchers.IO) {
-                    database.song(mediaId).first()?.format?.contentLength?.takeIf { it > 0L }
-                }
+                val contentLength = cachedLength
+                    ?: contentLengthCache[mediaId]
+                    ?: runBlocking(Dispatchers.IO) {
+                        database.song(mediaId).first()?.format?.contentLength?.takeIf { it > 0L }
+                    }?.also { contentLengthCache[mediaId] = it }
                 val requiredLength = when {
                     dataSpec.length >= 0 -> dataSpec.length
                     contentLength != null -> (contentLength - dataSpec.position).coerceAtLeast(1)
@@ -4513,8 +4530,10 @@ class MusicService :
     private fun startWidgetUpdates() {
         widgetUpdateJob?.cancel()
         widgetUpdateJob = scope.launch {
+            val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (isActive) {
-                if (player.isPlaying) {
+                // Con la pantalla apagada no se redibuja; al encenderla se pone al día sola
+                if (player.isPlaying && power.isInteractive) {
                     updateWidgetUI(true)
                 }
                 delay(200)
@@ -4570,7 +4589,7 @@ class MusicService :
             try {
                 castConnectionHandler = CastConnectionHandler(this, scope, this)
                 castConnectionHandler?.initialize()
-                timber.log.Timber.d("Google Cast initialized")
+                if (BuildConfig.DEBUG) timber.log.Timber.d("Google Cast initialized")
             } catch (e: Exception) {
                 timber.log.Timber.e(e, "Failed to initialize Google Cast")
             }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.music.vivi.R
 import com.music.vivi.constants.ThumbnailCornerRadius
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -65,7 +66,7 @@ fun PlayingIndicator(
         delay(300)
         animatables.forEach { animatable ->
             launch {
-                while (true) {
+                while (isActive) {
                     animatable.animateTo(Random.nextFloat() * 0.9f + 0.1f)
                     delay(50)
                 }

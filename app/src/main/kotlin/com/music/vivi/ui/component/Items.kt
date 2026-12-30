@@ -7,6 +7,7 @@
 
 package com.music.vivi.ui.component
 
+import com.music.vivi.playback.rememberDownload
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -436,7 +437,7 @@ fun SongListItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id)
+            val download by LocalDownloadUtil.current.rememberDownload(song.id)
                 .collectAsState(initial = null)
             Icon.Download(download?.state)
         }
@@ -666,7 +667,7 @@ fun SongGridItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
+            val download by LocalDownloadUtil.current.rememberDownload(song.id).collectAsState(initial = null)
             Icon.Download(download?.state)
         }
     },
@@ -1209,7 +1210,7 @@ fun YouTubeListItem(
         }
         if (item.explicit) Icon.Explicit()
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
+            val download by LocalDownloadUtil.current.rememberDownload(item.id).collectAsState(null)
             Icon.Download(download?.state)
         }
     },
@@ -1284,7 +1285,7 @@ fun YouTubeGridItem(
         if (item.explicit) Icon.Explicit()
         // if (item is SongItem && song?.song?.inLibrary != null) Icon.Library()
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
+            val download by LocalDownloadUtil.current.rememberDownload(item.id).collectAsState(null)
             Icon.Download(download?.state)
         }
     },

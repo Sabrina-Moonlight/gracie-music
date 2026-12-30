@@ -31,6 +31,8 @@ import com.music.vivi.db.entities.Song
 import com.music.vivi.di.PlayerCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -124,22 +126,25 @@ class CachePlaylistViewModel @Inject constructor(
 ) : ViewModel() {
     val songs: StateFlow<List<Song>?> =
         flow {
-            while (true) {
-                emit(loadCached())
-                delay(3000)
+            var lastIds: Set<String>? = null
+            while (currentCoroutineContext().isActive) {
+                val ids = playerCache.keys.filter { id ->
+                    val length = playerCache.getContentMetadata(id).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
+                    length > 0 && playerCache.isCached(id, 0, length)
+                }.toSet()
+                if (ids != lastIds) {
+                    lastIds = ids
+                    val list = if (ids.isEmpty()) emptyList() else {
+                        database.getSongsByIds(ids.toList())
+                            .sortedBy { it.song.title.lowercase() }
+                    }
+                    emit(list)
+                }
+                delay(3_000)
             }
         }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    private suspend fun loadCached(): List<Song> {
-        val ids = playerCache.keys.filter { id ->
-            val length = playerCache.getContentMetadata(id).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
-            length > 0 && playerCache.isCached(id, 0, length)
-        }
-        if (ids.isEmpty()) return emptyList()
-        return database.getSongsByIds(ids)
-            .sortedBy { it.song.title.lowercase() }
-    }
 
     fun removeSongFromCache(id: String) {
         viewModelScope.launch(Dispatchers.IO) {

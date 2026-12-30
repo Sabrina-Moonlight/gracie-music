@@ -1055,7 +1055,7 @@ private fun ManagePresetsDialog(
                                 modifier = Modifier.heightIn(max = 300.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                items(customProfiles) { profile ->
+                                items(customProfiles, key = { it.id }) { profile ->
                                     val isSelected = selectedIds.contains(profile.id)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,

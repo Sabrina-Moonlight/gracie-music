@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.menu
 
+import com.music.vivi.playback.rememberDownload
 import com.music.vivi.constants.EnableVideoStreamingKey
 import com.music.vivi.constants.VideoModeKey
 import android.content.Context
@@ -134,11 +135,11 @@ fun PlayerMenu(
     val castVolume by castHandler?.castVolume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val castDeviceName by castHandler?.castDeviceName?.collectAsState() ?: remember { mutableStateOf<String?>(null) }
     
-    val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
+    val librarySong by remember(mediaMetadata.id) { database.song(mediaMetadata.id) }.collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
     val (saavnEnabled) = rememberPreference(EnableSaavnStreamingKey, defaultValue = false)
 
-    val download by LocalDownloadUtil.current.getDownload(mediaMetadata.id)
+    val download by LocalDownloadUtil.current.rememberDownload(mediaMetadata.id)
         .collectAsState(initial = null)
 
     val artists =

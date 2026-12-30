@@ -50,6 +50,8 @@ constructor(
     @ApplicationContext private val context: Context,
     val database: MusicDatabase,
 ) : ViewModel() {
+    private val whileVisible = SharingStarted.WhileSubscribed(5_000)
+
     companion object {
         private const val TAG = "HistoryViewModel"
     }
@@ -97,12 +99,12 @@ constructor(
                     }
             }
             .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+            .stateIn(viewModelScope, whileVisible, emptyMap())
 
     val flatEvents = events
         .map { map -> map.values.flatten() }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, whileVisible, emptyList())
 
     val searchQuery = MutableStateFlow("")
 
@@ -120,7 +122,7 @@ constructor(
             }.filterValues { it.isNotEmpty() }
         }
     }.flowOn(Dispatchers.Default)
-     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+     .stateIn(viewModelScope, whileVisible, emptyMap())
 
     val filteredFlatEvents = combine(flatEvents, searchQuery) { flatList, queryText ->
         if (queryText.isEmpty()) {
@@ -134,7 +136,7 @@ constructor(
             }
         }
     }.flowOn(Dispatchers.Default)
-     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+     .stateIn(viewModelScope, whileVisible, emptyList())
 
     /**
      * Pre-flattened list of local history items (headers + songs) ready for a single
@@ -158,7 +160,7 @@ constructor(
             result.toList()
         }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, whileVisible, emptyList())
 
     val filteredRemoteContent = combine(historyPage, searchQuery) { page, queryText ->
         if (queryText.isEmpty()) {
@@ -174,7 +176,7 @@ constructor(
             }?.filter { it.songs.isNotEmpty() }
         }
     }.flowOn(Dispatchers.Default)
-     .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+     .stateIn(viewModelScope, whileVisible, null)
 
     /**
      * Pre-flattened list of remote history items (section headers + songs) ready for a
@@ -197,7 +199,7 @@ constructor(
             result.toList()
         }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, whileVisible, emptyList())
 
     init {
         fetchRemoteHistory()

@@ -636,13 +636,19 @@ class graciemusicWidgetManager @Inject constructor(
         return t / 1600f * 2f * Math.PI.toFloat()
     }
 
-    /** Redibuja solo la barra unas 16 veces por segundo mientras suena la música, para que la onda fluya. */
+    /** Redibuja solo la barra ~10 veces por segundo mientras suena la música (antes ~16; menos trabajo en el widget). */
     private fun startWave() {
         if (waveJob?.isActive == true) return
         waveJob = waveScope.launch {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, NotificationWidgetReceiver::class.java)
+            val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (isActive) {
+                // Con la pantalla apagada nadie ve la onda: no se redibuja (ahorra batería)
+                if (!power.isInteractive) {
+                    delay(500)
+                    continue
+                }
                 try {
                     val ids = manager.getAppWidgetIds(component)
                     if (ids.isEmpty()) break
@@ -659,7 +665,7 @@ class graciemusicWidgetManager @Inject constructor(
                 } catch (e: Exception) {
                     // Widget quitado o error puntual: se intenta de nuevo en el siguiente ciclo
                 }
-                delay(60)
+                delay(100)
             }
         }
     }

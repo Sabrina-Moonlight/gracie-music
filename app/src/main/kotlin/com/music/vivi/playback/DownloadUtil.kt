@@ -5,6 +5,8 @@
 
 package com.music.vivi.playback
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.Composable
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -489,3 +491,8 @@ private fun downloadStateToString(state: Int): String {
         else -> "UNKNOWN ($state)"
     }
 }
+
+/** La misma consulta se reutiliza entre redibujos; solo cambia si cambia la canción. */
+@Composable
+fun DownloadUtil.rememberDownload(songId: String): Flow<Download?> =
+    remember(this, songId) { getDownload(songId) }

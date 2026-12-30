@@ -118,8 +118,8 @@ object Paxsenix {
     private val mixedRegex = Regex("""\bmixed\b""")
     private val remixRegex = Regex("""\bremix\b""")
     private val bracketRegex = Regex("""\(.*?\)|\[.*?]|【.*?】""")
-    private val featuredRegex = Regex("""\bfeat\.?.*$|\bft\.?.*$""")
-    private val nonAlphanumericRegex = Regex("""[^a-z0-9]+""")
+    private val featuredRegex = Regex("""\b(?:feat|ft|featuring)\b.*$""")
+    private val nonAlphanumericRegex = Regex("""[^\p{L}\p{M}\p{N}]+""")
     private val whitespaceRegex = Regex("""\s+""")
     private val artistSplitRegex = Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b""")
 
@@ -132,7 +132,7 @@ object Paxsenix {
         Regex("""\s*\(feat\..*?\)""", RegexOption.IGNORE_CASE),
         Regex("""\s*\(ft\..*?\)""", RegexOption.IGNORE_CASE),
         Regex("""\s*feat\..*$""", RegexOption.IGNORE_CASE),
-        Regex("""\s*ft\..*$""", RegexOption.IGNORE_CASE),
+        Regex("""\s*\bft\..*$""", RegexOption.IGNORE_CASE),
         Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
     )
 
@@ -349,6 +349,9 @@ object Paxsenix {
                 val resultTitle = normalizeForMatch(stripVariantTags(result.displayName))
                 val titleSim = similarity(targetTitle, resultTitle)
                 score += when {
+                    // Un título hecho solo de signos queda vacío: no debe coincidir con cualquiera.
+                    targetTitle.isEmpty() || resultTitle.isEmpty() ->
+                        if (result.displayName.trim().equals(title.trim(), ignoreCase = true)) 90.0 else 0.0
                     resultTitle == targetTitle -> 90.0
                     resultTitle.contains(targetTitle) || targetTitle.contains(resultTitle) -> 60.0 + titleSim * 20.0
                     titleSim >= 0.75 -> titleSim * 70.0
@@ -609,18 +612,29 @@ object Paxsenix {
     private fun parseElrcWords(content: String, nextStartMs: Long?): List<RawWord> {
         val stamps = elrcStampRegex.findAll(content).toList()
         if (stamps.isNotEmpty()) {
-            return stamps.mapIndexedNotNull { index, match ->
+            val words = mutableListOf<RawWord>()
+            stamps.forEachIndexed { index, match ->
                 val start = tsToMs(match.groupValues[1])
                 val segmentStart = match.range.last + 1
                 val segmentEnd = stamps.getOrNull(index + 1)?.range?.first ?: content.length
                 val raw = content.substring(segmentStart, segmentEnd)
                 val hasSpace = raw.endsWith(' ')
                 val text = if (hasSpace) raw.dropLast(1) else raw
-                if (text.isEmpty() && !hasSpace) return@mapIndexedNotNull null
+                if (text.isBlank()) {
+                    // Tramo vacío = pausa: solo cierra la palabra anterior, no la alarga.
+                    if (raw.isNotEmpty() && words.isNotEmpty()) {
+                        words[words.lastIndex] = words.last().copy(hasSpace = true)
+                    }
+                    return@forEachIndexed
+                }
                 val end = stamps.getOrNull(index + 1)?.groupValues?.get(1)?.let { tsToMs(it) }
-                    ?: nextStartMs?.takeIf { it > start } ?: (start + 500L)
-                RawWord(text, start, end, hasSpace)
+                    // Última palabra sin marca de fin: hasta la línea siguiente si está cerca;
+                    // si no, según su largo.
+                    ?: nextStartMs?.takeIf { it > start && it - start < 4_000L }
+                    ?: (start + (text.count { it.isLetter() } * 300L).coerceIn(1_200L, 3_000L))
+                words.add(RawWord(text, start, end, hasSpace))
             }
+            return words
         }
         return elrcPackedWordRegex.findAll(content).mapNotNull { match ->
             val text = match.groupValues[1]

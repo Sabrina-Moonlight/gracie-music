@@ -27,6 +27,7 @@ import com.music.vivi.LocalDatabase
 import com.music.vivi.R
 import com.music.vivi.constants.SearchSource
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 
 @Composable
 fun DynamicSearchPlaceholder(
@@ -115,7 +116,7 @@ fun DynamicSearchPlaceholder(
 
     LaunchedEffect(placeholders.size) {
         if (placeholders.isNotEmpty()) {
-            while (true) {
+            while (isActive) {
                 kotlinx.coroutines.delay(10000L) // Rotate/cycle placeholders every 10 seconds
                 currentIndex = (currentIndex + 1) % placeholders.size
             }

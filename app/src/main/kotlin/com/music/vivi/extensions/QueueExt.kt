@@ -5,6 +5,7 @@
 
 package com.music.vivi.extensions
 
+import com.music.innertube.models.WatchEndpoint
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.models.PersistQueue
 import com.music.vivi.models.QueueData
@@ -13,24 +14,31 @@ import com.music.vivi.playback.queues.ListQueue
 import com.music.vivi.playback.queues.LocalAlbumRadio
 import com.music.vivi.playback.queues.Queue
 import com.music.vivi.playback.queues.YouTubeAlbumRadio
+import com.music.vivi.playback.queues.YouTubePlaylistQueue
 import com.music.vivi.playback.queues.YouTubeQueue
 
 fun Queue.toPersistQueue(
     title: String?,
     items: List<MediaMetadata>,
     mediaItemIndex: Int,
-    position: Long
+    position: Long,
 ): PersistQueue {
     return when (this) {
         is ListQueue -> {
+            // isRadio marks a restored/active radio that was flattened to ListQueue
             if (this.isRadio) {
+                val seedId = items.getOrNull(mediaItemIndex)?.id
+                    ?: items.firstOrNull()?.id
                 PersistQueue(
                     title = title,
                     items = items,
                     mediaItemIndex = mediaItemIndex,
                     position = position,
                     queueType = QueueType.YOUTUBE,
-                    queueData = QueueData.YouTubeData(endpoint = "youtube_queue")
+                    queueData = QueueData.YouTubeData(
+                        videoId = seedId,
+                        playlistId = seedId?.let { "RDAMVM$it" },
+                    ),
                 )
             } else {
                 PersistQueue(
@@ -38,24 +46,39 @@ fun Queue.toPersistQueue(
                     items = items,
                     mediaItemIndex = mediaItemIndex,
                     position = position,
-                    queueType = QueueType.LIST
+                    queueType = QueueType.LIST,
                 )
             }
         }
         is YouTubeQueue -> {
-            // Since endpoint is private, we'll store a simplified version
-            val endpoint = "youtube_queue"
             PersistQueue(
                 title = title,
                 items = items,
                 mediaItemIndex = mediaItemIndex,
                 position = position,
                 queueType = QueueType.YOUTUBE,
-                queueData = QueueData.YouTubeData(endpoint = endpoint)
+                queueData = QueueData.YouTubeData(
+                    videoId = endpoint.videoId,
+                    playlistId = endpoint.playlistId,
+                    params = endpoint.params,
+                    continuation = readPrivateContinuation(this),
+                ),
+            )
+        }
+        is YouTubePlaylistQueue -> {
+            PersistQueue(
+                title = title,
+                items = items,
+                mediaItemIndex = mediaItemIndex,
+                position = position,
+                queueType = QueueType.YOUTUBE_PLAYLIST,
+                queueData = QueueData.YouTubePlaylistData(
+                    playlistId = readPrivateString(this, "playlistId").orEmpty(),
+                    continuation = readPrivateContinuation(this),
+                ),
             )
         }
         is YouTubeAlbumRadio -> {
-            // Since playlistId is private, we'll store a simplified version
             PersistQueue(
                 title = title,
                 items = items,
@@ -63,12 +86,14 @@ fun Queue.toPersistQueue(
                 position = position,
                 queueType = QueueType.YOUTUBE_ALBUM_RADIO,
                 queueData = QueueData.YouTubeAlbumRadioData(
-                    playlistId = "youtube_album_radio"
-                )
+                    playlistId = readPrivateString(this, "playlistId").orEmpty(),
+                    albumSongCount = readPrivateInt(this, "albumSongCount"),
+                    continuation = readPrivateContinuation(this),
+                    firstTimeLoaded = readPrivateBoolean(this, "firstTimeLoaded"),
+                ),
             )
         }
         is LocalAlbumRadio -> {
-            // Since albumWithSongs and startIndex are private, we'll store a simplified version
             PersistQueue(
                 title = title,
                 items = items,
@@ -76,9 +101,13 @@ fun Queue.toPersistQueue(
                 position = position,
                 queueType = QueueType.LOCAL_ALBUM_RADIO,
                 queueData = QueueData.LocalAlbumRadioData(
-                    albumId = "local_album_radio",
-                    startIndex = 0
-                )
+                    albumId = readPrivateString(this, "playlistId")
+                        ?: items.firstOrNull()?.album?.id.orEmpty(),
+                    startIndex = mediaItemIndex,
+                    playlistId = readPrivateString(this, "playlistId"),
+                    continuation = readPrivateContinuation(this),
+                    firstTimeLoaded = readPrivateBoolean(this, "firstTimeLoaded"),
+                ),
             )
         }
         else -> PersistQueue(
@@ -86,46 +115,106 @@ fun Queue.toPersistQueue(
             items = items,
             mediaItemIndex = mediaItemIndex,
             position = position,
-            queueType = QueueType.LIST
+            queueType = QueueType.LIST,
         )
     }
 }
 
+/**
+ * Rebuilds a playable Queue from persisted data.
+ * Playlist/list keep their songs as-is (no auto-radio).
+ * Radio types keep the radio flag so chips/continuation can resume.
+ */
 fun PersistQueue.toQueue(): Queue {
     return when (queueType) {
         is QueueType.LIST -> ListQueue(
             title = title,
             items = items.map { it.toMediaItem() },
             startIndex = mediaItemIndex,
-            position = position
+            position = position,
+            isRadio = false,
         )
         is QueueType.YOUTUBE -> {
-            // For now, fallback to ListQueue since we can't reconstruct YouTubeQueue properly
+            val data = queueData as? QueueData.YouTubeData
+            val videoId = data?.videoId ?: items.getOrNull(mediaItemIndex)?.id ?: items.firstOrNull()?.id
+            val playlistId = data?.playlistId ?: videoId?.let { "RDAMVM$it" }
+            if (videoId != null || playlistId != null) {
+                YouTubeQueue(
+                    endpoint = WatchEndpoint(
+                        videoId = videoId,
+                        playlistId = playlistId,
+                        params = data?.params,
+                    ),
+                    preloadItem = items.getOrNull(mediaItemIndex),
+                )
+            } else {
+                ListQueue(
+                    title = title,
+                    items = items.map { it.toMediaItem() },
+                    startIndex = mediaItemIndex,
+                    position = position,
+                    isRadio = true,
+                )
+            }
+        }
+        is QueueType.YOUTUBE_PLAYLIST -> {
+            // Keep the songs already on disk. Reconstructing SongItem from MediaMetadata
+            // is lossy; ListQueue preserves title/order without turning into radio.
             ListQueue(
                 title = title,
                 items = items.map { it.toMediaItem() },
                 startIndex = mediaItemIndex,
                 position = position,
-                isRadio = true
+                isRadio = false,
             )
         }
         is QueueType.YOUTUBE_ALBUM_RADIO -> {
-            // For now, fallback to ListQueue since we can't reconstruct YouTubeAlbumRadio properly
+            // YouTubeAlbumRadio starts from zero: rebuilding it would append the album twice.
             ListQueue(
                 title = title,
                 items = items.map { it.toMediaItem() },
                 startIndex = mediaItemIndex,
-                position = position
+                position = position,
+                isRadio = false,
             )
         }
         is QueueType.LOCAL_ALBUM_RADIO -> {
-            // For now, fallback to ListQueue since we can't reconstruct LocalAlbumRadio properly
+            // AlbumWithSongs is not serializable here; keep the loaded track list as ListQueue.
             ListQueue(
                 title = title,
                 items = items.map { it.toMediaItem() },
                 startIndex = mediaItemIndex,
-                position = position
+                position = position,
+                isRadio = false,
             )
         }
     }
 }
+
+private fun readPrivateContinuation(instance: Any): String? =
+    runCatching {
+        val field = instance.javaClass.getDeclaredField("continuation")
+        field.isAccessible = true
+        field.get(instance) as? String
+    }.getOrNull()
+
+private fun readPrivateString(instance: Any, name: String): String? =
+    runCatching {
+        val field = instance.javaClass.getDeclaredField(name)
+        field.isAccessible = true
+        field.get(instance) as? String
+    }.getOrNull()
+
+private fun readPrivateInt(instance: Any, name: String): Int =
+    runCatching {
+        val field = instance.javaClass.getDeclaredField(name)
+        field.isAccessible = true
+        field.getInt(instance)
+    }.getOrDefault(0)
+
+private fun readPrivateBoolean(instance: Any, name: String): Boolean =
+    runCatching {
+        val field = instance.javaClass.getDeclaredField(name)
+        field.isAccessible = true
+        field.getBoolean(instance)
+    }.getOrDefault(false)

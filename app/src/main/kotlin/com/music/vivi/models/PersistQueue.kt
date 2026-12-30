@@ -19,28 +19,36 @@ data class PersistQueue(
 sealed class QueueType : Serializable {
     object LIST : QueueType()
     object YOUTUBE : QueueType()
+    object YOUTUBE_PLAYLIST : QueueType()
     object YOUTUBE_ALBUM_RADIO : QueueType()
     object LOCAL_ALBUM_RADIO : QueueType()
 }
 
 sealed class QueueData : Serializable {
     data class YouTubeData(
-        val endpoint: String,
-        val continuation: String? = null
+        val videoId: String? = null,
+        val playlistId: String? = null,
+        val params: String? = null,
+        val continuation: String? = null,
     ) : QueueData()
-    
+
+    data class YouTubePlaylistData(
+        val playlistId: String,
+        val continuation: String? = null,
+    ) : QueueData()
+
     data class YouTubeAlbumRadioData(
         val playlistId: String,
         val albumSongCount: Int = 0,
         val continuation: String? = null,
-        val firstTimeLoaded: Boolean = false
+        val firstTimeLoaded: Boolean = false,
     ) : QueueData()
-    
+
     data class LocalAlbumRadioData(
         val albumId: String,
         val startIndex: Int = 0,
         val playlistId: String? = null,
         val continuation: String? = null,
-        val firstTimeLoaded: Boolean = false
+        val firstTimeLoaded: Boolean = false,
     ) : QueueData()
 }

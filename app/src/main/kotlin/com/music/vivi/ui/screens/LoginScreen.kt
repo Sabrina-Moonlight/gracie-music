@@ -5,6 +5,8 @@
 
 package com.music.vivi.ui.screens
 
+import com.music.vivi.BuildConfig
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.CookieManager
@@ -107,7 +109,7 @@ fun LoginScreen(
             YouTube.dataSyncId = normalizeDataSyncId(dataSyncId)
             YouTube.visitorData = visitorData
 
-            Timber.d("Login: YouTube object initialized, validating...")
+            if (BuildConfig.DEBUG) Timber.d("Login: YouTube object initialized, validating...")
 
             val result = withTimeoutOrNull(20_000.milliseconds) {
                 var attempt = YouTube.accountInfo()
@@ -130,7 +132,7 @@ fun LoginScreen(
                 accountEmail = it.email.orEmpty()
                 accountChannelHandle = it.channelHandle.orEmpty()
 
-                Timber.d("Login: Successfully logged in as ${it.name}, restarting app...")
+                if (BuildConfig.DEBUG) Timber.d("Login: Successfully logged in as ${it.name}, restarting app...")
 
                 webView?.apply {
                     stopLoading()

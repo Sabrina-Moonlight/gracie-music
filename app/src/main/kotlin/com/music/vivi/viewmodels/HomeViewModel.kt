@@ -6,6 +6,7 @@
 package com.music.vivi.viewmodels
 
 import com.music.vivi.App
+import com.music.vivi.BuildConfig
 import com.music.vivi.constants.DefaultOpenTabKey
 import com.music.vivi.ui.screens.settings.NavigationTab
 import kotlinx.coroutines.delay
@@ -132,26 +133,26 @@ class HomeViewModel @Inject constructor(
     private var isProcessingAccountData = false
 
     private suspend fun getDailyDiscover() {
-        android.util.Log.d("DailyDiscover", "getDailyDiscover started")
+        if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "getDailyDiscover started")
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val likedSongs = database.likedSongsByCreateDateAsc().first()
         
         var seeds = likedSongs.shuffled().distinctBy { it.id }.take(5)
-        android.util.Log.d("DailyDiscover", "Liked seeds count: ${seeds.size}")
+        if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "Liked seeds count: ${seeds.size}")
         
         if (seeds.isEmpty()) {
             // First fallback: Recent listening history
             seeds = database.events().first().map { it.song }.shuffled().distinctBy { it.id }.take(5)
-            android.util.Log.d("DailyDiscover", "History seeds count: ${seeds.size}")
+            if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "History seeds count: ${seeds.size}")
         }
 
         if (seeds.isEmpty()) {
             // Final fallback: Use backend to request generic top songs to seed a discovery mix for new users
             val fallbackSeeds = mutableListOf<Song>()
-            android.util.Log.d("DailyDiscover", "Requesting top songs from backend as fallback seeds")
+            if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "Requesting top songs from backend as fallback seeds")
             com.music.innertube.YouTube.searchSummary("top songs").onSuccess { result ->
                 val songs = result.summaries.flatMap { it.items }.filterIsInstance<com.music.innertube.models.SongItem>()
-                android.util.Log.d("DailyDiscover", "Backend search returned ${songs.size} SongItems")
+                if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "Backend search returned ${songs.size} SongItems")
                 songs.filter { !hideVideoSongs || !it.isVideoSong }.shuffled().take(5).forEach { song ->
                     fallbackSeeds.add(
                         Song(
@@ -169,7 +170,7 @@ class HomeViewModel @Inject constructor(
                 android.util.Log.e("DailyDiscover", "Backend search failed", it)
             }
             seeds = fallbackSeeds
-            android.util.Log.d("DailyDiscover", "Final fallback seeds count: ${seeds.size}")
+            if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "Final fallback seeds count: ${seeds.size}")
         }
 
         if (seeds.isEmpty()) {
@@ -208,14 +209,14 @@ class HomeViewModel @Inject constructor(
                             )
                         }
                     } else {
-                        android.util.Log.d("DailyDiscover", "No next endpoint or items for seed ${seed.id}")
+                        if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "No next endpoint or items for seed ${seed.id}")
                     }
                 }
             }.forEach { it.join() }
         }
 
         val finalizedItems = items.toList().distinctBy { it.recommendation.id }.shuffled()
-        android.util.Log.d("DailyDiscover", "Finalized dailyDiscover items size: ${finalizedItems.size}")
+        if (BuildConfig.DEBUG) android.util.Log.d("DailyDiscover", "Finalized dailyDiscover items size: ${finalizedItems.size}")
         dailyDiscover.value = finalizedItems
     }
 
@@ -225,20 +226,20 @@ class HomeViewModel @Inject constructor(
      */
     private suspend fun getQuickPicksLocal() {
         val t0 = System.currentTimeMillis()
-        android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() START")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() START")
 
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        android.util.Log.d("QP_TIMING", "[Phase1] prefs read in ${System.currentTimeMillis() - t0}ms")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] prefs read in ${System.currentTimeMillis() - t0}ms")
 
         when (quickPicksEnum.first()) {
             QuickPicks.QUICK_PICKS -> {
                 val tRelated = System.currentTimeMillis()
                 val relatedSongs = database.quickPicks().first().filterVideoSongs(hideVideoSongs)
-                android.util.Log.d("QP_TIMING", "[Phase1] quickPicks DB query: ${System.currentTimeMillis() - tRelated}ms | count=${relatedSongs.size}")
+                if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] quickPicks DB query: ${System.currentTimeMillis() - tRelated}ms | count=${relatedSongs.size}")
 
                 val tForgotten = System.currentTimeMillis()
                 val forgotten = database.forgottenFavorites().first().filterVideoSongs(hideVideoSongs).take(8)
-                android.util.Log.d("QP_TIMING", "[Phase1] forgottenFavorites DB query: ${System.currentTimeMillis() - tForgotten}ms | count=${forgotten.size}")
+                if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] forgottenFavorites DB query: ${System.currentTimeMillis() - tForgotten}ms | count=${forgotten.size}")
 
                 // Only local sources — no network calls here
                 var combined = (relatedSongs + forgotten)
@@ -253,7 +254,7 @@ class HomeViewModel @Inject constructor(
                     val tLiked = System.currentTimeMillis()
                     val likedSongs = database.likedSongsByCreateDateAsc().first()
                         .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-                    android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-1] liked songs: ${System.currentTimeMillis() - tLiked}ms | count=${likedSongs.size}")
+                    if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-1] liked songs: ${System.currentTimeMillis() - tLiked}ms | count=${likedSongs.size}")
                     combined = likedSongs
                 }
 
@@ -264,7 +265,7 @@ class HomeViewModel @Inject constructor(
                     val fromTimeStamp = System.currentTimeMillis() - 86400000L * 365 // past year
                     val mostPlayed = database.mostPlayedSongs(fromTimeStamp, limit = 20).first()
                         .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-                    android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-2] mostPlayed songs: ${System.currentTimeMillis() - tPlayed}ms | count=${mostPlayed.size}")
+                    if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-2] mostPlayed songs: ${System.currentTimeMillis() - tPlayed}ms | count=${mostPlayed.size}")
                     combined = mostPlayed
                 }
 
@@ -274,30 +275,30 @@ class HomeViewModel @Inject constructor(
                     val tLib = System.currentTimeMillis()
                     val librarySongs = database.songsByCreateDateAsc().first()
                         .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-                    android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-3] library songs: ${System.currentTimeMillis() - tLib}ms | count=${librarySongs.size}")
+                    if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1][FALLBACK-3] library songs: ${System.currentTimeMillis() - tLib}ms | count=${librarySongs.size}")
                     combined = librarySongs
                 }
 
-                android.util.Log.d("QP_TIMING", "[Phase1] final source for combined: ${combined.size} songs")
+                if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] final source for combined: ${combined.size} songs")
 
                 quickPicks.value = combined.ifEmpty { relatedSongs.shuffled().take(20) }
-                android.util.Log.d("QP_TIMING", "[Phase1] quickPicks.value SET with ${quickPicks.value?.size} items — total elapsed ${System.currentTimeMillis() - t0}ms")
+                if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] quickPicks.value SET with ${quickPicks.value?.size} items — total elapsed ${System.currentTimeMillis() - t0}ms")
             }
             QuickPicks.LAST_LISTEN -> {
                 val tEvent = System.currentTimeMillis()
                 val song = database.events().first().firstOrNull()?.song
-                android.util.Log.d("QP_TIMING", "[Phase1][LAST_LISTEN] events query: ${System.currentTimeMillis() - tEvent}ms | recentSong=${song?.id}")
+                if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1][LAST_LISTEN] events query: ${System.currentTimeMillis() - tEvent}ms | recentSong=${song?.id}")
 
                 if (song != null && database.hasRelatedSongs(song.id)) {
                     val tRelated = System.currentTimeMillis()
                     quickPicks.value = database.getRelatedSongs(song.id).first().filterVideoSongs(hideVideoSongs).shuffled().take(20)
-                    android.util.Log.d("QP_TIMING", "[Phase1][LAST_LISTEN] relatedSongs query: ${System.currentTimeMillis() - tRelated}ms | count=${quickPicks.value?.size}")
+                    if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1][LAST_LISTEN] relatedSongs query: ${System.currentTimeMillis() - tRelated}ms | count=${quickPicks.value?.size}")
                 } else {
-                    android.util.Log.w("QP_TIMING", "[Phase1][LAST_LISTEN] no related songs found for song=${song?.id} — quickPicks stays null")
+                    if (BuildConfig.DEBUG) android.util.Log.w("QP_TIMING", "[Phase1][LAST_LISTEN] no related songs found for song=${song?.id} — quickPicks stays null")
                 }
             }
         }
-        android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() END — total ${System.currentTimeMillis() - t0}ms")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() END — total ${System.currentTimeMillis() - t0}ms")
     }
 
     /**
@@ -306,34 +307,34 @@ class HomeViewModel @Inject constructor(
      */
     private suspend fun enrichQuickPicksFromNetwork() {
         val t0 = System.currentTimeMillis()
-        android.util.Log.d("QP_TIMING", "[Phase2] enrichQuickPicksFromNetwork() START — quickPicks already has ${quickPicks.value?.size} items")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] enrichQuickPicksFromNetwork() START — quickPicks already has ${quickPicks.value?.size} items")
 
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         if (quickPicksEnum.first() != QuickPicks.QUICK_PICKS) {
-            android.util.Log.d("QP_TIMING", "[Phase2] skipped — mode is not QUICK_PICKS")
+            if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] skipped — mode is not QUICK_PICKS")
             return
         }
 
         val recentSong = database.events().first().firstOrNull()?.song
         if (recentSong == null) {
-            android.util.Log.w("QP_TIMING", "[Phase2] no recent song in events — skipping network enrichment")
+            if (BuildConfig.DEBUG) android.util.Log.w("QP_TIMING", "[Phase2] no recent song in events — skipping network enrichment")
             return
         }
-        android.util.Log.d("QP_TIMING", "[Phase2] seed song=${recentSong.id} (${recentSong.title})")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] seed song=${recentSong.id} (${recentSong.title})")
 
         val tNext = System.currentTimeMillis()
         val ytSimilarSongs = mutableListOf<Song>()
         val endpoint = YouTube.next(WatchEndpoint(videoId = recentSong.id)).getOrNull()?.relatedEndpoint
-        android.util.Log.d("QP_TIMING", "[Phase2] YouTube.next() took ${System.currentTimeMillis() - tNext}ms | endpoint=${endpoint?.browseId}")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] YouTube.next() took ${System.currentTimeMillis() - tNext}ms | endpoint=${endpoint?.browseId}")
 
         if (endpoint == null) {
-            android.util.Log.w("QP_TIMING", "[Phase2] no relatedEndpoint returned — skipping")
+            if (BuildConfig.DEBUG) android.util.Log.w("QP_TIMING", "[Phase2] no relatedEndpoint returned — skipping")
             return
         }
 
         val tRelated = System.currentTimeMillis()
         YouTube.related(endpoint).onSuccess { page ->
-            android.util.Log.d("QP_TIMING", "[Phase2] YouTube.related() took ${System.currentTimeMillis() - tRelated}ms | page.songs=${page.songs.size}")
+            if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] YouTube.related() took ${System.currentTimeMillis() - tRelated}ms | page.songs=${page.songs.size}")
             page.songs.take(10).forEach { ytSong ->
                 database.song(ytSong.id).first()?.let { localSong ->
                     if (!hideVideoSongs || !localSong.song.isVideo) {
@@ -352,11 +353,11 @@ class HomeViewModel @Inject constructor(
                 .distinctBy { it.id }
                 .shuffled()
                 .take(20)
-            android.util.Log.d("QP_TIMING", "[Phase2] quickPicks enriched → ${quickPicks.value?.size} items total")
+            if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] quickPicks enriched → ${quickPicks.value?.size} items total")
         } else {
-            android.util.Log.w("QP_TIMING", "[Phase2] no new local matches from YT results — quickPicks unchanged")
+            if (BuildConfig.DEBUG) android.util.Log.w("QP_TIMING", "[Phase2] no new local matches from YT results — quickPicks unchanged")
         }
-        android.util.Log.d("QP_TIMING", "[Phase2] enrichQuickPicksFromNetwork() END — total ${System.currentTimeMillis() - t0}ms")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase2] enrichQuickPicksFromNetwork() END — total ${System.currentTimeMillis() - t0}ms")
     }
 
     /** Listas creadas por otras personas, buscadas a partir de lo que más se escucha. */
@@ -414,18 +415,18 @@ class HomeViewModel @Inject constructor(
      */
     private suspend fun loadLocalDataPhase() {
         val t0 = System.currentTimeMillis()
-        android.util.Log.d("QP_TIMING", "[Phase1] loadLocalDataPhase() START")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] loadLocalDataPhase() START")
 
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
 
         // DB-only — no network, publishes quickPicks instantly
         getQuickPicksLocal()
-        android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() returned at ${System.currentTimeMillis() - t0}ms — quickPicks=${quickPicks.value?.size} items")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] getQuickPicksLocal() returned at ${System.currentTimeMillis() - t0}ms — quickPicks=${quickPicks.value?.size} items")
 
         val tForgotten = System.currentTimeMillis()
         forgottenFavorites.value = database.forgottenFavorites().first()
             .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-        android.util.Log.d("QP_TIMING", "[Phase1] forgottenFavorites loaded in ${System.currentTimeMillis() - tForgotten}ms")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] forgottenFavorites loaded in ${System.currentTimeMillis() - tForgotten}ms")
 
         val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
         val tKeep = System.currentTimeMillis()
@@ -436,12 +437,12 @@ class HomeViewModel @Inject constructor(
         val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first()
             .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
         keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
-        android.util.Log.d("QP_TIMING", "[Phase1] keepListening loaded in ${System.currentTimeMillis() - tKeep}ms")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] keepListening loaded in ${System.currentTimeMillis() - tKeep}ms")
 
         allLocalItems.value = (quickPicks.value.orEmpty() + forgottenFavorites.value.orEmpty() + keepListening.value.orEmpty())
             .filter { it is Song || it is Album }
 
-        android.util.Log.d("QP_TIMING", "[Phase1] loadLocalDataPhase() END — total ${System.currentTimeMillis() - t0}ms — quickPicks is ${if (quickPicks.value.isNullOrEmpty()) "EMPTY ⚠️" else "OK (${quickPicks.value?.size} items) ✓"}")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "[Phase1] loadLocalDataPhase() END — total ${System.currentTimeMillis() - t0}ms — quickPicks is ${if (quickPicks.value.isNullOrEmpty()) "EMPTY ⚠️" else "OK (${quickPicks.value?.size} items) ✓"}")
     }
 
     /**
@@ -509,20 +510,13 @@ class HomeViewModel @Inject constructor(
      * Because isLoading is already false, each section streams into the UI
      * as its data arrives — no spinner blocking the user.
      */
-    private suspend fun loadNetworkDataPhase() {
+    private suspend fun loadNetworkDataPhase(extrasDelayMs: Long) {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
         coroutineScope {
-            // Enrich Quick Picks with network-similar songs in background
-            // (local picks are already visible from Phase 1)
-            launch(Dispatchers.IO) { enrichQuickPicksFromNetwork() }
-            launch(Dispatchers.IO) { getDailyDiscover() }
-            launch(Dispatchers.IO) { loadSimilarRecommendations() }
-            // Aparte: son muchas búsquedas y no deben alargar el "deslizar para actualizar"
-            communityJob?.cancel()
-            communityJob = viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
+            // Prioridad: home + explore primero. Lo pesado va más abajo con delay.
             launch(Dispatchers.IO) {
                 YouTube.home().onSuccess { initialPage ->
                     val initialCnrSection = initialPage.sections.find { it.title.contains("cover", true) && it.title.contains("remix", true) }
@@ -585,6 +579,22 @@ class HomeViewModel @Inject constructor(
             if (YouTube.cookie != null) {
                 launch(Dispatchers.IO) { loadAccountPlaylists() }
             }
+
+            // Tras dar prioridad a home/explore: enriquece picks y lanza lo pesado
+            launch(Dispatchers.IO) { enrichQuickPicksFromNetwork() }
+            launch(Dispatchers.IO) {
+                delay(extrasDelayMs)
+                loadSimilarRecommendations()
+            }
+            launch(Dispatchers.IO) {
+                delay(extrasDelayMs)
+                getDailyDiscover()
+            }
+            communityJob?.cancel()
+            communityJob = viewModelScope.launch(Dispatchers.IO) {
+                delay(extrasDelayMs)
+                getCommunityPlaylists()
+            }
         }
 
         // Update combined YT items once all network data has settled
@@ -594,16 +604,16 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun load(isStartup: Boolean = false) {
         val t0 = System.currentTimeMillis()
-        android.util.Log.d("QP_TIMING", "========================================")
-        android.util.Log.d("QP_TIMING", "load() START — isLoading=true")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "========================================")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "load() START — isLoading=true")
 
         isLoading.value = true
 
         // Phase 1: Local DB only — UI renders immediately after this
         loadLocalDataPhase()
         isLoading.value = false
-        android.util.Log.d("QP_TIMING", "load() Phase1 complete at ${System.currentTimeMillis() - t0}ms — isLoading=false — quickPicks=${quickPicks.value?.size} items")
-        android.util.Log.d("QP_TIMING", ">>> UI should now show Quick Picks at this point <<<")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "load() Phase1 complete at ${System.currentTimeMillis() - t0}ms — isLoading=false — quickPicks=${quickPicks.value?.size} items")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", ">>> UI should now show Quick Picks at this point <<<")
 
         // Si la app abre en otra pantalla (p. ej. Biblioteca), lo de internet de Inicio espera su turno
         if (isStartup &&
@@ -613,9 +623,9 @@ class HomeViewModel @Inject constructor(
         }
 
         // Phase 2: All network sections in parallel — streams in progressively
-        loadNetworkDataPhase()
-        android.util.Log.d("QP_TIMING", "load() Phase2 complete at ${System.currentTimeMillis() - t0}ms — total load done")
-        android.util.Log.d("QP_TIMING", "========================================")
+        loadNetworkDataPhase(if (isStartup) App.STARTUP_EXTRAS_DELAY_MS else 0L)
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "load() Phase2 complete at ${System.currentTimeMillis() - t0}ms — total load done")
+        if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "========================================")
     }
 
     private val _isLoadingMore = MutableStateFlow(false)
@@ -654,12 +664,11 @@ class HomeViewModel @Inject constructor(
 
     fun loadMoreYouTubeItems(continuation: String?) {
         if (continuation == null || _isLoadingMore.value) return
-        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-
         viewModelScope.launch(Dispatchers.IO) {
             _isLoadingMore.value = true
+            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
             val nextSections = YouTube.home(continuation).getOrNull() ?: run {
                 _isLoadingMore.value = false
                 return@launch
@@ -738,14 +747,14 @@ class HomeViewModel @Inject constructor(
     init {
 
         viewModelScope.launch(Dispatchers.IO) {
-            android.util.Log.d("QP_TIMING", "init: ViewModel created — waiting for cookie")
+            if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "init: ViewModel created — waiting for cookie")
             val cookie = context.dataStore.data.map { it[InnerTubeCookieKey] }.firstOrNull()
             if (!cookie.isNullOrEmpty()) {
                 YouTube.cookie = cookie
             }
             val tInit = System.currentTimeMillis()
             load(isStartup = true)
-            android.util.Log.d("QP_TIMING", "init: load() fully completed in ${System.currentTimeMillis() - tInit}ms")
+            if (BuildConfig.DEBUG) android.util.Log.d("QP_TIMING", "init: load() fully completed in ${System.currentTimeMillis() - tInit}ms")
         }
 
         // Run sync in separate coroutine with cooldown to avoid blocking UI

@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.core.animateFloatAsState
 import android.app.Activity
 import android.content.BroadcastReceiver
@@ -286,14 +287,18 @@ fun PlayerV2(
         label = "canvasControlsAlpha"
     )
 
+    // Solo refresca con la pantalla a la vista: en segundo plano no gasta batería.
+    val screenLifecycle0 = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(isPlaying, isCasting) {
         if (!isCasting && isPlaying) {
-            while (isActive) {
-                delay(100)
-                if (sliderPosition == null) {
-                    val raw = playerConnection.player.duration
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    duration = if (raw == C.TIME_UNSET || raw < 0) 0L else raw
+            screenLifecycle0.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(100)
+                    if (sliderPosition == null) {
+                        val raw = playerConnection.player.duration
+                        position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                        duration = if (raw == C.TIME_UNSET || raw < 0) 0L else raw
+                    }
                 }
             }
         }

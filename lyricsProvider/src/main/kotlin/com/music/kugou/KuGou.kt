@@ -87,7 +87,15 @@ object KuGou {
         }
         infoList.forEach {
             if (duration == -1 || abs(it.duration - duration) <= DURATION_TOLERANCE) {
-                bestCandidate(searchLyricsByHash(it.hash).candidates)?.let { c ->
+                // Si una canción falla, se sigue con las demás.
+                val candidates = try {
+                    searchLyricsByHash(it.hash).candidates
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList()
+                }
+                bestCandidate(candidates)?.let { c ->
                     fetchLyricsFromCandidate(c)?.let(callback)
                 }
             }
@@ -212,6 +220,13 @@ object KuGou {
     private val KRC_LINE_REGEX = """^\[(\d+),(\d+)\](.*)$""".toRegex()
     private val KRC_WORD_REGEX = """<(\d+),(\d+),\d+>([^<]*)""".toRegex()
 
+    // Créditos ("作词：…", "Written by: …") que KuGou mete como si fueran líneas de la letra
+    private val KRC_CREDIT_REGEX = Regex(
+        "^\\s*(?:(?:作词|作詞|作曲|编曲|編曲|词|詞|曲|制作人|製作人|监制|監製|混音|母带|和声|录音|吉他|贝斯|鼓|出品|发行|OP|SP)" +
+            "|(?:written|lyrics|composed|produced|arranged|mixed|mastered)(?:\\s+by)?)\\s*[:：]",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** Descifra el contenido KRC (base64: cabecera "krc1" + XOR + zlib). Devuelve null si no es válido. */
     internal fun decodeKrc(base64Payload: String): String? = runCatching {
         if (base64Payload.isBlank()) return null
@@ -264,7 +279,9 @@ object KuGou {
             if (wordMatches.isEmpty()) continue
 
             val lineText = wordMatches.joinToString("") { it.groupValues[3] }.trim()
-            if (lineText.isBlank() || lineText.matches(BANNED_REGEX)) continue
+            if (lineText.isBlank() || KRC_CREDIT_REGEX.containsMatchIn(lineText)) continue
+            // La primera línea suele ser "Artista - Canción", no parte de la letra
+            if (result.isEmpty() && lineStartMs < 1000 && " - " in lineText) continue
 
             // Palabras: (texto, inicio, fin, espacio). Una "palabra" solo de espacios se une a la anterior.
             val words = mutableListOf<KrcWord>()

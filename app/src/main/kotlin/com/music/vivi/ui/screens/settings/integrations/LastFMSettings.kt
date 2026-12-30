@@ -53,6 +53,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,18 +121,21 @@ fun LastFMSettings(
 
     val isLoggedIn = remember(lastfmSession) { lastfmSession != "" }
 
-    // Continuously refresh scrobble count while the screen is open
+    // Solo refresca el contador de scrobbles con la pantalla de Last.fm a la vista.
+    val lastFmScreenLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(isLoggedIn, lastfmUsername) {
         if (!isLoggedIn || lastfmUsername.isEmpty()) return@LaunchedEffect
-        while (true) {
-            withContext(Dispatchers.IO) {
-                LastFM.getUserInfo(lastfmUsername).onSuccess { info ->
-                    lastfmAvatarUrl = info.user.image.find { it.size == "extralarge" }?.url
-                        ?: info.user.image.lastOrNull()?.url ?: lastfmAvatarUrl
-                    lastfmScrobbleCount = info.user.playcount
+        lastFmScreenLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (isActive) {
+                withContext(Dispatchers.IO) {
+                    LastFM.getUserInfo(lastfmUsername).onSuccess { info ->
+                        lastfmAvatarUrl = info.user.image.find { it.size == "extralarge" }?.url
+                            ?: info.user.image.lastOrNull()?.url ?: lastfmAvatarUrl
+                        lastfmScrobbleCount = info.user.playcount
+                    }
                 }
+                delay(30_000L) // refresh every 30 seconds
             }
-            delay(30_000L) // refresh every 30 seconds
         }
     }
 

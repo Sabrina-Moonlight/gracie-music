@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import kotlin.properties.ReadOnlyProperty
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -54,13 +55,21 @@ fun <T> DataStore<Preferences>.get(
     }
 
 suspend fun <T> DataStore<Preferences>.getAsync(key: Preferences.Key<T>): T? =
-    data.first()[key]
+    try {
+        data.first()[key]
+    } catch (e: IOException) {
+        null
+    }
 
 suspend fun <T> DataStore<Preferences>.getAsync(
     key: Preferences.Key<T>,
     defaultValue: T,
 ): T =
-    data.first()[key] ?: defaultValue
+    try {
+        data.first()[key] ?: defaultValue
+    } catch (e: IOException) {
+        defaultValue
+    }
 
 fun <T> preference(
     context: Context,

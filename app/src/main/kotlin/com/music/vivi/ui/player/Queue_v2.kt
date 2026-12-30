@@ -4,6 +4,7 @@
  */
 package com.music.vivi.ui.player
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -105,15 +106,19 @@ fun QueueV2(
     }
     var sleepTimerTimeLeft by remember { mutableLongStateOf(0L) }
 
+    // Solo refresca con la pantalla a la vista: en segundo plano no gasta batería.
+    val screenLifecycle0 = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(sleepTimerEnabled) {
         if (sleepTimerEnabled) {
-            while (isActive) {
-                sleepTimerTimeLeft = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                    playerConnection.player.duration - playerConnection.player.currentPosition
-                } else {
-                    playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+            screenLifecycle0.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    sleepTimerTimeLeft = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
+                        playerConnection.player.duration - playerConnection.player.currentPosition
+                    } else {
+                        playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                    }
+                    delay(1000L)
                 }
-                delay(1000L)
             }
         }
     }

@@ -6,6 +6,8 @@
  */
 package com.music.vivi.ui.player
 
+import com.music.vivi.BuildConfig
+
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -160,7 +162,7 @@ private suspend fun attempt(block: suspend () -> Motionartwork?): Motionartwork?
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Timber.d(e, "Carátula animada: proveedor no disponible")
+        if (BuildConfig.DEBUG) Timber.d(e, "Carátula animada: proveedor no disponible")
         null
     }
 
@@ -280,7 +282,7 @@ internal fun AnimatedCover(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Timber.d(error, "Carátula animada: no se pudo reproducir")
+                if (BuildConfig.DEBUG) Timber.d(error, "Carátula animada: no se pudo reproducir")
                 rendered = false
                 if (index < urls.lastIndex) index++
             }

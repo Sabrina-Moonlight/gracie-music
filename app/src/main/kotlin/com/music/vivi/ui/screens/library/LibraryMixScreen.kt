@@ -59,6 +59,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -280,12 +281,13 @@ fun LibraryMixScreen(
          }
     }
 
-    // Periodic auto-sync every 5 minutes while screen is open
+    // Sincronización periódica suave mientras la biblioteca está abierta.
+    // Antes: forceSyncAll cada 1 min (muy pesado). Ahora: tryAutoSync cada 5 min (respeta cooldown).
     LaunchedEffect(ytmSync) {
         if (ytmSync) {
-            while (true) {
-                delay(60 * 1000L) // 1 minute
-                viewModel.forceRefresh()
+            while (isActive) {
+                delay(5 * 60 * 1000L)
+                viewModel.syncAllLibrary()
             }
         }
     }

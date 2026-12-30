@@ -144,6 +144,7 @@ import com.music.vivi.ui.utils.backToMain
 import com.music.vivi.utils.rememberPreference
 import com.music.vivi.viewmodels.ListenTogetherViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
@@ -300,7 +301,7 @@ fun ListenTogetherScreen(
                 value = null
                 return@produceState
             }
-            while (true) {
+            while (isActive) {
                 val minutes = ((System.currentTimeMillis() - joinTime) / 60_000).toInt()
                 value = if (minutes <= 0) {
                     context.getString(R.string.joined_just_now)

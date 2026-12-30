@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.screens
 
+import com.music.vivi.playback.rememberDownload
 import com.music.vivi.ui.player.rememberAlbumAnimatedCover
 import com.music.vivi.ui.player.AnimatedCover
 import androidx.activity.compose.BackHandler
@@ -754,7 +755,7 @@ fun AlbumScreen(
                     items = filteredSongs,
                     key = { _, song -> song.id },
                 ) { index, song ->
-                    val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
+                    val download by LocalDownloadUtil.current.rememberDownload(song.id).collectAsState(initial = null)
 
                     val onCheckedChange: (Boolean) -> Unit = {
                         if (it) {

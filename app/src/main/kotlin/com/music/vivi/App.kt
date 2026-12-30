@@ -34,6 +34,7 @@ import com.music.vivi.utils.CrashHandler
 import com.music.vivi.utils.InnerTubeXPlayer
 import com.music.vivi.utils.cipher.CipherDeobfuscator
 import com.music.vivi.utils.dataStore
+import com.music.vivi.utils.get
 import com.music.vivi.utils.normalizeDataSyncId
 import com.music.vivi.utils.reportException
 import com.music.vivi.ui.utils.isDataSaverEnabled
@@ -45,7 +46,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import okhttp3.Credentials
@@ -67,6 +67,10 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var localMusicRepository: com.music.vivi.localmedia.LocalMusicRepository
 
+    /** MB de caché de imágenes Coil; se actualiza al observar ajustes (evita runBlocking en newImageLoader). */
+    @Volatile
+    private var imageDiskCacheMb: Int? = null
+
     override fun onCreate() {
         super.onCreate()
         context = this
@@ -82,7 +86,10 @@ class App : Application(), SingletonImageLoader.Factory {
         // Calienta los ajustes (DataStore) en segundo plano: así las lecturas que esperan
         // (DataStore.get) no pasan del límite de 1,5 s ni devuelven valores por defecto por error.
         applicationScope.launch(Dispatchers.IO) {
-            runCatching { dataStore.data.first() }
+            runCatching {
+                val prefs = dataStore.data.first()
+                imageDiskCacheMb = prefs[MaxImageCacheSizeKey] ?: 512
+            }
         }
 
         // Install crash handler first
@@ -113,9 +120,9 @@ class App : Application(), SingletonImageLoader.Factory {
             runCatching { localMusicRepository.warmUp() }
         }
 
-        // Borra lo que dejó el reconocimiento de voz (ya quitado): el modelo de ~74 MB y los análisis guardados.
-        // Si las carpetas no existen no hace nada.
+        // Limpieza diferida: no compite con la primera pantalla ni con la cola.
         applicationScope.launch(Dispatchers.IO) {
+            delay(STARTUP_SYNC_DELAY_MS)
             runCatching {
                 java.io.File(filesDir, "voice_model").deleteRecursively()
                 java.io.File(cacheDir, "voice_align").deleteRecursively()
@@ -324,6 +331,15 @@ class App : Application(), SingletonImageLoader.Factory {
                     isDataSaverEnabled = enabled
                 }
         }
+
+        applicationScope.launch(Dispatchers.IO) {
+            dataStore.data
+                .map { it[MaxImageCacheSizeKey] ?: 512 }
+                .distinctUntilChanged()
+                .collect { size ->
+                    imageDiskCacheMb = size
+                }
+        }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
@@ -339,9 +355,8 @@ class App : Application(), SingletonImageLoader.Factory {
             // La caché de disco se crea de forma diferida (fuera del hilo principal):
             // así no se bloquea la primera imagen leyendo los ajustes.
             diskCache {
-                val cacheSize = runBlocking {
-                    dataStore.data.map { it[MaxImageCacheSizeKey] ?: 512 }.first()
-                }
+                // Valor mantenido por observeSettingsChanges; sin runBlocking en el hilo de Coil.
+                val cacheSize = imageDiskCacheMb ?: dataStore.get(MaxImageCacheSizeKey, 512)
                 if (cacheSize == 0) {
                     null
                 } else {
@@ -367,10 +382,10 @@ class App : Application(), SingletonImageLoader.Factory {
             get() = (context as App).applicationScope
 
         suspend fun forgetAccount(context: Context) {
-            Timber.d("forgetAccount: Starting logout process")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Starting logout process")
 
             // Clear DataStore preferences
-            Timber.d("forgetAccount: Clearing DataStore preferences")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Clearing DataStore preferences")
             context.dataStore.edit { settings ->
                 settings.remove(InnerTubeCookieKey)
                 settings.remove(PendingYtLikesKey) // belong to the account being closed
@@ -381,28 +396,28 @@ class App : Application(), SingletonImageLoader.Factory {
                 settings.remove(AccountEmailKey)
                 settings.remove(AccountChannelHandleKey)
             }
-            Timber.d("forgetAccount: DataStore preferences cleared")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: DataStore preferences cleared")
 
             // Immediately clear YouTube object's auth state
-            Timber.d("forgetAccount: Clearing YouTube object auth state")
-            Timber.d("forgetAccount: Before")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Clearing YouTube object auth state")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Before")
             YouTube.cookie = null
             YouTube.visitorCookie = null
             YouTube.visitorData = null
             YouTube.dataSyncId = null
-            Timber.d("forgetAccount: After")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: After")
 
             // Clear WebView cookies to prevent auto-relogin
-            Timber.d("forgetAccount: Clearing WebView CookieManager")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Clearing WebView CookieManager")
             withContext(Dispatchers.Main) {
                 android.webkit.CookieManager.getInstance().apply {
                     removeAllCookies { removed ->
-                        Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
+                        if (BuildConfig.DEBUG) Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
                     }
                     flush()
                 }
             }
-            Timber.d("forgetAccount: Logout process complete")
+            if (BuildConfig.DEBUG) Timber.d("forgetAccount: Logout process complete")
         }
     }
 }

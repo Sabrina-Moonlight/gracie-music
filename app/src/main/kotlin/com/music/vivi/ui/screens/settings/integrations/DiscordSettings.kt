@@ -53,6 +53,8 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -210,12 +212,15 @@ fun DiscordSettings(
         }
     }
 
-    // Update playback position
+    // Solo actualiza la posición con la pantalla de Discord a la vista (ahorra bucles en segundo plano).
+    val discordScreenLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(playbackState) {
         if (playbackState == STATE_READY) {
-            while (isActive) {
-                delay(100)
-                position = playerConnection.player.currentPosition
+            discordScreenLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(250)
+                    position = playerConnection.player.currentPosition
+                }
             }
         }
     }

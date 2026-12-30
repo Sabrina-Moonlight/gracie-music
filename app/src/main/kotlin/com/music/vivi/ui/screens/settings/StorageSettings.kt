@@ -155,23 +155,27 @@ fun StorageSettings(
             }
         }
     }
+    // 2 s basta para la barra de uso; 500 ms era trabajo de más en la pantalla de Almacenamiento.
     LaunchedEffect(imageDiskCache) {
         while (isActive) {
-            delay(500)
-            imageCacheSize = imageDiskCache.size
+            delay(2_000)
+            val size = imageDiskCache.size
+            if (size != imageCacheSize) imageCacheSize = size
         }
     }
     LaunchedEffect(playerCache) {
         while (isActive) {
-            delay(500)
-            playerCacheSize = tryOrNull { playerCache.cacheSpace } ?: 0
+            delay(2_000)
+            val size = tryOrNull { playerCache.cacheSpace } ?: 0
+            if (size != playerCacheSize) playerCacheSize = size
         }
     }
 
     LaunchedEffect(downloadCache) {
         while (isActive) {
-            delay(500)
-            downloadCacheSize = tryOrNull { downloadCache.cacheSpace } ?: 0
+            delay(2_000)
+            val size = tryOrNull { downloadCache.cacheSpace } ?: 0
+            if (size != downloadCacheSize) downloadCacheSize = size
         }
     }
 

@@ -5,6 +5,7 @@
 
 package com.music.vivi.ui.menu
 
+import com.music.vivi.playback.rememberDownload
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
@@ -97,8 +98,8 @@ fun QueueMenu(
     val coroutineScope = rememberCoroutineScope()
     val syncUtils = LocalSyncUtils.current
 
-    val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
-    val download by LocalDownloadUtil.current.getDownload(mediaMetadata.id)
+    val librarySong by remember(mediaMetadata.id) { database.song(mediaMetadata.id) }.collectAsState(initial = null)
+    val download by LocalDownloadUtil.current.rememberDownload(mediaMetadata.id)
         .collectAsState(initial = null)
 
     var refetchIconDegree by remember { mutableFloatStateOf(0f) }

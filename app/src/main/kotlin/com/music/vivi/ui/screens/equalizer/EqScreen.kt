@@ -278,7 +278,7 @@ private fun EqScreenContent(
                 val customProfiles = profiles.filter { it.isCustom }
 
                 if (customProfiles.isNotEmpty()) {
-                    items(customProfiles) { profile ->
+                    items(customProfiles, key = { it.id }) { profile ->
                         EQProfileItem(
                             profile = profile,
                             isSelected = activeProfileId == profile.id,

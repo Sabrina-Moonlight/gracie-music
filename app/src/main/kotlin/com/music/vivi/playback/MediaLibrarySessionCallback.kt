@@ -361,26 +361,21 @@ constructor(
             try {
                 val searchResults = mutableListOf<MediaItem>()
 
-                val localSongs = database.allSongs().first().filter { song ->
-                    song.song.title.contains(query, ignoreCase = true) ||
-                    song.artists.any { it.name.contains(query, ignoreCase = true) } ||
-                    song.album?.title?.contains(query, ignoreCase = true) == true
+                // Búsqueda por SQL (LIMIT) en vez de cargar toda la biblioteca y filtrar en memoria.
+                val localSongs = database.searchAllSongs(query, 50).first()
+                val artistSongs = database.searchArtists(query, previewSize = 8).first().flatMap { artist ->
+                    database.artistSongsByCreateDateAsc(artist.id).first().take(20)
                 }
-                
-                val artistSongs = database.searchArtists(query).first().flatMap { artist ->
-                    database.artistSongsByCreateDateAsc(artist.id).first()
+                val albumSongs = database.searchAlbums(query, previewSize = 8).first().flatMap { album ->
+                    database.albumSongs(album.id).first().take(20)
                 }
-                
-                val albumSongs = database.searchAlbums(query).first().flatMap { album ->
-                    database.albumSongs(album.id).first()
-                }
-                
-                val playlistSongs = database.searchPlaylists(query).first().flatMap { playlist ->
-                    database.playlistSongs(playlist.id).first().map { it.song }
+                val playlistSongs = database.searchPlaylists(query, previewSize = 8).first().flatMap { playlist ->
+                    database.playlistSongs(playlist.id).first().take(20).map { it.song }
                 }
 
                 val allLocalSongs = (localSongs + artistSongs + albumSongs + playlistSongs)
                     .distinctBy { it.id }
+                    .take(80)
                 
                 allLocalSongs.forEach { song ->
                     searchResults.add(song.toMediaItem(
@@ -557,26 +552,20 @@ constructor(
                     
                     val searchResults = mutableListOf<Song>()
 
-                    val localSongs = database.allSongs().first().filter { song ->
-                        song.song.title.contains(searchQuery, ignoreCase = true) ||
-                        song.artists.any { it.name.contains(searchQuery, ignoreCase = true) } ||
-                        song.album?.title?.contains(searchQuery, ignoreCase = true) == true
+                    val localSongs = database.searchAllSongs(searchQuery, 50).first()
+                    val artistSongs = database.searchArtists(searchQuery, previewSize = 8).first().flatMap { artist ->
+                        database.artistSongsByCreateDateAsc(artist.id).first().take(20)
                     }
-                    
-                    val artistSongs = database.searchArtists(searchQuery).first().flatMap { artist ->
-                        database.artistSongsByCreateDateAsc(artist.id).first()
+                    val albumSongs = database.searchAlbums(searchQuery, previewSize = 8).first().flatMap { album ->
+                        database.albumSongs(album.id).first().take(20)
                     }
-                    
-                    val albumSongs = database.searchAlbums(searchQuery).first().flatMap { album ->
-                        database.albumSongs(album.id).first()
-                    }
-                    
-                    val playlistSongs = database.searchPlaylists(searchQuery).first().flatMap { playlist ->
-                        database.playlistSongs(playlist.id).first().map { it.song }
+                    val playlistSongs = database.searchPlaylists(searchQuery, previewSize = 8).first().flatMap { playlist ->
+                        database.playlistSongs(playlist.id).first().take(20).map { it.song }
                     }
 
                     val allLocalSongs = (localSongs + artistSongs + albumSongs + playlistSongs)
                         .distinctBy { it.id }
+                        .take(80)
                     
                     searchResults.addAll(allLocalSongs)
                     

@@ -26,10 +26,10 @@ object WordEndTrimmer {
     private const val MIN_TAIL_SECONDS = 0.18
 
     /** Lo mínimo que se conserva de la palabra. */
-    private const val MIN_KEEP_SECONDS = 0.15
+    private const val MIN_KEEP_SECONDS = 0.20
 
     /** Se deja un poco después del último punto con voz (la voz se apaga poco a poco). */
-    private const val HOLD_SECONDS = 0.06
+    private const val HOLD_SECONDS = 0.10
 
     /** "Sin voz" = más de esto (dB) por debajo del punto más fuerte de la palabra. */
     private const val DROP_DB = 14f

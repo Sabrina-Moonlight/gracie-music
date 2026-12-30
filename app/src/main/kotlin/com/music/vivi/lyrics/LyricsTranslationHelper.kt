@@ -5,6 +5,8 @@
 
 package com.music.vivi.lyrics
 
+import com.music.vivi.BuildConfig
+
 import android.content.Context
 import com.music.vivi.api.DeepLService
 import com.music.vivi.api.MistralService
@@ -316,7 +318,7 @@ object LyricsTranslationHelper {
                     ?: targetLanguage
 
                 val result = if (provider == "DeepL") {
-                    Timber.d("Using DeepL for translation")
+                    if (BuildConfig.DEBUG) Timber.d("Using DeepL for translation")
                     DeepLService.translate(
                         text = fullText,
                         targetLanguage = targetLanguage,
@@ -324,7 +326,7 @@ object LyricsTranslationHelper {
                         formality = deeplFormality,
                     )
                 } else if (provider == "Mistral") {
-                    Timber.d("Using Mistral for translation")
+                    if (BuildConfig.DEBUG) Timber.d("Using Mistral for translation")
                     MistralService.translate(
                         text = fullText,
                         targetLanguage = fullLanguageName,
@@ -333,7 +335,7 @@ object LyricsTranslationHelper {
                         mode = mode,
                     )
                 } else if (useStreaming && provider != "Custom") {
-                    Timber.d("Using streaming for translation with provider: $provider")
+                    if (BuildConfig.DEBUG) Timber.d("Using streaming for translation with provider: $provider")
                     var translatedLines: List<String>? = null
                     var hasError = false
                     var errorMessage = ""
@@ -365,7 +367,7 @@ object LyricsTranslationHelper {
                                 }
                             }
                             is OpenRouterStreamingService.StreamChunk.Complete -> {
-                                Timber.d("Streaming complete with ${chunk.translatedLines.size} lines")
+                                if (BuildConfig.DEBUG) Timber.d("Streaming complete with ${chunk.translatedLines.size} lines")
                                 translatedLines = chunk.translatedLines
                             }
                             is OpenRouterStreamingService.StreamChunk.Error -> {
@@ -376,7 +378,7 @@ object LyricsTranslationHelper {
                         }
                     }
 
-                    Timber.d("Streaming collection complete. hasError=$hasError, translatedLines=${translatedLines?.size}")
+                    if (BuildConfig.DEBUG) Timber.d("Streaming collection complete. hasError=$hasError, translatedLines=${translatedLines?.size}")
                     if (hasError) {
                         Result.failure(Exception(errorMessage))
                     } else if (translatedLines != null) {
@@ -385,7 +387,7 @@ object LyricsTranslationHelper {
                         Result.failure(Exception("No translation received"))
                     }
                 } else {
-                    Timber.d("Using non-streaming for translation")
+                    if (BuildConfig.DEBUG) Timber.d("Using non-streaming for translation")
                     OpenRouterService.translate(
                         text = fullText,
                         targetLanguage = fullLanguageName,

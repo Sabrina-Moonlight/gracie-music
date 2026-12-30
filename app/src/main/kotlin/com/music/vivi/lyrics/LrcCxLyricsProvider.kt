@@ -6,6 +6,7 @@
 package com.music.vivi.lyrics
 
 import android.content.Context
+import com.music.vivi.betterlyrics.TTMLParser
 import com.music.vivi.constants.EnableLrcCxKey
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
@@ -99,10 +100,23 @@ object LrcCxLyricsProvider : LyricsProvider {
     private fun extractLyrics(hit: Hit): String? {
         val ttml = hit.lrc_ttml?.trim()
         if (!ttml.isNullOrEmpty()) {
-            val parsed = parseTtmlToLrc(ttml).trim()
+            val parsed = (parseTtmlWithRealEnds(ttml) ?: parseTtmlToLrc(ttml)).trim()
             if (parsed.isNotEmpty()) return parsed
         }
         return hit.lrc?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * El mismo lector que LrcRed, que respeta el fin de cada palabra. Solo se usa si todas las
+     * palabras con inicio traen también fin; si no, devuelve null y sigue el lector propio.
+     */
+    private fun parseTtmlWithRealEnds(ttml: String): String? {
+        val complete = Regex("""<span\b[^>]*>""").findAll(ttml)
+            .none { "begin=" in it.value && "end=" !in it.value }
+        if (!complete) return null
+        val lines = TTMLParser.parseTTML(ttml.replace("\uFEFF", ""))
+        if (lines.none { it.words.isNotEmpty() }) return null
+        return TTMLParser.toLRC(lines)
     }
 
     private suspend fun searchHits(title: String, artist: String, album: String?): List<Hit> =

@@ -54,6 +54,7 @@ import com.music.vivi.constants.ShowTopPlaylistKey
 import com.music.vivi.constants.TopSize
 import com.music.vivi.utils.rememberPreference
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /** true si Ajustes > Apariencia deja visible al menos una de las cuatro listas. */
 @Composable
@@ -139,7 +140,7 @@ internal fun LibraryQuickAccess(
                                 LaunchedEffect(recentLikedThumbnails) {
                                     currentThumbIndex = 0
                                     if (recentLikedThumbnails.size > 1) {
-                                        while (true) {
+                                        while (isActive) {
                                             delay(3000L)
                                             currentThumbIndex = (currentThumbIndex + 1) % recentLikedThumbnails.size
                                         }

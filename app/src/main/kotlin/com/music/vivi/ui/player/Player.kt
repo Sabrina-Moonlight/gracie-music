@@ -5,6 +5,8 @@
 
 package com.music.vivi.ui.player
 
+import com.music.vivi.playback.rememberDownload
+import androidx.lifecycle.repeatOnLifecycle
 import com.music.vivi.constants.HidePlayerStatusBarKey
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.TransformOrigin
@@ -612,7 +614,7 @@ fun BottomSheetPlayer(
         if (usesLightContent) Pair(Color.White.copy(alpha = 0.2f), Color.White)
         else Pair(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
 
-    val download by LocalDownloadUtil.current.getDownload(mediaMetadata?.id ?: "")
+    val download by LocalDownloadUtil.current.rememberDownload(mediaMetadata?.id ?: "")
         .collectAsState(initial = null)
 
     val sleepTimerEnabled =
@@ -627,16 +629,20 @@ fun BottomSheetPlayer(
         mutableLongStateOf(0L)
     }
 
+    // Solo refresca con la pantalla a la vista: en segundo plano no gasta batería.
+    val screenLifecycle0 = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(sleepTimerEnabled) {
         if (sleepTimerEnabled) {
-            while (isActive) {
-                sleepTimerTimeLeft =
-                    if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                        playerConnection.player.duration - playerConnection.player.currentPosition
-                    } else {
-                        playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
-                    }
-                delay(1000L)
+            screenLifecycle0.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    sleepTimerTimeLeft =
+                        if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
+                            playerConnection.player.duration - playerConnection.player.currentPosition
+                        } else {
+                            playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                        }
+                    delay(1000L)
+                }
             }
         }
     }
@@ -656,13 +662,17 @@ fun BottomSheetPlayer(
     // Position update - only for local playback
     // When casting, we use castPosition directly to avoid sync issues
     // Use isPlaying instead of playbackState to ensure continuous updates during playback
+    // Solo refresca con la pantalla a la vista: en segundo plano no gasta batería.
+    val screenLifecycle1 = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(isPlaying, isCasting) {
         if (!isCasting && isPlaying) {
-            while (isActive) {
-                delay(100) // Update more frequently for smoother progress bar
-                if (sliderPosition == null) { // Only update if user isn't dragging
-                    position = playerConnection.player.currentPosition
-                    duration = playerConnection.player.duration
+            screenLifecycle1.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(100) // Update more frequently for smoother progress bar
+                    if (sliderPosition == null) { // Only update if user isn't dragging
+                        position = playerConnection.player.currentPosition
+                        duration = playerConnection.player.duration
+                    }
                 }
             }
         }

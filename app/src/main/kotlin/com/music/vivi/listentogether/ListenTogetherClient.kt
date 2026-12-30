@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -594,7 +595,7 @@ class ListenTogetherClient @Inject constructor(
             // Immediate ping on start to measure baseline latency
             pingSentTimestamp = System.currentTimeMillis()
             sendMessageNoPayload(MessageTypes.PING)
-            while (true) {
+            while (isActive) {
                 delay(PING_INTERVAL_MS)
                 pingSentTimestamp = System.currentTimeMillis()
                 sendMessageNoPayload(MessageTypes.PING)

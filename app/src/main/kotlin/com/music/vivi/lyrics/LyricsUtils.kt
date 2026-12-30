@@ -535,21 +535,23 @@ object LyricsUtils {
                 // y la que sigue es una palabra; si hay un trozo en blanco con tiempo, ese ya es el fin real.
                 val endsHere = wordText.isNotBlank() &&
                     (rawText.last().isWhitespace() || nextMatch.groupValues[4].firstOrNull()?.isWhitespace() == true)
-                if (endsHere && nextMatch.groupValues[4].isNotBlank()) {
+                val rawEnd = if (endsHere && nextMatch.groupValues[4].isNotBlank()) {
                     trimPausedWordEnd(startTimeSeconds, nextStartSeconds, wordText)
                 } else {
                     nextStartSeconds
                 }
+                ensureMinWordEnd(startTimeSeconds, rawEnd, nextStartSeconds)
             } else {
                 // Última palabra SIN marca de cierre de línea (con marca, el cierre ya se toma arriba).
                 // Si la línea siguiente empieza pronto, la palabra dura hasta ella; si hay un hueco
                 // largo, dura solo lo que pide su largo, para que la pausa se vea como pausa.
                 val nextLineTime = getNextLineStartTime(currentIndex, allLines)
-                if (nextLineTime != null && (nextLineTime - startTimeSeconds) < 4.0) {
+                val rawEnd = if (nextLineTime != null && (nextLineTime - startTimeSeconds) < 4.0) {
                     nextLineTime
                 } else {
                     startTimeSeconds + lastWordHoldSeconds(wordText)
                 }
+                ensureMinWordEnd(startTimeSeconds, rawEnd, nextLineTime)
             }
             
             if (wordText.isNotBlank()) {
@@ -579,6 +581,21 @@ object LyricsUtils {
     private const val PAUSE_TRIM_FLOOR_SECONDS = 0.9
     private const val PAUSE_TRIM_CEIL_SECONDS = 1.5
     private const val PAUSE_TRIM_PER_LETTER = 0.25
+
+
+    /**
+     * Evita palabras/sílabas con fin = inicio (o casi): la iluminación se cerraba de golpe
+     * y saltaba a la siguiente. Mantiene un mínimo de 0,22 s, sin pasarse del inicio de la siguiente.
+     */
+    internal fun ensureMinWordEnd(start: Double, end: Double, nextStart: Double? = null): Double {
+        val minEnd = start + MIN_WORD_VISIBLE_SECONDS
+        val capped = if (nextStart != null && nextStart > start) minOf(minEnd, nextStart) else minEnd
+        return maxOf(end, capped).let { e ->
+            if (nextStart != null && nextStart > start) minOf(e, nextStart) else e
+        }
+    }
+
+    private const val MIN_WORD_VISIBLE_SECONDS = 0.22
 
     /** Fin de una palabra cuyo fin sería el inicio de la siguiente: recorta la pausa si es larga. */
     internal fun trimPausedWordEnd(start: Double, end: Double, text: String): Double {
@@ -652,12 +669,16 @@ object LyricsUtils {
             data.split("|").mapNotNull { wordData ->
                 val parts = wordData.split(":")
                 if (parts.size == 3 || parts.size == 4) {
-                    WordTimestamp(
-                        text = parts[0].replace("%3A", ":").replace("%7C", "|").replace("%25", "%"),
-                        startTime = parts[1].toDouble(),
-                        endTime = parts[2].toDouble(),
-                        hasTrailingSpace = parts.getOrNull(3) != "0"
-                    )
+                    run {
+                        val start = parts[1].toDouble()
+                        val end = parts[2].toDouble()
+                        WordTimestamp(
+                            text = parts[0].replace("%3A", ":").replace("%7C", "|").replace("%25", "%"),
+                            startTime = start,
+                            endTime = ensureMinWordEnd(start, end, null),
+                            hasTrailingSpace = parts.getOrNull(3) != "0"
+                        )
+                    }
                 } else null
             }
         } catch (e: Exception) {

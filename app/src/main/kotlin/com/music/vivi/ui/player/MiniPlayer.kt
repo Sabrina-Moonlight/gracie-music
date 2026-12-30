@@ -7,6 +7,8 @@
 
 package com.music.vivi.ui.player
 
+import com.music.vivi.BuildConfig
+
 import com.music.vivi.ui.component.frosted
 import com.music.vivi.ui.component.LocalNavHazeState
 import com.music.vivi.constants.FrostedMiniPlayerKey
@@ -543,7 +545,7 @@ private fun NewMiniPlayerPlayButton(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onSuccess = {
-                        Timber.d("[Thumbnail] MiniPlayer play-button loaded: ${metadata.thumbnailUrl}")
+                        if (BuildConfig.DEBUG) Timber.d("[Thumbnail] MiniPlayer play-button loaded: ${metadata.thumbnailUrl}")
                     },
                     onError = {
                         Timber.e("[Thumbnail] MiniPlayer play-button FAILED: url=${metadata.thumbnailUrl} | error=${it.result.throwable}")
@@ -906,7 +908,7 @@ private fun LegacyMiniMediaInfo(
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 onSuccess = {
-                    Timber.d("[Thumbnail] LegacyMiniPlayer loaded: ${mediaMetadata.thumbnailUrl}")
+                    if (BuildConfig.DEBUG) Timber.d("[Thumbnail] LegacyMiniPlayer loaded: ${mediaMetadata.thumbnailUrl}")
                 },
                 onError = {
                     Timber.e("[Thumbnail] LegacyMiniPlayer FAILED: url=${mediaMetadata.thumbnailUrl} | error=${it.result.throwable}")
@@ -983,7 +985,7 @@ private fun FavoriteButton(
 ) {
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val librarySong by database.song(songId).collectAsState(initial = null)
+    val librarySong by remember(songId) { database.song(songId) }.collectAsState(initial = null)
     val isLiked = librarySong?.song?.liked == true
     
     Box(

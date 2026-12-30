@@ -4,6 +4,8 @@
  */
 package com.music.vivi.ui.screens
 
+import com.music.vivi.BuildConfig
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,7 +189,7 @@ fun CommentSheet(
     }
 
     val onDeleteTopLevelComment: (String) -> Unit = { commentId ->
-        android.util.Log.d("CommentDelete", "onDeleteTopLevelComment called with commentId=$commentId")
+        if (BuildConfig.DEBUG) android.util.Log.d("CommentDelete", "onDeleteTopLevelComment called with commentId=$commentId")
         val wasSelected = selectedThread?.comment?.commentRenderer?.commentId == commentId
         if (wasSelected) {
             selectedThread = null
@@ -759,7 +761,7 @@ fun CommentItem(
                 }
                 TextButton(
                     onClick = {
-                        android.util.Log.d("CommentDelete", "Delete confirmed in dialog for commentId=${renderer.commentId}")
+                        if (BuildConfig.DEBUG) android.util.Log.d("CommentDelete", "Delete confirmed in dialog for commentId=${renderer.commentId}")
                         showDeleteDialog = false
                         onDelete?.invoke()
                     }
@@ -986,7 +988,7 @@ fun CommentItem(
                                                 )
                                             },
                                             onClick = {
-                                                android.util.Log.d("CommentDelete", "Delete action sheet item tapped for commentId=${renderer.commentId}")
+                                                if (BuildConfig.DEBUG) android.util.Log.d("CommentDelete", "Delete action sheet item tapped for commentId=${renderer.commentId}")
                                                 showMenu = false
                                                 showDeleteDialog = true
                                             }
@@ -1074,7 +1076,7 @@ fun CommentDetailPane(
     }
 
     val onDeleteReply: (String) -> Unit = { replyId ->
-        android.util.Log.d("CommentDelete", "onDeleteReply called with replyId=$replyId")
+        if (BuildConfig.DEBUG) android.util.Log.d("CommentDelete", "onDeleteReply called with replyId=$replyId")
         commentViewModel.deleteReply(replyId)
     }
 

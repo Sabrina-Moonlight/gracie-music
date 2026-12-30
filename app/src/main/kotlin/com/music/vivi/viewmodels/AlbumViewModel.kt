@@ -30,12 +30,13 @@ constructor(
     database: MusicDatabase,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    private val whileVisible = SharingStarted.WhileSubscribed(5_000)
     val albumId = savedStateHandle.get<String>("albumId").orEmpty()
     val playlistId = MutableStateFlow("")
     val albumWithSongs =
         database
             .albumWithSongs(albumId)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(viewModelScope, whileVisible, null)
     var otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
     var releasesForYou = MutableStateFlow<List<AlbumItem>>(emptyList())
     var description = MutableStateFlow<String?>(null)

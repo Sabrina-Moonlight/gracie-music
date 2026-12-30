@@ -20,6 +20,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlinx.coroutines.isActive
 
 /** Margen extra (+2 %) para que el borde del fondo difuminado nunca asome. */
 internal const val BlurBackdropCoverSafety = 1.02f
@@ -121,7 +122,7 @@ internal fun rememberBlurWanderDrift(
     LaunchedEffect(active, drift) {
         if (!active) return@LaunchedEffect
         var last = withFrameNanos { it }
-        while (true) {
+        while (isActive) {
             val now = withFrameNanos { it }
             drift.advance(now - last)
             last = now

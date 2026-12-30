@@ -5,6 +5,7 @@
 
 package com.music.vivi.api
 
+import com.music.vivi.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -50,7 +51,7 @@ object OpenRouterStreamingService {
         val lines = text.lines()
         val lineCount = lines.size
         
-        Timber.d("Starting streaming translation for $lineCount lines")
+        if (BuildConfig.DEBUG) Timber.d("Starting streaming translation for $lineCount lines")
 
         try {
             val systemPrompt = """You are a precise lyrics translation assistant. Your output must ALWAYS be a valid JSON array of strings.
@@ -131,7 +132,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                 .build()
 
             client.newCall(request).execute().use { response ->
-                Timber.d("Got streaming response: ${response.code}")
+                if (BuildConfig.DEBUG) Timber.d("Got streaming response: ${response.code}")
                 
                 if (!response.isSuccessful) {
                     val errorMsg = try {
@@ -155,13 +156,13 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                         if (currentLine.startsWith("data: ")) {
                             val data = currentLine.substring(6)
                             if (data == "[DONE]") {
-                                Timber.d("Streaming complete, received $chunkCount chunks")
+                                if (BuildConfig.DEBUG) Timber.d("Streaming complete, received $chunkCount chunks")
                                 // Processing complete, parse the full content
                                 val fullContent = contentBuilder.toString()
-                                Timber.d("Full content length: ${fullContent.length}")
+                                if (BuildConfig.DEBUG) Timber.d("Full content length: ${fullContent.length}")
                                 val result = parseTranslationContent(fullContent, lineCount)
                                 result.onSuccess { translatedLines ->
-                                    Timber.d("Successfully parsed ${translatedLines.size} lines")
+                                    if (BuildConfig.DEBUG) Timber.d("Successfully parsed ${translatedLines.size} lines")
                                     emit(StreamChunk.Complete(translatedLines))
                                 }.onFailure { error ->
                                     Timber.e(error, "Failed to parse translation")
@@ -183,7 +184,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                                 }
                             } catch (e: Exception) {
                                 // Ignore malformed JSON chunks
-                                Timber.v("Ignored malformed chunk: ${e.message}")
+                                if (BuildConfig.DEBUG) Timber.v("Ignored malformed chunk: ${e.message}")
                             }
                         }
                     }

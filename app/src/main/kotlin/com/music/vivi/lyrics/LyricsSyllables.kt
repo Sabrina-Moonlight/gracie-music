@@ -88,6 +88,9 @@ object LyricsSyllables {
      */
     private fun trimStretchedEnds(entries: List<LyricsEntry>, env: AudioEnvelope): List<LyricsEntry> {
         return try {
+            // Si el proveedor manda finales reales (LrcRed y otros TTML), no se recortan con el audio:
+            // una voz que se apaga poco a poco hacía que la palabra se cerrara antes de tiempo.
+            if (hasRealEnds(entries)) return entries
             entries.map { entry ->
                 val words = entry.words
                 if (words.isNullOrEmpty()) {
@@ -102,9 +105,17 @@ object LyricsSyllables {
                             word
                         } else {
                             val newEnd = WordEndTrimmer.trimEnd(env, word.startTime, word.endTime)
-                            if (newEnd < word.endTime) {
+                            // No dejar la palabra casi a 0 ms: se cerraba de golpe y saltaba a la siguiente.
+                            val nextCap = next?.startTime
+                            val safeEnd = when {
+                                nextCap != null && nextCap > word.startTime ->
+                                    maxOf(newEnd, minOf(word.startTime + 0.22, nextCap))
+                                else ->
+                                    maxOf(newEnd, word.startTime + 0.22)
+                            }.coerceAtMost(word.endTime)
+                            if (safeEnd < word.endTime) {
                                 changed = true
-                                word.copy(endTime = newEnd)
+                                word.copy(endTime = safeEnd)
                             } else {
                                 word
                             }
@@ -117,6 +128,28 @@ object LyricsSyllables {
             entries
         }
     }
+
+    /**
+     * ¿Los finales vienen del proveedor? Si el fin de una palabra es solo "el inicio de la
+     * siguiente", nunca queda un hueco pequeño entre dos palabras de una línea; si aparecen
+     * varios, el proveedor marca el fin de verdad.
+     */
+    private fun hasRealEnds(entries: List<LyricsEntry>): Boolean {
+        var pairs = 0
+        var gaps = 0
+        for (entry in entries) {
+            val words = entry.words ?: continue
+            for (i in 0 until words.lastIndex) {
+                pairs++
+                val gap = words[i + 1].startTime - words[i].endTime
+                if (gap > REAL_GAP_MIN_SECONDS && gap < REAL_GAP_MAX_SECONDS) gaps++
+            }
+        }
+        return gaps >= 3 && gaps * 20 >= pairs
+    }
+
+    private const val REAL_GAP_MIN_SECONDS = 0.02
+    private const val REAL_GAP_MAX_SECONDS = 0.3
 
     private fun splitAll(entries: List<LyricsEntry>): List<LyricsEntry> {
         return try {
