@@ -644,15 +644,6 @@ class MainActivity : ComponentActivity() {
                 val navHazeState = if ((frostedNavBar && !showRail) || frostedMiniPlayer) rememberHazeState() else null
                 val barsHazeState = navHazeState.takeIf { frostedNavBar && !showRail }
 
-                // Blur de abajo en toda la app. Con la barra normal visible no hace falta: ella ya es esmerilada.
-                // Se excluyen las pantallas con botones o campos de texto pegados al borde inferior.
-                val showBottomBlur = barsHazeState != null &&
-                    (floatingNav || !shouldShowNavigationBar) &&
-                    currentRoute !in setOf(
-                        "wrapped", "update", "login", "listen_together/chat",
-                        "settings/discord/login", "settings/integrations/spotify/login",
-                    )
-
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
                 } else {
@@ -681,22 +672,28 @@ class MainActivity : ComponentActivity() {
                     expandedBound = maxHeight,
                 )
 
+                // Blur de abajo: acompaña a la barra flotante; sin barra, al mini reproductor. La barra normal ya es esmerilada.
+                // Se excluyen las pantallas con botones o campos de texto pegados al borde inferior.
+                val showBottomBlur = barsHazeState != null &&
+                    (if (shouldShowNavigationBar) floatingNav else !playerBottomSheetState.isDismissed) &&
+                    currentRoute !in setOf(
+                        "wrapped", "update", "login", "listen_together/chat",
+                        "settings/discord/login", "settings/integrations/spotify/login",
+                    )
+
                 val playerAwareWindowInsets = remember(
                     bottomInset,
                     shouldShowNavigationBar,
                     playerBottomSheetState.isDismissed,
                     showRail,
-                    extraSnackbarHeight,
-                    showBottomBlur
+                    extraSnackbarHeight
                 ) {
                     var bottom = bottomInset
                     if (shouldShowNavigationBar && !showRail) {
                         bottom += NavigationBarHeight
                     }
                     bottom += extraSnackbarHeight
-                    // Sin barra ni mini reproductor, deja hueco para que el final de la lista no quede bajo el blur
-                    val blurNeedsRoom = showBottomBlur && !shouldShowNavigationBar
-                    if (!playerBottomSheetState.isDismissed || blurNeedsRoom) bottom += MiniPlayerHeight
+                    if (!playerBottomSheetState.isDismissed) bottom += MiniPlayerHeight
                     windowsInsets
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                         .add(WindowInsets(top = AppBarHeight, bottom = bottom))
