@@ -66,6 +66,16 @@ class graciemusicWidgetManager @Inject constructor(
     @Volatile private var wavePosition: Long = 0L
     @Volatile private var waveStamp: Long = 0L
 
+    /** true si hay algún widget de la app puesto en la pantalla de inicio. */
+    fun hasWidgets(): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        return listOf(
+            MusicWidgetReceiver::class.java,
+            NotificationWidgetReceiver::class.java,
+            TurntableWidgetReceiver::class.java,
+        ).any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+    }
+
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -76,6 +86,11 @@ class graciemusicWidgetManager @Inject constructor(
         currentPosition: Long = 0,
         repeatMode: Int = Player.REPEAT_MODE_OFF
     ) {
+        // Sin widgets no hay nada que dibujar (ni carátula que cargar)
+        if (!hasWidgets()) {
+            stopWave()
+            return
+        }
         val appWidgetManager = AppWidgetManager.getInstance(context)
 
         // Use cached album art if URI hasn't changed, otherwise load new one

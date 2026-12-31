@@ -279,6 +279,7 @@ fun PlaylistMenu(
                             }
                             // Then delete the playlist
                             delete(playlist.playlist)
+                            com.music.vivi.utils.PlaylistCovers.delete(context, playlist.playlist.thumbnailUrl)
                         }
 
                         coroutineScope.launch(Dispatchers.IO) {

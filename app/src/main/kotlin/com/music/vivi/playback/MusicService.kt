@@ -1329,23 +1329,20 @@ class MusicService :
             if (metadata != null) LastMetadataCache.save(applicationContext, metadata)
         }
 
-        // Save queue periodically to prevent queue loss from crash or force kill
+        // Guardado periódico de la cola (por si la app se cierra a la fuerza). Un solo temporizador;
+        // en pausa solo escribe si la cola o la posición cambiaron desde el último guardado.
         scope.launch {
+            var savedTimeline: Timeline? = null
+            var savedPosition = -1L
             while (isActive) {
                 delay(30.seconds)
-                if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) {
+                if (!dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT)) continue
+                val timeline = player.currentTimeline
+                val position = player.currentPosition
+                if (player.isPlaying || timeline !== savedTimeline || position != savedPosition) {
                     saveQueueToDisk()
-                }
-            }
-        }
-
-        // Save queue more frequently when playing to ensure state is preserved
-        // 30 s en reproducción basta: cada cambio de canción/cola ya guarda al momento.
-        scope.launch {
-            while (isActive) {
-                delay(30.seconds)
-                if (dataStore.get(PersistentQueueKey, PERSISTENT_QUEUE_DEFAULT) && player.isPlaying) {
-                    saveQueueToDisk()
+                    savedTimeline = timeline
+                    savedPosition = position
                 }
             }
         }
@@ -4533,10 +4530,11 @@ class MusicService :
             val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (isActive) {
                 // Con la pantalla apagada no se redibuja; al encenderla se pone al día sola
-                if (player.isPlaying && power.isInteractive) {
+                if (player.isPlaying && power.isInteractive && widgetManager.hasWidgets()) {
                     updateWidgetUI(true)
                 }
-                delay(200)
+                // 1 s basta para la barra (antes 5 veces por segundo)
+                delay(1000)
             }
         }
     }

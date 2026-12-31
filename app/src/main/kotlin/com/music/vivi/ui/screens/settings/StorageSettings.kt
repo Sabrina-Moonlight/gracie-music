@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import okio.ByteString.Companion.encodeUtf8
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -86,7 +86,7 @@ fun StorageSettings(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
-    val imageDiskCache = context.imageLoader.diskCache ?: return
+    val imageDiskCache = context.imageLoader.diskCache // null si está desactivada (0)
     val playerCache = LocalPlayerConnection.current?.service?.playerCache ?: return
     val downloadCache = LocalPlayerConnection.current?.service?.downloadCache ?: return
 
@@ -105,7 +105,6 @@ fun StorageSettings(
     var clearDownloads by remember { mutableStateOf(false) }
     var clearCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
-    android.util.Log.d("StorageSettings", "Recomposed: clearImageCacheDialog = $clearImageCacheDialog")
 
     // State for the confirmation dialog
     var showCacheWarningDialog by remember { mutableStateOf(false) }
@@ -115,7 +114,7 @@ fun StorageSettings(
 
 
     var imageCacheSize by remember {
-        androidx.compose.runtime.mutableLongStateOf(imageDiskCache.size)
+        androidx.compose.runtime.mutableLongStateOf(imageDiskCache?.size ?: 0L)
     }
     var playerCacheSize by remember {
         androidx.compose.runtime.mutableLongStateOf(tryOrNull { playerCache.cacheSpace } ?: 0)
@@ -124,7 +123,7 @@ fun StorageSettings(
         mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
     }
     val imageCacheProgress by animateFloatAsState(
-        targetValue = (imageCacheSize.toFloat() / (maxImageCacheSize * 1024 * 1024L)).coerceIn(
+        targetValue = (imageCacheSize.toFloat() / (maxImageCacheSize.coerceAtLeast(1) * 1024 * 1024L)).coerceIn(
             0f,
             1f
         ),
@@ -138,13 +137,16 @@ fun StorageSettings(
         label = "playerCacheProgress",
     )
 
+    // Solo se reinicia el cargador de imágenes si el límite cambia, no cada vez que se abre la pantalla
+    var appliedImageCacheSize by remember { mutableStateOf(maxImageCacheSize) }
     LaunchedEffect(maxImageCacheSize) {
-        SingletonImageLoader.reset()
+        if (maxImageCacheSize == appliedImageCacheSize) return@LaunchedEffect
+        appliedImageCacheSize = maxImageCacheSize
         if (maxImageCacheSize == 0) {
-            coroutineScope.launch(Dispatchers.IO) {
-                imageDiskCache.clear()
-            }
+            withContext(Dispatchers.IO) { imageDiskCache?.clear() }
         }
+        delay(500) // da tiempo a que App lea el nuevo límite
+        SingletonImageLoader.reset()
     }
     LaunchedEffect(maxSongCacheSize) {
         if (maxSongCacheSize == 0) {
@@ -159,7 +161,7 @@ fun StorageSettings(
     LaunchedEffect(imageDiskCache) {
         while (isActive) {
             delay(2_000)
-            val size = imageDiskCache.size
+            val size = imageDiskCache?.size ?: 0L
             if (size != imageCacheSize) imageCacheSize = size
         }
     }
@@ -256,28 +258,7 @@ fun StorageSettings(
             onDismiss = { clearImageCacheDialog = false },
             onConfirm = {
                 coroutineScope.launch(Dispatchers.IO) {
-                    val urlsToPreserve = mutableSetOf<String>()
-                    val downloadedSongs = try {
-                        database.downloadedSongsByNameAsc().first()
-                    } catch (e: Exception) {
-                        emptyList()
-                    }
-                    downloadedSongs.forEach { song ->
-                        song.song.thumbnailUrl?.let { urlsToPreserve.add(it.encodeUtf8().sha256().hex()) }
-                        song.album?.thumbnailUrl?.let { urlsToPreserve.add(it.encodeUtf8().sha256().hex()) }
-                    }
-                    val directory = imageDiskCache.directory.toFile()
-                    if (directory.exists() && directory.isDirectory) {
-                        directory.listFiles()?.forEach { file ->
-                            if (file.isFile && !file.name.startsWith("journal")) {
-                                val isPreserved = urlsToPreserve.any { hash -> file.name.startsWith(hash) }
-                                if (!isPreserved) {
-                                    file.delete()
-                                }
-                            }
-                        }
-                    }
-                    imageDiskCache.clear()
+                    imageDiskCache?.clear()
                 }
                 clearImageCacheDialog = false
             },
@@ -484,7 +465,6 @@ fun StorageSettings(
                     icon = painterResource(R.drawable.clear_all),
                     title = { Text(stringResource(R.string.clear_image_cache)) },
                     onClick = {
-                        android.util.Log.d("StorageSettings", "Clear image cache button clicked!")
                         clearImageCacheDialog = true
                     }
                 )

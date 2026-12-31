@@ -67,6 +67,9 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var localMusicRepository: com.music.vivi.localmedia.LocalMusicRepository
 
+    @Inject
+    lateinit var musicDatabase: dagger.Lazy<com.music.vivi.db.MusicDatabase>
+
     /** MB de caché de imágenes Coil; se actualiza al observar ajustes (evita runBlocking en newImageLoader). */
     @Volatile
     private var imageDiskCacheMb: Int? = null
@@ -126,6 +129,11 @@ class App : Application(), SingletonImageLoader.Factory {
             runCatching {
                 java.io.File(filesDir, "voice_model").deleteRecursively()
                 java.io.File(cacheDir, "voice_align").deleteRecursively()
+                // Caché de imágenes antigua (ahora vive en filesDir)
+                java.io.File(cacheDir, "coil").deleteRecursively()
+            }
+            runCatching {
+                com.music.vivi.utils.PlaylistCovers.rescueFromCache(this@App, musicDatabase.get())
             }
         }
 
@@ -361,7 +369,8 @@ class App : Application(), SingletonImageLoader.Factory {
                     null
                 } else {
                     DiskCache.Builder()
-                        .directory(cacheDir.resolve("coil"))
+                        // En filesDir: en cacheDir Android la vacía y las carátulas se volvían a descargar
+                        .directory(filesDir.resolve("coil"))
                         .maxSizeBytes(cacheSize * 1024 * 1024L)
                         .build()
                 }

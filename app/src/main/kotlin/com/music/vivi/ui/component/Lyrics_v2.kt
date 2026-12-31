@@ -339,10 +339,11 @@ fun LyricsV2(
         }
     }
 
-    // Keep screen on while lyrics are visible
-    DisposableEffect(showLyrics) {
+    // Keep screen on while lyrics are visible and music plays (en pausa la pantalla se apaga sola)
+    val keepAwake by playerConnection.isPlaying.collectAsState()
+    DisposableEffect(showLyrics, keepAwake) {
         val activity = context as? Activity
-        if (showLyrics) {
+        if (showLyrics && keepAwake) {
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
@@ -1736,7 +1737,7 @@ fun LyricsShareBottomSheet(
                                 withContext(Dispatchers.Main) {
                                     Toast.makeText(
                                         context,
-                                        "Image saved to Pictures/graciemusic",
+                                        context.getString(R.string.lyrics_image_saved),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -1799,7 +1800,7 @@ fun LyricsShareBottomSheet(
                                 )
                                 val timestamp = System.currentTimeMillis()
                                 val filename = "lyrics_$timestamp"
-                                val uri = ComposeToImage.saveBitmapAsFile(context, image, filename)
+                                val uri = ComposeToImage.saveBitmapToCache(context, image, filename)
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "image/png"
                                     putExtra(Intent.EXTRA_STREAM, uri)

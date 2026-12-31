@@ -209,16 +209,6 @@ constructor(
                 )
 
                 upsert(updatedSong)
-
-                // Pre-cache the high-res thumbnail immediately when download starts
-                updatedSong.thumbnailUrl?.let { url ->
-                    val request = ImageRequest.Builder(context)
-                        .data(url)
-                        .memoryCachePolicy(CachePolicy.ENABLED)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .build()
-                    SingletonImageLoader.get(context).enqueue(request)
-                }
             }
 
             val streamUrl = if (playbackData.isSaavnStream) {
@@ -286,6 +276,7 @@ constructor(
                             when (download.state) {
                                 Download.STATE_COMPLETED -> {
                                     database.updateDownloadedInfo(download.request.id, true, LocalDateTime.now())
+                                    cacheArtworkFor(download.request.id)
                                     downloadLyricsFor(download.request.id)
                                     prepareSyllableAudioFor(download.request.id)
                                 }
@@ -427,6 +418,24 @@ constructor(
 
     fun release() {
         scope.cancel()
+    }
+
+    /**
+     * Guarda la carátula en los tamaños que piden las pantallas (cada tamaño es otra dirección),
+     * para que las descargas se vean sin conexión.
+     */
+    private fun cacheArtworkFor(songId: String) {
+        val url = database.getSongByIdBlocking(songId)?.song?.thumbnailUrl ?: return
+        listOf(url, url.resize(120, 120), url.resize(544, 544), url.resize(1200, 1200))
+            .distinct()
+            .forEach {
+                val request = ImageRequest.Builder(appContext)
+                    .data(it)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .build()
+                SingletonImageLoader.get(appContext).enqueue(request)
+            }
     }
 
     /** Al terminar una descarga, busca y guarda su letra (orden de proveedores de los ajustes). */

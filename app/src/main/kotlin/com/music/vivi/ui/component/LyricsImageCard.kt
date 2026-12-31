@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +47,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.music.vivi.R
 import com.music.vivi.models.MediaMetadata
 
 import androidx.compose.ui.draw.blur
@@ -173,8 +169,8 @@ fun LyricsImageCard(
     val density = LocalDensity.current
 
     val cardCornerRadius = 18.dp
-    val padding = 18.dp
-    val coverArtSize = 44.dp
+    val padding = 24.dp
+    val coverArtSize = 52.dp
 
     val defaultBgColor = if (darkBackground) Color(0xFF121212) else Color(0xFFF5F5F5)
     val backgroundSolidColor = backgroundColor ?: defaultBgColor
@@ -284,44 +280,27 @@ fun LyricsImageCard(
                 .fillMaxWidth()
                 .padding(padding)
         ) {
-            // Top Section: App name & badge on Top Right
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = context.getString(R.string.app_name),
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.05.em
-                )
-                Spacer(modifier = Modifier.width(7.dp))
-                Image(
-                    painter = painterResource(id = R.drawable.icon),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
             // Middle Section: Lyrics text (natural height, expands as lines increase!)
             Text(
                 text = lyricText,
                 color = mainTextColor,
-                fontSize = 18.sp,
-                lineHeight = 26.sp,
+                fontSize = 23.sp,
+                lineHeight = 31.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = textAlign,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(mainTextColor.copy(alpha = 0.18f))
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Bottom Section: Song details & cover art on Bottom Left
             Row(
@@ -334,9 +313,9 @@ fun LyricsImageCard(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, mainTextColor.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                        .size(coverArtSize)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, mainTextColor.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(
@@ -347,7 +326,7 @@ fun LyricsImageCard(
                     Text(
                         text = mediaMetadata.title,
                         color = mainTextColor,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -356,7 +335,7 @@ fun LyricsImageCard(
                     Text(
                         text = mediaMetadata.artists.joinToString { it.name },
                         color = secondaryColor,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

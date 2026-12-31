@@ -26,7 +26,6 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.toBitmap
 import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
 import coil3.request.ErrorResult
@@ -35,7 +34,6 @@ import coil3.request.SuccessResult
 import timber.log.Timber
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.music.vivi.R
 import com.music.vivi.models.MediaMetadata
 import com.music.vivi.ui.component.LyricsBackgroundStyle
 import kotlinx.coroutines.Dispatchers
@@ -97,32 +95,34 @@ object ComposeToImage {
         val imageWidth = 1080
         val scale = imageWidth / 360f
 
-        val padding = 20f * scale
-        val logoBoxSize = 22f * scale
-        val topSpacer = 18f * scale
-        val bottomSpacer = 22f * scale
-        val coverArtSize = 44f * scale
+        val padding = 24f * scale
+        val dividerTopSpacer = 24f * scale
+        val dividerHeight = 1f * scale
+        val dividerBottomSpacer = 16f * scale
+        val coverArtSize = 52f * scale
 
         // Pre-calculate lyrics layout to dynamically determine image height based on line count
         val lyricsWidth = imageWidth - (padding * 2)
         val lyricsPaint = TextPaint().apply {
             color = mainTextColor
-            textSize = 18f * scale
+            textSize = 23f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
             letterSpacing = 0.005f
         }
+        // Mismo interlineado (31) que la vista previa
+        val fontMetrics = lyricsPaint.fontMetricsInt
+        val lineExtra = 31f * scale - (fontMetrics.descent - fontMetrics.ascent)
 
         val lyricsLayout = StaticLayout.Builder.obtain(lyrics, 0, lyrics.length, lyricsPaint, lyricsWidth.toInt())
             .setAlignment(lyricsAlignment)
-            .setLineSpacing(0f, 1.4f)
+            .setLineSpacing(lineExtra, 1f)
             .setIncludePad(false)
             .build()
 
         val textHeight = lyricsLayout.height
-        val calculatedHeight = (padding + logoBoxSize + topSpacer + textHeight + bottomSpacer + coverArtSize + padding).roundToInt()
-        val minHeight = (imageWidth * 0.45f).roundToInt()
-        val imageHeight = maxOf(calculatedHeight, minHeight)
+        val imageHeight = (padding + textHeight + dividerTopSpacer + dividerHeight +
+            dividerBottomSpacer + coverArtSize + padding).roundToInt()
         
         val bitmap = createBitmap(imageWidth, imageHeight)
         val canvas = Canvas(bitmap)
@@ -166,7 +166,21 @@ object ComposeToImage {
                 if (coverArtBitmap != null) {
                     try {
                         // Create a scaled down version for blurring (performance)
-                        val scaledBitmap = Bitmap.createScaledBitmap(coverArtBitmap, imageWidth / 10, imageHeight / 10, true)
+                        // Recorte centrado para no deformar la portada (igual que la vista previa)
+                        val cropScale = minOf(
+                            coverArtBitmap.width.toFloat() / imageWidth,
+                            coverArtBitmap.height.toFloat() / imageHeight
+                        )
+                        val cropWidth = (imageWidth * cropScale).roundToInt().coerceIn(1, coverArtBitmap.width)
+                        val cropHeight = (imageHeight * cropScale).roundToInt().coerceIn(1, coverArtBitmap.height)
+                        val cropped = Bitmap.createBitmap(
+                            coverArtBitmap,
+                            (coverArtBitmap.width - cropWidth) / 2,
+                            (coverArtBitmap.height - cropHeight) / 2,
+                            cropWidth,
+                            cropHeight
+                        )
+                        val scaledBitmap = Bitmap.createScaledBitmap(cropped, imageWidth / 10, imageHeight / 10, true)
                         val blurredBitmap = fastBlur(scaledBitmap, 1f, 20) // Radius 20 on small image is large blur
                         
                         if (blurredBitmap != null) {
@@ -220,56 +234,8 @@ object ComposeToImage {
             }
         }
         
-        val cornerRadius = 18f * scale
-
-        // Draw inner border
-        val borderPaint = Paint().apply {
-            color = mainTextColor
-            alpha = (255 * 0.12).toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * scale
-            isAntiAlias = true
-        }
-        canvas.drawRoundRect(backgroundRect, cornerRadius, cornerRadius, borderPaint)
-
-        // --- Top Right Section: App Name & Badge ---
-        val logoIconSize = 20f * scale
-        val headerY = padding
-
-        val appName = context.getString(R.string.app_name)
-        val appNamePaint = TextPaint().apply {
-            color = 0xFFFFFFFF.toInt() // Solid crisp white text
-            textSize = 13f * scale
-            typeface = Typeface.DEFAULT_BOLD
-            isAntiAlias = true
-            letterSpacing = 0.05f
-        }
-        val appNameWidth = appNamePaint.measureText(appName)
-
-        val headerRight = imageWidth - padding
-        val logoX = headerRight - logoIconSize
-        val appNameX = logoX - (7f * scale) - appNameWidth
-        val appNameY = headerY + logoIconSize / 2f - (appNamePaint.descent() + appNamePaint.ascent()) / 2f
-        canvas.drawText(appName, appNameX, appNameY, appNamePaint)
-
-        // Draw Official Gracie Music App Icon (R.drawable.icon) with circular clipping
-        val rawLogo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.icon)?.toBitmap(
-            width = logoIconSize.roundToInt(),
-            height = logoIconSize.roundToInt()
-        )
-        rawLogo?.let {
-            val logoRect = RectF(logoX, headerY, logoX + logoIconSize, headerY + logoIconSize)
-            val logoPath = Path().apply {
-                addOval(logoRect, Path.Direction.CW)
-            }
-            canvas.save()
-            canvas.clipPath(logoPath)
-            canvas.drawBitmap(it, null, logoRect, null)
-            canvas.restore()
-        }
-
         // --- Bottom Left Section: Song Details & Cover Art ---
-        val coverCornerRadius = 8f * scale
+        val coverCornerRadius = 10f * scale
         val footerY = imageHeight - padding - coverArtSize
 
         coverArtBitmap?.let {
@@ -298,14 +264,14 @@ object ComposeToImage {
 
         val titlePaint = TextPaint().apply {
             color = mainTextColor
-            textSize = 18f * scale
+            textSize = 16f * scale
             typeface = Typeface.DEFAULT_BOLD
             isAntiAlias = true
         }
 
         val artistPaint = TextPaint().apply {
             color = secondaryTxtColor
-            textSize = 14f * scale
+            textSize = 13f * scale
             typeface = Typeface.DEFAULT
             isAntiAlias = true
         }
@@ -334,11 +300,19 @@ object ComposeToImage {
         canvas.restore()
 
         // --- Center Lyrics Section ---
-        val lyricsTop = headerY + logoBoxSize + topSpacer
+        val lyricsTop = padding
         canvas.save()
         canvas.translate(padding, lyricsTop)
         lyricsLayout.draw(canvas)
         canvas.restore()
+
+        // --- Línea divisoria ---
+        val dividerPaint = Paint().apply {
+            color = mainTextColor
+            alpha = (255 * 0.18).toInt()
+        }
+        val dividerY = padding + textHeight + dividerTopSpacer
+        canvas.drawRect(padding, dividerY, imageWidth - padding, dividerY + dividerHeight, dividerPaint)
 
         return@withContext bitmap
     }
@@ -554,6 +528,15 @@ object ComposeToImage {
         }
         bitmap.setPixels(pix, 0, w, 0, 0, w, h)
         return bitmap
+    }
+
+    /** Para compartir: archivo temporal, sin dejar copia en la galería. Borra el anterior. */
+    fun saveBitmapToCache(context: Context, bitmap: Bitmap, fileName: String): Uri {
+        val dir = File(context.cacheDir, "lyrics_share").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "$fileName.png")
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
     }
 
     fun saveBitmapAsFile(context: Context, bitmap: Bitmap, fileName: String): Uri {

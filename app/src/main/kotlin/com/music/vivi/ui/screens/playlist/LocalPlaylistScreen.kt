@@ -120,6 +120,7 @@ import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.utils.completed
+import com.music.vivi.utils.PlaylistCovers
 import com.music.vivi.LocalDatabase
 import com.music.vivi.LocalDownloadUtil
 import com.music.vivi.LocalPlayerAwareWindowInsets
@@ -402,6 +403,7 @@ fun LocalPlaylistScreen(
                         showDeletePlaylistDialog = false
                         database.query {
                             playlist?.let { delete(it.playlist) }
+                            com.music.vivi.utils.PlaylistCovers.delete(context, playlist?.playlist?.thumbnailUrl)
                         }
                         viewModel.viewModelScope.launch(Dispatchers.IO) {
                             playlist?.playlist?.browseId?.let { YouTube.deletePlaylist(it) }
@@ -902,7 +904,7 @@ fun LocalPlaylistHeader(
 
     val overrideThumbnail = remember {mutableStateOf<String?>(null)}
     var isCustomThumbnail: Boolean = playlist.thumbnails.firstOrNull()?.let {
-        it.contains("studio_square_thumbnail") || it.contains("content://com.vivimusic.music") || it.contains("content://com.gracie.graciemusic")
+        it.contains("studio_square_thumbnail") || it.contains("content://com.vivimusic.music") || it.contains("content://com.gracie.graciemusic") || it.contains("/playlist_covers/")
     } ?: false
 
 
@@ -962,12 +964,18 @@ fun LocalPlaylistHeader(
         withContext(Dispatchers.IO) {
             when {
                 playlist.playlist.browseId == null -> {
-                    overrideThumbnail.value = uri.toString()
+                    val saved = PlaylistCovers.save(context, uri, playlist.playlist.id)
+                    if (saved == null) {
+                        snackbarHostState.showSnackbar(context.getString(R.string.error_file_read))
+                        return@withContext
+                    }
+                    PlaylistCovers.delete(context, playlist.playlist.thumbnailUrl)
+                    overrideThumbnail.value = saved
                     isCustomThumbnail = true
 
                     // Update the database with the new thumbnail
                     database.query {
-                        update(playlist.playlist.copy(thumbnailUrl = uri.toString()))
+                        update(playlist.playlist.copy(thumbnailUrl = saved))
                     }
                 }
 
@@ -1089,6 +1097,7 @@ fun LocalPlaylistHeader(
                                                 onRemove = {
                                                     when {
                                                         playlist.playlist.browseId == null -> {
+                                                            PlaylistCovers.delete(context, playlist.playlist.thumbnailUrl)
                                                             overrideThumbnail.value = null
                                                             database.query {
                                                                 update(playlist.playlist.copy(thumbnailUrl = null))
@@ -1153,6 +1162,7 @@ fun LocalPlaylistHeader(
                                                 onRemove = {
                                                     when {
                                                         playlist.playlist.browseId == null -> {
+                                                            PlaylistCovers.delete(context, playlist.playlist.thumbnailUrl)
                                                             overrideThumbnail.value = null
                                                             database.query {
                                                                 update(playlist.playlist.copy(thumbnailUrl = null))

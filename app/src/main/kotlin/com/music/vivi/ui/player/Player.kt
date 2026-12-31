@@ -668,7 +668,7 @@ fun BottomSheetPlayer(
         if (!isCasting && isPlaying) {
             screenLifecycle1.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 while (isActive) {
-                    delay(100) // Update more frequently for smoother progress bar
+                    delay(200) // 5 veces por segundo basta para la barra y gasta la mitad
                     if (sliderPosition == null) { // Only update if user isn't dragging
                         position = playerConnection.player.currentPosition
                         duration = playerConnection.player.duration

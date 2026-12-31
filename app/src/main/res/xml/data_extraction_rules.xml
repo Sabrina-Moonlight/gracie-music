@@ -12,6 +12,9 @@
             domain="file"
             path="./download" />
         <exclude
+            domain="file"
+            path="./coil" />
+        <exclude
             domain="database"
             path="exoplayer_internal.db" />
         <!-- Ajustes con la sesión de YouTube y la contraseña del proxy: no se suben a la nube -->
@@ -26,6 +29,9 @@
         <exclude
             domain="file"
             path="./download" />
+        <exclude
+            domain="file"
+            path="./coil" />
         <exclude
             domain="database"
             path="exoplayer_internal.db" />

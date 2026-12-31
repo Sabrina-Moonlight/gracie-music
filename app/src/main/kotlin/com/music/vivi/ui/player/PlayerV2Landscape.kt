@@ -252,7 +252,7 @@ fun PlayerV2Landscape(
         if (!isCasting && isPlaying) {
             screenLifecycle0.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 while (isActive) {
-                    delay(100)
+                    delay(200) // 5 veces por segundo basta para la barra y gasta la mitad
                     if (sliderPosition == null) {
                         val rawDuration = playerConnection.player.duration
                         position = playerConnection.player.currentPosition.coerceAtLeast(0L)

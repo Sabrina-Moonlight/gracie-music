@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -1703,6 +1704,9 @@ fun PlaylistThumbnail(
                 .size(size)
                 .clip(shape)
         ) {
+            // En listas cada cuarto es diminuto: se pide pequeño (menos datos, memoria y batería)
+            val quarterPx = with(LocalDensity.current) { (size / 2).roundToPx() }
+            val requestPx = if (quarterPx <= 120) 120 else 544
             listOf(
                 Alignment.TopStart,
                 Alignment.TopEnd,
@@ -1711,7 +1715,7 @@ fun PlaylistThumbnail(
             ).fastForEachIndexed { index, alignment ->
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
-                        .data(thumbnails.getOrNull(index)?.resize(544, 544))
+                        .data(thumbnails.getOrNull(index)?.resize(requestPx, requestPx))
                         .apply { /* Removed cache key extensions due to unresolved in env */ }
                         .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
                         .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
