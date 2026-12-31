@@ -774,7 +774,12 @@ fun PlayerV2(
                                                     enter = fadeIn(tween(400)),
                                                     exit = fadeOut(tween(300)),
                                                     boundsTransform = boundsTransform
-                                                )
+                                                ).clickable {
+                                                    displayedMetadata?.artists?.firstOrNull()?.id?.let {
+                                                        state.collapseSoft()
+                                                        navController.navigate("artist/$it")
+                                                    }
+                                                }
                                             )
                                         }
                                         ActionButtons(
