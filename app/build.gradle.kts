@@ -16,7 +16,7 @@ plugins {
 }
 
 android {
-    namespace = "com.music.vivi"
+    namespace = "com.gracie.music"
     compileSdk = 37
     ndkVersion = "27.0.12077973"
 

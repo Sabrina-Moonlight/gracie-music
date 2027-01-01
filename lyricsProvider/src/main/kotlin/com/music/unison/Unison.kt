@@ -1,5 +1,5 @@
 /**
- * vivimusic Project (C) 2026
+ * Gracie Music Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
  * Orden de búsqueda, lectura de la respuesta y limpieza del LRC adaptados del código de
@@ -10,7 +10,7 @@ package com.music.unison
 import com.music.unison.models.LyricsData
 import com.music.unison.models.LyricsResponse
 import com.music.unison.models.SearchResponse
-import com.music.vivi.betterlyrics.TTMLParser
+import com.gracie.music.betterlyrics.TTMLParser
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO

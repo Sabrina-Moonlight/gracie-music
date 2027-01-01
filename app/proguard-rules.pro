@@ -10,10 +10,10 @@
 ##──────────────────────────────────────────────────────────────────────────────
 ## 1. PoToken / WebView JS Interface
 ##──────────────────────────────────────────────────────────────────────────────
--keepclassmembers class com.music.vivi.utils.potoken.PoTokenWebView {
+-keepclassmembers class com.gracie.music.utils.potoken.PoTokenWebView {
     @android.webkit.JavascriptInterface public *;
 }
--keep class com.music.vivi.utils.potoken.** { *; }
+-keep class com.gracie.music.utils.potoken.** { *; }
 
 
 
@@ -101,11 +101,11 @@
 ##──────────────────────────────────────────────────────────────────────────────
 ## 10. Queue / Playback Persistence
 ##──────────────────────────────────────────────────────────────────────────────
--keep class com.music.vivi.models.PersistQueue { *; }
--keep class com.music.vivi.models.PersistPlayerState { *; }
--keep class com.music.vivi.models.QueueData { *; }
--keep class com.music.vivi.models.QueueType { *; }
--keep class com.music.vivi.playback.queues.** { *; }
+-keep class com.gracie.music.models.PersistQueue { *; }
+-keep class com.gracie.music.models.PersistPlayerState { *; }
+-keep class com.gracie.music.models.QueueData { *; }
+-keep class com.gracie.music.models.QueueType { *; }
+-keep class com.gracie.music.playback.queues.** { *; }
 -keepclassmembers class * implements java.io.Serializable {
     private void writeObject(java.io.ObjectOutputStream);
     private void readObject(java.io.ObjectInputStream);
@@ -121,7 +121,7 @@
 ##──────────────────────────────────────────────────────────────────────────────
 ## 12. Google Cast
 ##──────────────────────────────────────────────────────────────────────────────
--keep class com.music.vivi.cast.** { *; }
+-keep class com.gracie.music.cast.** { *; }
 -keep class com.google.android.gms.cast.** { *; }
 -keep class androidx.mediarouter.** { *; }
 -dontwarn com.google.re2j.**
@@ -164,4 +164,4 @@
 -keep class com.music.shazamkit.models.** { *; }
 
 # Escuchar juntos
--keep class com.music.vivi.listentogether.** { *; }
+-keep class com.gracie.music.listentogether.** { *; }

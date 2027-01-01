@@ -107,7 +107,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="vivimusic" />
+                <data android:scheme="graciemusic" />
                 <data android:host="listen" />
             </intent-filter>
 
@@ -268,9 +268,9 @@
             android:label="@string/widget_music_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.music.vivi.widget.PLAY_PAUSE" />
-                <action android:name="com.music.vivi.widget.LIKE" />
-                <action android:name="com.music.vivi.widget.UPDATE_WIDGET" />
+                <action android:name="com.gracie.music.widget.PLAY_PAUSE" />
+                <action android:name="com.gracie.music.widget.LIKE" />
+                <action android:name="com.gracie.music.widget.UPDATE_WIDGET" />
             </intent-filter>
 
             <meta-data
@@ -299,9 +299,9 @@
             android:label="@string/widget_turntable">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.music.vivi.widget.TURNTABLE_PLAY_PAUSE" />
-                <action android:name="com.music.vivi.widget.TURNTABLE_LIKE" />
-                <action android:name="com.music.vivi.widget.UPDATE_TURNTABLE_WIDGET" />
+                <action android:name="com.gracie.music.widget.TURNTABLE_PLAY_PAUSE" />
+                <action android:name="com.gracie.music.widget.TURNTABLE_LIKE" />
+                <action android:name="com.gracie.music.widget.UPDATE_TURNTABLE_WIDGET" />
             </intent-filter>
 
             <meta-data

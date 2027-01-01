@@ -302,6 +302,7 @@
     <string name="audio_devices">Audio devices</string>
 
     <!-- JioSaavn Streaming -->
+    <string name="jiosaavn_credit" translatable="false">JioSaavn (via vivimusic)</string>
     <string name="enable_saavn_streaming">Enable JioSaavn Streaming</string>
     <string name="enable_saavn_streaming_desc">Stream audio from JioSaavn instead of YouTube Music (falls back to YT if not available)</string>
     <string name="saavn_audio_quality">JioSaavn Audio Quality</string>

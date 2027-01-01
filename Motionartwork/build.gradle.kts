@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.music.vivi.motionartwork"
+    namespace = "com.gracie.music.motionartwork"
     compileSdk = 37
 
     defaultConfig {

@@ -1,5 +1,5 @@
 /**
- * vivimusic Project (C) 2026
+ * Gracie Music Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
  * Búsqueda, puntuación, elección de la mejor letra y lectura de la respuesta
@@ -9,7 +9,7 @@
 package com.music.paxsenix
 
 import android.content.Context
-import com.music.vivi.betterlyrics.TTMLParser
+import com.gracie.music.betterlyrics.TTMLParser
 import com.music.paxsenix.models.AppleMusicSearchResponse
 import com.music.paxsenix.models.LyricText
 import com.music.paxsenix.models.LyricsContent
@@ -31,8 +31,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import com.music.vivi.betterlyrics.TTMLParser.ParsedLine
-import com.music.vivi.betterlyrics.TTMLParser.ParsedWord
+import com.gracie.music.betterlyrics.TTMLParser.ParsedLine
+import com.gracie.music.betterlyrics.TTMLParser.ParsedWord
 import kotlinx.coroutines.delay
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.sync.Mutex

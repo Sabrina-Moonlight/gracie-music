@@ -1,14 +1,15 @@
 /**
- * vivimusic Project (C) 2026
+ * Gracie Music Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 /**
  * VIVI-SAAVN (C) 2026
+ * Obtained from the Vivi Music project: https://github.com/vivizzz007/vivi-music
  *
  * PROPRIETARY LICENSE:
  * This file is source-available for viewing. Copying, modification,
  * redistribution, or reuse in other applications is strictly prohibited.
- * Licensed exclusively for use in the official vivimusic application.
+ * Licensed exclusively for use in the official Vivi Music application.
  *
  * JioSaavn audio streaming service.
  * Fetches search results and stream details directly from JioSaavn's public API endpoints,
