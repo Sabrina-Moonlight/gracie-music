@@ -6,6 +6,7 @@
 package com.music.vivi.viewmodels
 
 import android.content.Context
+import android.util.LruCache
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,6 +60,9 @@ class OnlinePlaylistViewModel @Inject constructor(
     var continuation: String? = null
         private set
 
+    // La cuenta va en la clave para no mostrar lo de otra sesión
+    private val cacheKey = "$playlistId|${YouTube.cookie.hashCode()}"
+
     private var proactiveLoadJob: Job? = null
 
     init {
@@ -72,6 +76,14 @@ class OnlinePlaylistViewModel @Inject constructor(
             continuation = null
             proactiveLoadJob?.cancel() // Cancel any ongoing proactive load
 
+            val cached = cache.get(cacheKey)
+            if (cached != null) {
+                showSnapshot(cached)
+                _isLoading.value = false
+                refreshInBackground(cached)
+                return@launch
+            }
+
             YouTube.playlist(playlistId)
                 .onSuccess { playlistPage ->
                     playlist.value = playlistPage.playlist
@@ -79,6 +91,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                     relatedItems.value = playlistPage.related ?: emptyList()
                     relatedTitle.value = playlistPage.relatedTitle
                     continuation = playlistPage.songsContinuation
+                    saveToCache()
                     _isLoading.value = false
                     if (continuation != null) {
                         startProactiveBackgroundLoading()
@@ -111,12 +124,63 @@ class OnlinePlaylistViewModel @Inject constructor(
                         currentProactiveToken = playlistContinuationPage.continuation
                         // Update the class-level continuation for manual loadMore if needed
                         this@OnlinePlaylistViewModel.continuation = currentProactiveToken 
+                        saveToCache()
                     }.onFailure { throwable ->
                         reportException(throwable)
                         currentProactiveToken = null // Stop proactive loading on error
                     }
             }
             // If loop finishes because currentProactiveToken is null, all songs are loaded proactively.
+        }
+    }
+
+    private fun showSnapshot(snapshot: Snapshot) {
+        playlist.value = snapshot.playlist
+        playlistSongs.value = applySongFilters(snapshot.songs)
+        relatedItems.value = snapshot.related
+        relatedTitle.value = snapshot.relatedTitle
+    }
+
+    private fun saveToCache() {
+        val current = playlist.value ?: return
+        cache.put(
+            cacheKey,
+            Snapshot(current, playlistSongs.value, relatedItems.value, relatedTitle.value, continuation),
+        )
+    }
+
+    // Descarga la versión nueva completa y la cambia de una vez, para que la lista no salte
+    private fun refreshInBackground(cached: Snapshot) {
+        proactiveLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            val page = YouTube.playlist(playlistId).getOrElse {
+                reportException(it)
+                null
+            }
+            var complete = page != null
+            val songs = page?.songs.orEmpty().toMutableList()
+            var token = page?.songsContinuation
+            while (complete && token != null && isActive) {
+                YouTube.playlistContinuation(token)
+                    .onSuccess {
+                        songs.addAll(it.songs)
+                        token = it.continuation
+                    }.onFailure {
+                        reportException(it)
+                        complete = false
+                    }
+            }
+            if (!isActive) return@launch
+
+            if (page != null && complete) {
+                showSnapshot(
+                    Snapshot(page.playlist, songs, page.related.orEmpty(), page.relatedTitle, null),
+                )
+                saveToCache()
+            } else {
+                // Sin conexión o error: se queda lo guardado y se sigue donde iba
+                continuation = cached.continuation
+                if (continuation != null) startProactiveBackgroundLoading()
+            }
         }
     }
 
@@ -135,6 +199,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                     currentSongs.addAll(playlistContinuationPage.songs)
                     playlistSongs.value = applySongFilters(currentSongs)
                     continuation = playlistContinuationPage.continuation
+                    saveToCache()
                 }.onFailure { throwable ->
                     reportException(throwable)
                 }.also {
@@ -162,5 +227,18 @@ class OnlinePlaylistViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         proactiveLoadJob?.cancel()
+    }
+
+    private data class Snapshot(
+        val playlist: PlaylistItem,
+        val songs: List<SongItem>,
+        val related: List<YTItem>,
+        val relatedTitle: String?,
+        val continuation: String?,
+    )
+
+    private companion object {
+        // Últimas playlists abiertas; se borra al cerrar la app
+        val cache = LruCache<String, Snapshot>(8)
     }
 }

@@ -193,7 +193,8 @@ fun LocalPlaylistScreen(
 
     val playlist by viewModel.playlist.collectAsState()
     val songs by viewModel.playlistSongs.collectAsState()
-    val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
+    // Empieza con las canciones ya cargadas: al volver a la pantalla no parpadea vacía
+    val mutableSongs = remember { mutableStateListOf<PlaylistSong>().apply { addAll(songs) } }
     val playlistLength =
         remember(songs) {
             songs.fastSumBy { it.song.song.duration }
