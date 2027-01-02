@@ -25,5 +25,7 @@ data class SearchLyricsResponse(
         val accesskey: String,
         val krctype: Int? = 0,
         val score: Int? = 0,
+        val song: String? = null,
+        val singer: String? = null,
     )
 }

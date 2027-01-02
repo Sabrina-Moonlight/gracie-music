@@ -94,6 +94,7 @@ object LrcLib {
 
     // Como Metrolist: en la búsqueda automática, la letra debe ser de la misma canción y artista.
     private val COMBINING_ACCENTS = Regex("""\p{InCombiningDiacriticalMarks}+""")
+    private val APOSTROPHES = Regex("""['’‘`´]""")
     private val NOT_WORD = Regex("""[^\p{L}\p{M}\p{N}]+""")
     private val BRACKETS = Regex("""\(.*?\)|\[.*?\]|【.*?】""")
     private val FEAT_TAIL = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
@@ -103,6 +104,7 @@ object LrcLib {
     private fun normalizeForMatch(text: String): String =
         Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(COMBINING_ACCENTS, "")
+            .replace(APOSTROPHES, "") // "Don't" y "Dont" son lo mismo
             .replace(NOT_WORD, " ")
             .trim()
 
@@ -153,6 +155,17 @@ object LrcLib {
         ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
         
         if (results.isNotEmpty()) return results
+
+        // El álbum de YouTube (single, deluxe...) puede no coincidir: mismo título y artista sin él,
+        // antes de buscar solo por título y traer canciones de otros artistas.
+        if (!album.isNullOrBlank()) {
+            results = queryLyricsWithParams(
+                trackName = cleanedTitle,
+                artistName = cleanedArtist,
+            ).filter { (it.syncedLyrics != null || it.plainLyrics != null) && accept(it) }
+
+            if (results.isNotEmpty()) return results
+        }
         
         // Strategy 2: Search with cleaned title only (artist might be different)
         results = queryLyricsWithParams(
@@ -297,6 +310,8 @@ object LrcLib {
         val startTimeSec: Double,
         var endTimeSec: Double,
         val hasTrailingSpace: Boolean,
+        /** false = el proveedor no mandó el fin de la palabra y hay que calcularlo. */
+        val hasRealEnd: Boolean,
     )
 
     private class ParsedLine(
@@ -357,7 +372,7 @@ object LrcLib {
                 if (clean.isNotEmpty()) {
                     // Un guion al final = la palabra sigue pegada a la siguiente sílaba (sin espacio)
                     val trailing = wordText.last().isWhitespace() || !clean.endsWith("-")
-                    currentLine?.words?.add(ParsedWord(clean, startSec, maxOf(startSec, endSec), trailing))
+                    currentLine?.words?.add(ParsedWord(clean, startSec, maxOf(startSec, endSec), trailing, endSec > startSec))
                 }
             }
             currentWordText = null
@@ -455,6 +470,33 @@ object LrcLib {
             }
         }
 
+        // Pausa a mitad de línea: si una palabra sin fin propio (o pegada a la siguiente) dura
+        // demasiado, se recorta. No se tocan las sílabas de una palabra partida.
+        for (line in parsedLines) {
+            for (i in 0 until line.words.lastIndex) {
+                val word = line.words[i]
+                val touches = abs(word.endTimeSec - line.words[i + 1].startTimeSec) <= TOUCH_SECONDS
+                if (word.hasTrailingSpace && (!word.hasRealEnd || touches) &&
+                    word.endTimeSec - word.startTimeSec > PAUSE_MIN_SECONDS
+                ) {
+                    val hold = (word.text.count { it.isLetter() } * 0.25).coerceIn(0.9, 1.5)
+                    word.endTimeSec = word.startTimeSec + hold
+                }
+            }
+        }
+
+        // Última palabra de cada línea: si no trae fin, o llega justo hasta la línea siguiente,
+        // la pausa quedó dentro y seguiría iluminada. Dura solo lo que pide su largo.
+        for ((l, line) in parsedLines.withIndex()) {
+            val last = line.words.lastOrNull() ?: continue
+            val nextStart = parsedLines.getOrNull(l + 1)?.startMs?.let { it / 1000.0 }
+            val stretched = !last.hasRealEnd ||
+                (nextStart != null && abs(last.endTimeSec - nextStart) <= TOUCH_SECONDS)
+            if (stretched) {
+                last.endTimeSec = minOf(last.endTimeSec, last.startTimeSec + lastWordHold(last.text))
+            }
+        }
+
         return buildString {
             parsedLines.forEach { line ->
                 val timeMs = line.startMs
@@ -487,9 +529,18 @@ object LrcLib {
         return if (next != null && next > start && next - start < 4.0) {
             next
         } else {
-            start + (text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
+            start + lastWordHold(text)
         }
     }
+
+    private const val TOUCH_SECONDS = 0.1
+
+    /** Desde esta duración, una palabra a mitad de línea se considera que incluye una pausa. */
+    private const val PAUSE_MIN_SECONDS = 1.8
+
+    /** Cuánto se sostiene la última palabra de una línea (misma regla que usa la app). */
+    private fun lastWordHold(text: String): Double =
+        (text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
 
     private fun calculateStringSimilarity(str1: String, str2: String): Double {
         val s1 = str1.trim().lowercase()

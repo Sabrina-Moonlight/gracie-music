@@ -8,6 +8,7 @@ import com.music.kugou.models.DownloadLyricsResponse
 import com.music.kugou.models.Keyword
 import com.music.kugou.models.SearchLyricsResponse
 import com.music.kugou.models.SearchSongResponse
+import com.music.lrclib.LrcLib
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.compression.ContentEncoding
@@ -62,12 +63,14 @@ object KuGou {
     suspend fun getLyrics(title: String, artist: String, duration: Int, album: String? = null): Result<String> =
         runCatching {
             val keyword = generateKeyword(title, artist, album)
-            val candidate = getLyricsCandidate(keyword, duration)
+            // Búsqueda automática: solo vale un resultado de esta misma canción y artista
+            val accept = { song: String?, singer: String? -> isWantedSong(title, artist, song, singer) }
+            val candidate = getLyricsCandidate(keyword, duration, accept)
                 ?: run {
                     // Reintento solo con el artista principal (sin colaboradores)
                     val primary = extractPrimaryArtist(keyword.artist)
                     if (primary != keyword.artist) {
-                        getLyricsCandidate(keyword.copy(artist = primary), duration)
+                        getLyricsCandidate(keyword.copy(artist = primary), duration, accept)
                     } else null
                 }
                 ?: throw IllegalStateException("No lyrics candidate")
@@ -112,16 +115,45 @@ object KuGou {
     }
 
     suspend fun getLyricsCandidate(
-        keyword: Keyword, duration: Int
+        keyword: Keyword,
+        duration: Int,
+        accept: (song: String?, singer: String?) -> Boolean = { _, _ -> true },
     ): SearchLyricsResponse.Candidate? {
         searchSongs(keyword).data.info.forEach { song ->
-            if (duration == -1 || abs(song.duration - duration) <= DURATION_TOLERANCE) { // if duration == -1, we don't care duration
-                val candidate = bestCandidate(searchLyricsByHash(song.hash).candidates)
+            if ((duration == -1 || abs(song.duration - duration) <= DURATION_TOLERANCE) && // if duration == -1, we don't care duration
+                accept(song.songname, song.singername)
+            ) {
+                // Si una canción falla, se sigue con las demás.
+                val candidates = try {
+                    searchLyricsByHash(song.hash).candidates
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList()
+                }
+                val candidate = bestCandidate(candidates)
                 if (candidate != null) return candidate
             }
         }
-        return bestCandidate(searchLyricsByKeyword(keyword, duration).candidates)
+        return bestCandidate(
+            searchLyricsByKeyword(keyword, duration).candidates.filter { accept(it.song, it.singer) },
+        )
     }
+
+    /**
+     * ¿El resultado de KuGou es la canción buscada? Solo se compara cuando ambos textos usan
+     * letras latinas: KuGou suele escribir en chino lo que YouTube trae romanizado (o al revés),
+     * y ahí se acepta como antes. Sin datos del resultado, también se acepta.
+     */
+    internal fun isWantedSong(title: String, artist: String, foundTitle: String?, foundArtist: String?): Boolean {
+        if (foundTitle.isNullOrBlank() || !isLatin(title) || !isLatin(foundTitle)) return true
+        val found = foundArtist.orEmpty()
+        val checkArtist = found.isNotBlank() && isLatin(artist) && isLatin(found)
+        return LrcLib.isSameSong(title, if (checkArtist) artist else "", foundTitle, found)
+    }
+
+    private fun isLatin(text: String): Boolean =
+        text.all { !it.isLetter() || Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
 
     // Prefiere la letra con palabras (krctype > 0); si no hay, la primera
     private fun bestCandidate(list: List<SearchLyricsResponse.Candidate>) =
@@ -255,7 +287,11 @@ object KuGou {
         }
     }.getOrNull()
 
-    private class KrcWord(val text: String, val start: Double, val end: Double, var space: Boolean)
+    private class KrcWord(val text: String, val start: Double, var end: Double, var space: Boolean)
+
+    private class KrcLine(val startMs: Long, val text: String, val words: List<KrcWord>)
+
+    private const val TOUCH_SECONDS = 0.1
 
     // Mismo escape que usa el resto de proveedores: ":" y "|" separan campos en la línea de palabras
     private fun escapeWord(text: String): String =
@@ -269,7 +305,7 @@ object KuGou {
      */
     internal fun krcToWordSyncLrc(krcText: String): String? = runCatching {
         if (krcText.isBlank()) return null
-        val result = mutableListOf<String>()
+        val parsed = mutableListOf<KrcLine>()
         for (line in krcText.lines()) {
             val trimmed = line.trim()
             if (trimmed.isEmpty()) continue
@@ -281,7 +317,7 @@ object KuGou {
             val lineText = wordMatches.joinToString("") { it.groupValues[3] }.trim()
             if (lineText.isBlank() || KRC_CREDIT_REGEX.containsMatchIn(lineText)) continue
             // La primera línea suele ser "Artista - Canción", no parte de la letra
-            if (result.isEmpty() && lineStartMs < 1000 && " - " in lineText) continue
+            if (parsed.isEmpty() && lineStartMs < 1000 && " - " in lineText) continue
 
             // Palabras: (texto, inicio, fin, espacio). Una "palabra" solo de espacios se une a la anterior.
             val words = mutableListOf<KrcWord>()
@@ -305,15 +341,28 @@ object KuGou {
             }
             if (words.isEmpty()) continue
 
+            parsed.add(KrcLine(lineStartMs, lineText, words))
+        }
+
+        // Última palabra de cada línea: si llega justo hasta la línea siguiente, la pausa quedó
+        // dentro y seguiría iluminada. Dura solo lo que pide su largo.
+        for (i in 0 until parsed.lastIndex) {
+            val last = parsed[i].words.last()
+            if (abs(last.end - parsed[i + 1].startMs / 1000.0) <= TOUCH_SECONDS) {
+                val hold = (last.text.count { it.isLetter() } * 0.3).coerceIn(1.2, 3.0)
+                last.end = minOf(last.end, last.start + hold)
+            }
+        }
+
+        val result = parsed.flatMap { line ->
             val lineTag = String.format(
                 Locale.US, "[%02d:%02d.%02d]%s",
-                lineStartMs / 60000, (lineStartMs % 60000) / 1000, (lineStartMs % 1000) / 10, lineText,
+                line.startMs / 60000, (line.startMs % 60000) / 1000, (line.startMs % 1000) / 10, line.text,
             )
-            val wordsData = words.joinToString("|") {
+            val wordsData = line.words.joinToString("|") {
                 String.format(Locale.US, "%s:%.3f:%.3f:%d", escapeWord(it.text), it.start, it.end, if (it.space) 1 else 0)
             }
-            result.add(lineTag)
-            result.add("<$wordsData>")
+            listOf(lineTag, "<$wordsData>")
         }
         if (result.isEmpty()) null else result.joinToString("\n")
     }.getOrNull()
