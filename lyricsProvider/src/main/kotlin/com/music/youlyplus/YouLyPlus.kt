@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -127,15 +128,26 @@ object YouLyPlus {
         // esperaba a que la primera fallara y el límite de tiempo la cortaba antes de empezar.
         val preferred = async(Dispatchers.IO) { request(server, q, SOURCES) }
         val plain = async(Dispatchers.IO) { request(server, q, null) }
-        val first = preferred.await()?.toLrc()
-        if (first != null && first.hasRealTiming()) {
+        // La preferida tiene ventaja un rato; si tarda, no se pierde la otra: antes se esperaba
+        // hasta 5 s por ella y la app cortaba (4,8 s) aunque la otra ya hubiera llegado.
+        // "" = respondió sin letra; null = todavía no responde.
+        val inTime = withTimeoutOrNull(PREFERRED_PRIORITY_MS) { preferred.await()?.toLrc().orEmpty() }
+        if (inTime != null && inTime.hasRealTiming()) {
             plain.cancel()
-            first
+            return@coroutineScope inTime
+        }
+        val second = plain.await()?.toLrc()
+        if (second != null && second.hasRealTiming()) {
+            preferred.cancel()
+            second
         } else {
-            val second = plain.await()?.toLrc()
-            if (second != null && second.hasRealTiming()) second else first ?: second
+            val first = preferred.await()?.toLrc()
+            if (first != null && first.hasRealTiming()) first else first ?: second
         }
     }
+
+    // Cuánto se espera a la petición con fuentes preferidas antes de aceptar la otra.
+    private const val PREFERRED_PRIORITY_MS = 2_500L
 
     /** True si los tiempos de línea sirven: varios distintos, no casi todos en 00:00. */
     private fun String.hasRealTiming(): Boolean {
@@ -154,8 +166,8 @@ object YouLyPlus {
             client.get(server.trimEnd('/') + "/v2/lyrics/get") {
                 parameter("title", q.title)
                 parameter("artist", q.artist)
-                parameter("duration", q.duration)
-                q.album?.let { parameter("album", it) }
+                if (q.duration > 0) parameter("duration", q.duration)
+                q.album?.takeIf { it.isNotBlank() }?.let { parameter("album", it) }
                 q.id?.let { parameter("id", it) }
                 q.isrc?.let { parameter("isrc", it) }
                 sources?.let { parameter("source", it) }

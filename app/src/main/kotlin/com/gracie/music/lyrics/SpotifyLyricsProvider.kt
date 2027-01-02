@@ -5,6 +5,7 @@
 package com.gracie.music.lyrics
 
 import android.content.Context
+import com.music.lrclib.LrcLib
 import com.music.spotify.Spotify
 import com.gracie.music.constants.EnableSpotifyLyricsKey
 import com.gracie.music.utils.dataStore
@@ -31,10 +32,13 @@ object SpotifyLyricsProvider : LyricsProvider {
         // We first need a trackId. 
         // Spotify search will look for the exact match
         val query = "$title $artist"
-        val trackId = Spotify.searchTrack(query)?.id 
+        val track = Spotify.searchTrack(query)
             ?: throw IllegalStateException("Track not found on Spotify")
-            
-        val lyrics = Spotify.getColorLyrics(trackId) 
+        // El primer resultado puede ser otra canción u otro artista.
+        val foundArtists = track.artists.joinToString { it.name }
+        check(LrcLib.isWantedSong(title, artist, track.name, foundArtists)) { "Spotify: different song" }
+
+        val lyrics = Spotify.getColorLyrics(track.id) 
             ?: throw IllegalStateException("Lyrics not available on Spotify")
             
         if (lyrics.isBlank()) throw IllegalStateException("Empty lyrics")

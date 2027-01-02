@@ -9,6 +9,8 @@ import android.content.Context
 import com.gracie.music.constants.EnableGeniusLyricsKey
 import com.gracie.music.utils.dataStore
 import com.gracie.music.utils.get
+import com.music.lrclib.LrcLib
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -57,7 +59,7 @@ object GeniusLyricsProvider : LyricsProvider {
         }
     }
 
-    private fun searchSongUrl(query: String, targetTitle: String, targetArtist: String): String? {
+    private suspend fun searchSongUrl(query: String, targetTitle: String, targetArtist: String): String? {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val url = "https://genius.com/api/search/multi?q=$encoded"
         val body = httpGet(url) ?: return null
@@ -103,6 +105,8 @@ object GeniusLyricsProvider : LyricsProvider {
             val artistMatches = normArtist.isNotBlank() && (artist == normArtist || artist.contains(normArtist) || normArtist.contains(artist))
 
             if (!titleMatches && !artistMatches) continue
+            // Solo el artista no basta: sería la letra de otra canción suya.
+            if (!LrcLib.isWantedSong(targetTitle, targetArtist, title, artist)) continue
 
             if (title == normTitle) score += 50
             else if (titleMatches) score += 25
@@ -183,16 +187,19 @@ object GeniusLyricsProvider : LyricsProvider {
             .replace(Regex("""\s+"""), " ")
             .trim()
 
-    private fun httpGet(url: String): String? = runCatching {
+    private suspend fun httpGet(url: String): String? = try {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", "GracieMusic")
             .build()
-        httpClient.newCall(req).execute().use { res ->
-            if (res.isSuccessful) res.body?.string() else null
-        }
-    }.getOrNull()
+        val res = httpClient.fetchText(req)
+        if (res.isSuccessful) res.body else null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
 
-    private fun fetchHtml(url: String): String? = httpGet(url)
+    private suspend fun fetchHtml(url: String): String? = httpGet(url)
 }
 

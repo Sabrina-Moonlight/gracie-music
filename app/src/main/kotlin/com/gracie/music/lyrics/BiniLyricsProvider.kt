@@ -9,6 +9,7 @@ import android.content.Context
 import com.gracie.music.constants.EnableBiniLyricsKey
 import com.gracie.music.utils.dataStore
 import com.gracie.music.utils.get
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -72,17 +73,13 @@ object BiniLyricsProvider : LyricsProvider {
                 ?.toString() ?: return@withContext Result.failure(Exception("Invalid URL"))
 
             val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
+            val response = client.fetchText(request)
             if (!response.isSuccessful) {
-                response.close()
                 return@withContext Result.failure(Exception("Bini Lyrics API returned ${response.code}"))
             }
 
-            val body = response.body?.string() ?: run {
-                response.close()
-                return@withContext Result.failure(Exception("Empty API response"))
-            }
-            response.close()
+            val body = response.body
+                ?: return@withContext Result.failure(Exception("Empty API response"))
 
             val json = JSONObject(body)
             val results = json.optJSONArray("results")
@@ -112,17 +109,13 @@ object BiniLyricsProvider : LyricsProvider {
 
             // Fetch the TTML
             val ttmlReq = Request.Builder().url(lyricsUrl).build()
-            val ttmlRes = client.newCall(ttmlReq).execute()
+            val ttmlRes = client.fetchText(ttmlReq)
             if (!ttmlRes.isSuccessful) {
-                ttmlRes.close()
                 return@withContext Result.failure(Exception("Failed to fetch TTML"))
             }
 
-            val ttmlBody = ttmlRes.body?.string() ?: run {
-                ttmlRes.close()
-                return@withContext Result.failure(Exception("Empty TTML response"))
-            }
-            ttmlRes.close()
+            val ttmlBody = ttmlRes.body
+                ?: return@withContext Result.failure(Exception("Empty TTML response"))
 
             val lrc = ttmlToLrc(ttmlBody)
             if (lrc.isNotBlank()) {
@@ -130,6 +123,8 @@ object BiniLyricsProvider : LyricsProvider {
             } else {
                 Result.failure(Exception("Failed to parse TTML or empty lyrics"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

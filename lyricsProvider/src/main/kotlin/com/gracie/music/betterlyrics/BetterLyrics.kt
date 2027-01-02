@@ -16,6 +16,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
 object BetterLyrics {
@@ -82,7 +85,13 @@ object BetterLyrics {
         }
     }.getOrNull()
 
-    /** Como Metrolist: primero con álbum; si no hay resultado, otra vez sin álbum. */
+    // Cuánto tiene la petición con álbum para ganar antes de aceptar la que va sin álbum.
+    private const val ALBUM_PRIORITY_MS = 2_000L
+
+    /**
+     * Pide con álbum y sin álbum a la vez y prefiere la de álbum. Antes iban en fila y la app
+     * (que espera 3,5 s) cortaba la segunda antes de que respondiera.
+     */
     private suspend fun fetchTTMLWithFallback(
         artist: String,
         title: String,
@@ -91,9 +100,21 @@ object BetterLyrics {
         path: String = LYRICS_PATH,
     ): String? {
         val trimmedAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
-        fetchTTML(artist, title, duration, trimmedAlbum, path)?.let { return it }
-        if (trimmedAlbum != null) return fetchTTML(artist, title, duration, null, path)
-        return null
+            ?: return fetchTTML(artist, title, duration, null, path)
+        return coroutineScope {
+            val withAlbum = async { fetchTTML(artist, title, duration, trimmedAlbum, path) }
+            val withoutAlbum = async { fetchTTML(artist, title, duration, null, path) }
+            // "" = respondió sin letra; null = todavía no responde.
+            val inTime = withTimeoutOrNull(ALBUM_PRIORITY_MS) { withAlbum.await().orEmpty() }
+            val result = if (!inTime.isNullOrEmpty()) {
+                inTime
+            } else {
+                withoutAlbum.await() ?: withAlbum.await()
+            }
+            withAlbum.cancel()
+            withoutAlbum.cancel()
+            result
+        }
     }
 
     suspend fun getLyrics(

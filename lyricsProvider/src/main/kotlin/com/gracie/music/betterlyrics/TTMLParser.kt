@@ -276,7 +276,7 @@ object TTMLParser {
                 // Add agent info if present
                 val agentPrefix = if (!line.agent.isNullOrEmpty()) "{agent:${line.agent}}" else ""
                 
-                appendLine(String.format("[%02d:%02d.%02d]%s%s", minutes, seconds, centiseconds, agentPrefix, line.text))
+                appendLine(String.format(java.util.Locale.US, "[%02d:%02d.%02d]%s%s", minutes, seconds, centiseconds, agentPrefix, line.text))
                 
                 if (line.words.isNotEmpty()) {
                     val wordsData = line.words.joinToString("|") { word ->
@@ -292,7 +292,7 @@ object TTMLParser {
                     val bgSeconds = (bgTimeMs % 60000) / 1000
                     val bgCentiseconds = (bgTimeMs % 1000) / 10
                     
-                    appendLine(String.format("[%02d:%02d.%02d]{bg}%s", bgMinutes, bgSeconds, bgCentiseconds, bgLine.text))
+                    appendLine(String.format(java.util.Locale.US, "[%02d:%02d.%02d]{bg}%s", bgMinutes, bgSeconds, bgCentiseconds, bgLine.text))
                     
                     if (bgLine.words.isNotEmpty()) {
                         val bgWordsData = bgLine.words.joinToString("|") { word ->
