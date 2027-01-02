@@ -57,4 +57,6 @@
     <string name="discord_failed">Discord RPC update failed: %1$s</string>
     <string name="csv_preview_failed">Failed to preview CSV file</string>
     <string name="selection_queue">Selection</string>
+    <string name="discord_offline_warning">Could not connect to Discord. Your login is still saved.</string>
+    <string name="discord_session_warning">Could not verify your Discord session. If it keeps happening, log in again.</string>
 </resources>

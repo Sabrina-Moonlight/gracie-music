@@ -41,6 +41,15 @@ open class KizzyRPC(
 ) {
     private val discordWebSocket = DiscordWebSocket(token, os, browser, device)
     private val discordApiClient = HttpClient()
+    private var syncedAccountStatus: String? = null
+
+    /** Cambia el estado de la cuenta (en línea, ausente, no molestar), solo si cambió. */
+    suspend fun syncAccountStatus(status: String) {
+        if (syncedAccountStatus == status) return
+        if (updateAccountStatus(discordApiClient, token, status, userAgent, superPropertiesBase64)) {
+            syncedAccountStatus = status
+        }
+    }
 
     fun closeRPC() {
         discordWebSocket.close()

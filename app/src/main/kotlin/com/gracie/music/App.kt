@@ -353,6 +353,10 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader.Builder(this).apply {
             crossfade(true)
+            // Carátulas nítidas según el tamaño en pantalla y la red
+            components {
+                add(com.gracie.music.utils.ArtworkQualityInterceptor(this@App))
+            }
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             // Memory cache for fast image loading (prevents network requests on recomposition)
             memoryCache {

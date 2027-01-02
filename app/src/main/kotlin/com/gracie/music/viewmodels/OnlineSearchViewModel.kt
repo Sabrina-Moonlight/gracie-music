@@ -46,51 +46,62 @@ constructor(
     }
     val filter = MutableStateFlow<YouTube.SearchFilter?>(null)
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
+    var error by mutableStateOf<Throwable?>(null)
+        private set
     val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
     init {
         viewModelScope.launch {
-            filter.collect { filter ->
-                if (filter == null) {
-                    if (summaryPage == null) {
-                        YouTube
-                            .searchSummary(query)
-                            .onSuccess {
-                                val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
-                                val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
-                                val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
-                                summaryPage =
-                                    it.filterExplicit(
+            filter.collect { loadForFilter(it) }
+        }
+    }
+
+    fun retry() {
+        viewModelScope.launch { loadForFilter(filter.value) }
+    }
+
+    private suspend fun loadForFilter(filter: YouTube.SearchFilter?) {
+        error = null
+        if (filter == null) {
+            if (summaryPage == null) {
+                YouTube
+                    .searchSummary(query)
+                    .onSuccess {
+                        val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
+                        val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
+                        val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
+                        summaryPage =
+                            it.filterExplicit(
+                                hideExplicit,
+                            ).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
+                    }.onFailure {
+                        error = it
+                        reportException(it)
+                    }
+            }
+        } else {
+            if (viewStateMap[filter.value] == null) {
+                YouTube
+                    .search(query, filter)
+                    .onSuccess { result ->
+                        val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
+                        val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
+                        val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
+                        viewStateMap[filter.value] =
+                            ItemsPage(
+                                result.items
+                                    .distinctBy { it.id }
+                                    .filterExplicit(
                                         hideExplicit,
-                                    ).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
-                            }.onFailure {
-                                reportException(it)
-                            }
-                    }
-                } else {
-                    if (viewStateMap[filter.value] == null) {
-                        YouTube
-                            .search(query, filter)
-                            .onSuccess { result ->
-                                val hideExplicit = context.dataStore.getAsync(HideExplicitKey, false)
-                                val hideVideoSongs = context.dataStore.getAsync(HideVideoSongsKey, false)
-                                val hideYoutubeShorts = context.dataStore.getAsync(HideYoutubeShortsKey, false)
-                                viewStateMap[filter.value] =
-                                    ItemsPage(
-                                        result.items
-                                            .distinctBy { it.id }
-                                            .filterExplicit(
-                                                hideExplicit,
-                                            )
-                                            .filterVideoSongs(hideVideoSongs)
-                                            .filterYoutubeShorts(hideYoutubeShorts),
-                                        result.continuation,
                                     )
-                            }.onFailure {
-                                reportException(it)
-                            }
+                                    .filterVideoSongs(hideVideoSongs)
+                                    .filterYoutubeShorts(hideYoutubeShorts),
+                                result.continuation,
+                            )
+                    }.onFailure {
+                        error = it
+                        reportException(it)
                     }
-                }
             }
         }
     }

@@ -78,7 +78,7 @@ constructor(
                                             ?.queries
                                             ?.filter { suggestionQuery ->
                                                 history.none { it.query == suggestionQuery }
-                                            }.orEmpty(),
+                                            }?.distinct().orEmpty(),
                                         items = listOfNotNull(parsedItem) +
                                         result
                                             ?.recommendedItems

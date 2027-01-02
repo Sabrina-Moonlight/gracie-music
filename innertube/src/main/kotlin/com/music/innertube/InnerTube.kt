@@ -48,11 +48,23 @@ class InnerTube {
     private var httpClient = createClient()
 
     var locale = YouTubeLocale(
-        gl = Locale.getDefault().country,
-        hl = Locale.getDefault().toLanguageTag()
+        gl = Locale.getDefault().country.ifBlank { "US" },
+        hl = Locale.getDefault().toLanguageTag().ifBlank { "en" }
     )
+    // Si YouTube rechaza la sesión, se busca sin ella hasta que la sesión cambie
+    @Volatile
+    private var forceCleanSearch = false
+
     var visitorData: String? = null
+        set(value) {
+            field = value
+            forceCleanSearch = false
+        }
     var dataSyncId: String? = null
+        set(value) {
+            field = value
+            forceCleanSearch = false
+        }
     var onCookieChanged: ((String) -> Unit)? = null
     var onVisitorCookieChanged: ((String) -> Unit)? = null
 
@@ -69,6 +81,7 @@ class InnerTube {
     var cookie: String? = null
         set(value) {
             field = value
+            forceCleanSearch = false
             cookieMap.clear()
             if (value != null) {
                 cookieMap.putAll(parseCookieString(value))
@@ -184,7 +197,7 @@ class InnerTube {
                 // Apply IP version filtering
                 dns(object : Dns {
                     override fun lookup(hostname: String): List<InetAddress> {
-                        val addresses = Dns.SYSTEM.lookup(hostname)
+                        val addresses = SmartDns.lookupWithFallback(hostname)
                         return when (this@InnerTube.ipVersion) {
                             IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
                             IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
@@ -236,7 +249,11 @@ class InnerTube {
         }
     }
 
-    private fun HttpRequestBuilder.ytClient(client: YouTubeClient, setLogin: Boolean = false) {
+    private fun HttpRequestBuilder.ytClient(
+        client: YouTubeClient,
+        setLogin: Boolean = false,
+        sendSession: Boolean = true,
+    ) {
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
@@ -244,9 +261,13 @@ class InnerTube {
             append("X-YouTube-Client-Version", client.clientVersion)
             append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
             append("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
-            visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            val useLoggedInCookie = setLogin && client.loginSupported
-            val activeCookie = if (useLoggedInCookie) (cookie ?: visitorCookie) else visitorCookie
+            if (sendSession) visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            val useLoggedInCookie = sendSession && setLogin && client.loginSupported
+            val activeCookie = when {
+                !sendSession -> null
+                useLoggedInCookie -> cookie ?: visitorCookie
+                else -> visitorCookie
+            }
             if (activeCookie != null) {
                 append("cookie", activeCookie)
             }
@@ -294,13 +315,13 @@ class InnerTube {
         params: String? = null,
         continuation: String? = null,
     ) = withRetry {
-        suspend fun executeSearch(authenticated: Boolean) = httpClient.post("search") {
-            ytClient(client, setLogin = authenticated)
+        suspend fun executeSearch(authenticated: Boolean, clean: Boolean) = httpClient.post("search") {
+            ytClient(client, setLogin = authenticated, sendSession = !clean)
             setBody(
                 SearchBody(
                     context = client.toContext(
                         locale,
-                        visitorData,
+                        if (clean) null else visitorData,
                         if (authenticated) dataSyncId else null
                     ),
                     query = query,
@@ -311,16 +332,19 @@ class InnerTube {
             parameter("ctoken", continuation)
         }
 
+        val clean = forceCleanSearch
         try {
-            executeSearch(authenticated = useLoginForBrowse)
+            executeSearch(authenticated = !clean && useLoginForBrowse, clean = clean)
         } catch (e: ClientRequestException) {
-            if (useLoginForBrowse && e.response.status == HttpStatusCode.Unauthorized) {
-                executeSearch(authenticated = false)
-            } else {
-                throw e
-            }
+            if (clean || !e.isSessionRejected()) throw e
+            executeSearch(authenticated = false, clean = true).also { forceCleanSearch = true }
         }
     }
+
+    private fun ClientRequestException.isSessionRejected() =
+        response.status == HttpStatusCode.Unauthorized ||
+            response.status == HttpStatusCode.Forbidden ||
+            response.status == HttpStatusCode.BadRequest
 
     suspend fun player(
         client: YouTubeClient,
@@ -456,14 +480,22 @@ class InnerTube {
         client: YouTubeClient,
         input: String,
     ) = withRetry {
-        httpClient.post("music/get_search_suggestions") {
-            ytClient(client)
+        suspend fun executeSuggestions(clean: Boolean) = httpClient.post("music/get_search_suggestions") {
+            ytClient(client, sendSession = !clean)
             setBody(
                 GetSearchSuggestionsBody(
-                    context = client.toContext(locale, visitorData, null),
+                    context = client.toContext(locale, if (clean) null else visitorData, null),
                     input = input
                 )
             )
+        }
+
+        val clean = forceCleanSearch
+        try {
+            executeSuggestions(clean)
+        } catch (e: ClientRequestException) {
+            if (clean || !e.isSessionRejected()) throw e
+            executeSuggestions(clean = true).also { forceCleanSearch = true }
         }
     }
 

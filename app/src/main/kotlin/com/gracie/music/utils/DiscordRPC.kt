@@ -34,6 +34,7 @@ class DiscordRPC(
         button2Visible: Boolean = true,
         activityType: String = "listening",
         activityName: String = "",
+        syncStatus: Boolean = false,
     ) = runCatching {
         val currentTime = System.currentTimeMillis()
 
@@ -94,6 +95,7 @@ class DiscordRPC(
             applicationId = APPLICATION_ID,
             status = status
         )
+        if (syncStatus) syncAccountStatus(status)
     }
 
     override suspend fun close() {

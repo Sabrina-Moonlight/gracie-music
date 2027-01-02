@@ -728,6 +728,7 @@ fun AlbumScreen(
                     if (useExpressiveAlbumDesign) {
                         Row(
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .padding(vertical = 1.dp)
                                 .padding(horizontal = 16.dp)

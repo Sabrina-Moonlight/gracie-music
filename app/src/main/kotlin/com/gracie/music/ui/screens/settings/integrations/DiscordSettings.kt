@@ -186,9 +186,12 @@ fun DiscordSettings(
         else -> DiscordActivityType.LISTENING
     }
 
+    var connectionError by remember { mutableStateOf<Int?>(null) }
+
     // Fetch user info when token changes
     LaunchedEffect(discordToken) {
         val token = discordToken
+        connectionError = null
         if (token.isEmpty()) {
             discordUsername = ""
             discordName = ""
@@ -205,9 +208,12 @@ fun DiscordSettings(
                 discordName = it.name
                 discordAvatar = it.avatar ?: ""
             }.onFailure {
-                discordUsername = ""
-                discordName = ""
-                discordAvatar = ""
+                // Se conservan los datos guardados; solo se avisa
+                connectionError = if (it is java.io.IOException) {
+                    R.string.discord_offline_warning
+                } else {
+                    R.string.discord_session_warning
+                }
             }
         }
     }
@@ -678,6 +684,13 @@ fun DiscordSettings(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        connectionError?.let {
+                            Text(
+                                text = stringResource(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         if (isLoggedIn && discordUsername.isNotEmpty()) {
                             Text(
                                 text = "@$discordUsername",

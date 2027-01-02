@@ -58,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -75,6 +76,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -601,14 +603,20 @@ fun ExpressiveSongRow(
                     modifier = Modifier.width(28.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (isPlaying && isActive) {
-                        AnimatedVisualizer(color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Text(
+                    when {
+                        isActive && isPlaying -> AnimatedVisualizer(color = MaterialTheme.colorScheme.primary)
+                        isActive -> Icon(
+                            painter = painterResource(R.drawable.play),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        song.song.liked -> Icon.Favorite()
+                        else -> Text(
                             text = "${albumIndex}.",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Normal,
-                            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
@@ -624,28 +632,39 @@ fun ExpressiveSongRow(
                 text = song.song.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .then(if (isActive) Modifier.basicMarquee() else Modifier)
+                    .then(if (isActive && isPlaying) Modifier.basicMarquee() else Modifier)
             )
         }
 
         Spacer(Modifier.width(12.dp))
 
         // 3. Total Time (duration)
-        Text(
-            text = makeTimeString(song.song.duration * 1000L),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.offset(x = 4.dp)
-        )
+        if (song.song.duration > 0) {
+            Text(
+                text = makeTimeString(song.song.duration * 1000L),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
 
-        if (showDownloadIcon) {
+        // Con carátulas no hay número: el corazón va junto a la duración
+        val hasFavorite = expressiveSongAlbumImage && song.song.liked
+        val hasDownload = showDownloadIcon && (
+            downloadState?.state == Download.STATE_COMPLETED ||
+                downloadState?.state == Download.STATE_QUEUED ||
+                downloadState?.state == Download.STATE_DOWNLOADING
+            )
+        if (hasFavorite || hasDownload) {
             Spacer(Modifier.width(8.dp))
-            Icon.Download(downloadState?.state)
+            if (hasFavorite) Icon.Favorite()
+            if (hasDownload) Icon.Download(downloadState?.state)
         }
 
         // 4. Trailing Content (more_vert or Checkbox)
@@ -1162,7 +1181,20 @@ fun MediaMetadataListItem(
                 )
             )
         },
-        badges = { if (mediaMetadata.explicit) Icon.Explicit()},
+        badges = {
+            val database = LocalDatabase.current
+            val song by remember(mediaMetadata.id) { database.song(mediaMetadata.id) }
+                .collectAsState(initial = null)
+            val download by LocalDownloadUtil.current.rememberDownload(mediaMetadata.id)
+                .collectAsState(initial = null)
+            CompositionLocalProvider(
+                LocalContentColor provides subtitleColor.takeOrElse { LocalContentColor.current }
+            ) {
+                if (song?.song?.liked ?: mediaMetadata.liked) Icon.Favorite()
+                if (mediaMetadata.explicit) Icon.Explicit()
+                Icon.Download(download?.state)
+            }
+        },
         thumbnailContent = {
             ItemThumbnail(
                 thumbnailUrl = mediaMetadata.thumbnailUrl,

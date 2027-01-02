@@ -2816,7 +2816,7 @@ class MusicService :
             .debounce(300)
             .distinctUntilChanged()
             .collect(scope) { (token, enabled) ->
-                if (discordRpc?.isRpcRunning() == true) discordRpc?.closeRPC()
+                discordRpc?.closeRPC()
                 discordRpc = null
                 if (token.isNotEmpty() && enabled) {
                     discordRpc = DiscordRPC(this, token)
@@ -2869,7 +2869,8 @@ class MusicService :
         discordUpdateJob = scope.launch {
             rpc.updateSong(
                 song, player.currentPosition, player.playbackParameters.speed, useDetails, status,
-                b1Text, b1Visible, b2Text, b2Visible, activityType, activityName
+                b1Text, b1Visible, b2Text, b2Visible, activityType, activityName,
+                syncStatus = advanced
             ).onFailure {
                 if (showFeedback) {
                     Toast.makeText(this@MusicService, getString(R.string.discord_failed, it.message.toString()), Toast.LENGTH_SHORT).show()
@@ -4373,7 +4374,7 @@ class MusicService :
         }
         connectivityObserver.unregister()
         scrobbleManager?.destroy()
-        if (discordRpc?.isRpcRunning() == true) discordRpc?.closeRPC()
+        discordRpc?.closeRPC()
         discordRpc = null
         discordUpdateJob?.cancel()
         abandonAudioFocus()
@@ -4446,6 +4447,23 @@ class MusicService :
             Timber.tag(TAG).w(e, "startForegroundService rechazado por Android (segundo plano)")
             null
         }
+
+    // El mismo rechazo puede llegar al actualizar la notificación en segundo plano:
+    // en ese caso se actualiza sin pedir primer plano.
+    override fun onUpdateNotification(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ) {
+        try {
+            super.onUpdateNotification(session, startInForegroundRequired)
+        } catch (e: IllegalStateException) {
+            Timber.tag(TAG).w(e, "Notificación en primer plano rechazada por Android")
+            if (startInForegroundRequired) {
+                runCatching { super.onUpdateNotification(session, false) }
+                    .onFailure { Timber.tag(TAG).w(it, "No se pudo actualizar la notificación") }
+            }
+        }
+    }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 

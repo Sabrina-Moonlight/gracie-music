@@ -2,11 +2,16 @@ package com.music.innertube
 
 import com.music.innertube.models.IpVersion
 import okhttp3.Dns
+import org.json.JSONObject
+import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
+import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -37,9 +42,60 @@ object SmartDns {
     @Volatile
     private var preferredAtMs: Long = 0L
 
+    private data class CachedDns(val addresses: List<InetAddress>, val timestampMs: Long)
+    private val dnsCache = ConcurrentHashMap<String, CachedDns>()
+
     fun reset() {
         preferredFamily = null
         preferredAtMs = 0L
+        dnsCache.clear()
+    }
+
+    /**
+     * Resolves [hostname] with system DNS. If that fails, tries DNS-over-HTTPS and then
+     * the last address seen during [CACHE_TTL_MS].
+     */
+    fun lookupWithFallback(hostname: String): List<InetAddress> =
+        try {
+            Dns.SYSTEM.lookup(hostname).also {
+                dnsCache[hostname] = CachedDns(it, System.currentTimeMillis())
+            }
+        } catch (e: UnknownHostException) {
+            resolveViaDoh(hostname).ifEmpty {
+                dnsCache[hostname]
+                    ?.takeIf { System.currentTimeMillis() - it.timestampMs < CACHE_TTL_MS }
+                    ?.addresses
+                    ?: throw e
+            }
+        }
+
+    private fun resolveViaDoh(hostname: String): List<InetAddress> {
+        val endpoints = listOf(
+            "https://1.1.1.1/dns-query?name=$hostname&type=A",
+            "https://8.8.8.8/resolve?name=$hostname&type=A",
+        )
+        for (endpoint in endpoints) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(endpoint).openConnection() as HttpURLConnection
+                connection.connectTimeout = 2000
+                connection.readTimeout = 2000
+                connection.setRequestProperty("Accept", "application/dns-json")
+                if (connection.responseCode != 200) continue
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val answers = JSONObject(body).optJSONArray("Answer") ?: continue
+                val result = (0 until answers.length())
+                    .mapNotNull { answers.optJSONObject(it) }
+                    .filter { it.optInt("type") == 1 }
+                    .map { InetAddress.getByName(it.optString("data")) }
+                if (result.isNotEmpty()) return result
+            } catch (_: Exception) {
+                // Se prueba el siguiente servidor
+            } finally {
+                connection?.disconnect()
+            }
+        }
+        return emptyList()
     }
 
     fun prewarm(hostname: String) {
