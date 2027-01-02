@@ -379,8 +379,6 @@ enum class QuickPicks {
 }
 
 val EnableSpotifyLyricsKey = booleanPreferencesKey("enableSpotifyLyrics")
-val EnableLyricsifyKey = booleanPreferencesKey("enableLyricsify")
-val LyricsifySessionKey = stringPreferencesKey("lyricsifySession")
 val SpotifySessionKey = stringPreferencesKey("spotifySession")
 
 val ListenTogetherServerUrlKey = stringPreferencesKey("listenTogetherServerUrl")

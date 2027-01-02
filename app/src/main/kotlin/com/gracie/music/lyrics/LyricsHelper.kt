@@ -141,7 +141,7 @@ constructor(
             if (!provider.isEnabled(context) || (needsVideoId && mediaMetadata.id.isLocalMediaId())) continue
             val found = try {
                 withTimeoutOrNull(
-                    if (provider === YouLyPlusLyricsProvider || provider === LyricsifyLyricsProvider) YOULYPLUS_FETCH_TIMEOUT_MS
+                    if (provider === YouLyPlusLyricsProvider) YOULYPLUS_FETCH_TIMEOUT_MS
                     else PROVIDER_FETCH_TIMEOUT_MS
                 ) {
                     provider.getLyrics(
@@ -254,7 +254,7 @@ constructor(
                                 try {
                                     // Si un proveedor tarda más de 3,5 s, se sigue sin él.
                                     withTimeoutOrNull(
-                                        if (provider === YouLyPlusLyricsProvider || provider === LyricsifyLyricsProvider) YOULYPLUS_FETCH_TIMEOUT_MS
+                                        if (provider === YouLyPlusLyricsProvider) YOULYPLUS_FETCH_TIMEOUT_MS
                                         else PROVIDER_FETCH_TIMEOUT_MS
                                     ) {
                                         val result = provider.getLyrics(
@@ -470,7 +470,7 @@ constructor(
         private const val PRELOAD_PLAIN_SEARCH_MS = 30_000L
         // En la precarga (sin prisa): cuánto se sigue buscando sílabas tras la primera letra.
         private const val PRELOAD_SYLLABLE_SEARCH_MS = 8_000L
-        // YouLyPlus (varios servidores) y Lyricsify (varias páginas) suelen tardar más.
+        // YouLyPlus (varios servidores) suele tardar más.
         private const val YOULYPLUS_FETCH_TIMEOUT_MS = 4_800L
     }
 }
