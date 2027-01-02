@@ -17,4 +17,5 @@
     </plurals>
     <string name="lyrics_search_show_more">Show more</string>
     <string name="lyrics_search_show_less">Show less</string>
+    <string name="lyrics_search_edit">Edit search</string>
 </resources>

@@ -212,12 +212,15 @@ fun LyricsResultsDialog(
     current: LyricsEntity?,
     onDismiss: () -> Unit,
     onSearchAgain: () -> Unit,
+    onEditSearch: () -> Unit,
     onUse: (LyricsResult) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf<LyricsKind?>(null) }
     var expanded by rememberSaveable { mutableStateOf(-1) }
     val found = remember(results) { results.mapIndexed(::Found) }
-    val shown = found.filter { filter == null || it.kind == filter }
+    // Primero por palabra, luego por línea y al final solo texto (mismo orden que LyricsKind).
+    // Dentro de cada tipo se respeta la prioridad de proveedores.
+    val shown = found.filter { filter == null || it.kind == filter }.sortedBy { it.kind }
 
     SearchSheet(onDismiss) {
         LazyColumn(
@@ -239,6 +242,10 @@ fun LyricsResultsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
+                        // Para cambiar el título o el artista, o buscar en línea
+                        IconButton(onClick = onEditSearch) {
+                            Icon(painterResource(R.drawable.edit), contentDescription = stringResource(R.string.lyrics_search_edit))
+                        }
                         if (!isLoading) {
                             FilledTonalButton(
                                 onClick = {

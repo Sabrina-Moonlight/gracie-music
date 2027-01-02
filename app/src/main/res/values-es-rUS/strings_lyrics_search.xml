@@ -17,4 +17,5 @@
     </plurals>
     <string name="lyrics_search_show_more">Ver más</string>
     <string name="lyrics_search_show_less">Ver menos</string>
+    <string name="lyrics_search_edit">Editar búsqueda</string>
 </resources>

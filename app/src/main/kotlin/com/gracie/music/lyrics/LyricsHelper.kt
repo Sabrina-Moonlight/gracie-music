@@ -396,6 +396,16 @@ constructor(
         }
     }
 
+    // Lo último que se buscó a mano en cada canción, mientras la app siga abierta
+    private val manualQueries = mutableMapOf<String, Pair<String, String>>()
+
+    fun rememberQuery(mediaId: String, songTitle: String, songArtists: String) {
+        manualQueries[mediaId] = songTitle to songArtists
+    }
+
+    /** Título y artista de la última búsqueda manual de esta canción, o null si no hubo. */
+    fun rememberedQuery(mediaId: String): Pair<String, String>? = manualQueries[mediaId]
+
     /** Olvida la búsqueda manual guardada de esta canción y texto, para pedirla otra vez. */
     fun forgetSearch(mediaId: String, songTitle: String, songArtists: String) {
         synchronized(searchCache) {

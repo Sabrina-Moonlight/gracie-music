@@ -109,36 +109,41 @@ fun LyricsMenu(
         mutableStateOf(false)
     }
 
+    // Sube al ir directo a los resultados, para tomar la canción y el texto de ese momento
+    var searchSession by rememberSaveable { mutableIntStateOf(0) }
+
     val searchMediaMetadata =
-        remember(showSearchDialog) {
+        remember(showSearchDialog, searchSession) {
             mediaMetadataProvider()
         }
     val (titleField, onTitleFieldChange) =
-        rememberSaveable(showSearchDialog, stateSaver = TextFieldValue.Saver) {
+        rememberSaveable(showSearchDialog, searchSession, stateSaver = TextFieldValue.Saver) {
             mutableStateOf(
                 TextFieldValue(
-                    text = mediaMetadataProvider().title,
+                    text = viewModel.rememberedQuery(mediaMetadataProvider().id)?.first
+                        ?: mediaMetadataProvider().title,
                 ),
             )
         }
     val (artistField, onArtistFieldChange) =
-        rememberSaveable(showSearchDialog, stateSaver = TextFieldValue.Saver) {
+        rememberSaveable(showSearchDialog, searchSession, stateSaver = TextFieldValue.Saver) {
             mutableStateOf(
                 TextFieldValue(
-                    text = mediaMetadataProvider().artists.joinToString { it.name },
+                    text = viewModel.rememberedQuery(mediaMetadataProvider().id)?.second
+                        ?: mediaMetadataProvider().artists.joinToString { it.name },
                 ),
             )
         }
 
 
-    val startSearch = {
+    val startSearch = { song: MediaMetadata, title: String, artist: String ->
         // Se intenta aunque el indicador de red diga que no: puede equivocarse
         viewModel.search(
-            searchMediaMetadata.id,
-            titleField.text,
-            artistField.text,
-            searchMediaMetadata.duration,
-            searchMediaMetadata.album?.title
+            song.id,
+            title,
+            artist,
+            song.duration,
+            song.album?.title
         )
         showSearchResultDialog = true
         // Aviso solo si ahora mismo no hay conexión (misma comprobación que usa la búsqueda)
@@ -157,7 +162,7 @@ fun LyricsMenu(
             onDismiss = { showSearchDialog = false },
             onSearch = {
                 showSearchDialog = false
-                startSearch()
+                startSearch(searchMediaMetadata, titleField.text, artistField.text)
             },
             onSearchOnline = {
                 showSearchDialog = false
@@ -195,6 +200,10 @@ fun LyricsMenu(
                 if (!viewModel.isOnlineNow()) {
                     Toast.makeText(context, context.getString(R.string.error_no_internet), Toast.LENGTH_SHORT).show()
                 }
+            },
+            onEditSearch = {
+                showSearchResultDialog = false
+                showSearchDialog = true
             },
             onUse = { result ->
                 onDismiss()
@@ -299,7 +308,15 @@ fun LyricsMenu(
                         },
                         text = stringResource(R.string.search),
                         onClick = {
-                            showSearchDialog = true
+                            val song = mediaMetadataProvider()
+                            val query = viewModel.rememberedQuery(song.id)
+                            if (query == null) {
+                                showSearchDialog = true
+                            } else {
+                                // Ya se buscó en esta canción: directo a los resultados
+                                searchSession++
+                                startSearch(song, query.first, query.second)
+                            }
                         }
                     )
                 ),

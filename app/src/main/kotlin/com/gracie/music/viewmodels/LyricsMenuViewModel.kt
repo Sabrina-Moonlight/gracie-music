@@ -73,6 +73,7 @@ constructor(
         duration: Int,
         album: String? = null,
     ) {
+        lyricsHelper.rememberQuery(mediaId, title, artist)
         isLoading.value = true
         results.value = emptyList()
         job?.cancel()
@@ -100,6 +101,8 @@ constructor(
         lyricsHelper.forgetSearch(mediaId, title, artist)
         search(mediaId, title, artist, duration, album)
     }
+
+    fun rememberedQuery(mediaId: String) = lyricsHelper.rememberedQuery(mediaId)
 
     fun cancelSearch() {
         job?.cancel()
