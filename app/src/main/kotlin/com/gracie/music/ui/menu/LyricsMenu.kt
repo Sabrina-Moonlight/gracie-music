@@ -6,43 +6,27 @@
 package com.gracie.music.ui.menu
 
 import com.gracie.music.lyrics.LyricsTranslationHelper
-import com.gracie.music.lyrics.lyricsPreview
 import com.gracie.music.constants.TranslateLyricsKey
 import android.app.SearchManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,8 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.gracie.music.LocalDatabase
@@ -69,7 +51,6 @@ import com.gracie.music.db.entities.LyricsEntity
 import com.gracie.music.db.entities.SongEntity
 import com.gracie.music.models.MediaMetadata
 import com.gracie.music.ui.component.DefaultDialog
-import com.gracie.music.ui.component.ListDialog
 import com.gracie.music.ui.component.Material3MenuGroup
 import com.gracie.music.ui.component.Material3MenuItemData
 import com.gracie.music.ui.component.NewAction
@@ -150,198 +131,85 @@ fun LyricsMenu(
         }
 
 
-    if (showSearchDialog) {
-        DefaultDialog(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-            onDismiss = { showSearchDialog = false },
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.search),
-                    contentDescription = null
-                )
-            },
-            title = { Text(stringResource(R.string.search_lyrics)) },
-            buttons = {
-                TextButton(
-                    onClick = { showSearchDialog = false },
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                TextButton(
-                    onClick = {
-                        showSearchDialog = false
-                        onDismiss()
-                        try {
-                            context.startActivity(
-                                Intent(Intent.ACTION_WEB_SEARCH).apply {
-                                    putExtra(
-                                        SearchManager.QUERY,
-                                        "${artistField.text} ${titleField.text} lyrics"
-                                    )
-                                },
-                            )
-                        } catch (_: Exception) {
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.search_online))
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                TextButton(
-                    onClick = {
-                        // Try search regardless of network status indicator
-                        // as it might be a false negative
-                        viewModel.search(
-                            searchMediaMetadata.id,
-                            titleField.text,
-                            artistField.text,
-                            searchMediaMetadata.duration,
-                            searchMediaMetadata.album?.title
-                        )
-                        showSearchResultDialog = true
-                        
-                        // Aviso solo si ahora mismo no hay conexión (misma comprobación que
-                        // usa la búsqueda), no con un valor guardado que puede estar viejo.
-                        if (!viewModel.isOnlineNow()) {
-                            Toast.makeText(context, context.getString(R.string.error_no_internet), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                ) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-        ) {
-            OutlinedTextField(
-                value = titleField,
-                onValueChange = onTitleFieldChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.song_title)) },
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = artistField,
-                onValueChange = onArtistFieldChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.song_artists)) },
-            )
+    val startSearch = {
+        // Se intenta aunque el indicador de red diga que no: puede equivocarse
+        viewModel.search(
+            searchMediaMetadata.id,
+            titleField.text,
+            artistField.text,
+            searchMediaMetadata.duration,
+            searchMediaMetadata.album?.title
+        )
+        showSearchResultDialog = true
+        // Aviso solo si ahora mismo no hay conexión (misma comprobación que usa la búsqueda)
+        if (!viewModel.isOnlineNow()) {
+            Toast.makeText(context, context.getString(R.string.error_no_internet), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    if (showSearchDialog) {
+        LyricsSearchDialog(
+            song = searchMediaMetadata,
+            titleField = titleField,
+            onTitleChange = onTitleFieldChange,
+            artistField = artistField,
+            onArtistChange = onArtistFieldChange,
+            onDismiss = { showSearchDialog = false },
+            onSearch = {
+                showSearchDialog = false
+                startSearch()
+            },
+            onSearchOnline = {
+                showSearchDialog = false
+                onDismiss()
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_WEB_SEARCH).apply {
+                            putExtra(SearchManager.QUERY, "${artistField.text} ${titleField.text} lyrics")
+                        },
+                    )
+                } catch (_: Exception) {
+                }
+            },
+        )
     }
 
     if (showSearchResultDialog) {
         val results by viewModel.results.collectAsState()
         val isLoading by viewModel.isLoading.collectAsState()
 
-        var expandedItemIndex by rememberSaveable {
-            mutableIntStateOf(-1)
-        }
-
-        ListDialog(
+        LyricsResultsDialog(
+            song = searchMediaMetadata,
+            results = results,
+            isLoading = isLoading,
+            current = lyricsProvider(),
             onDismiss = { showSearchResultDialog = false },
-        ) {
-            itemsIndexed(results) { index, result ->
-                Row(
-                    modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onDismiss()
-                            viewModel.cancelSearch()
-                            database.query {
-                                upsert(
-                                    LyricsEntity(
-                                        id = searchMediaMetadata.id,
-                                        lyrics = result.lyrics,
-                                        provider = result.providerName,
-                                    ),
-                                )
-                            }
-                        }
-                        .padding(12.dp)
-                        .animateContentSize(),
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            text = remember(result.lyrics) { lyricsPreview(result.lyrics) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = if (index == expandedItemIndex) Int.MAX_VALUE else 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = result.providerName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    maxLines = 1,
-                                )
-                                if (result.lyrics.startsWith("[")) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.sync),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier
-                                            .padding(start = 4.dp)
-                                            .size(14.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    IconButton(
-                        onClick = {
-                            expandedItemIndex = if (expandedItemIndex == index) -1 else index
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(if (index == expandedItemIndex) R.drawable.expand_less else R.drawable.expand_more),
-                            contentDescription = null,
-                        )
-                    }
+            onSearchAgain = {
+                viewModel.searchAgain(
+                    searchMediaMetadata.id,
+                    titleField.text,
+                    artistField.text,
+                    searchMediaMetadata.duration,
+                    searchMediaMetadata.album?.title
+                )
+                if (!viewModel.isOnlineNow()) {
+                    Toast.makeText(context, context.getString(R.string.error_no_internet), Toast.LENGTH_SHORT).show()
                 }
-            }
-
-            if (isLoading) {
-                item {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        CircularWavyProgressIndicator()
-                    }
-                }
-            }
-
-            if (!isLoading && results.isEmpty()) {
-                item {
-                    Text(
-                        text = context.getString(R.string.lyrics_not_found),
-                        textAlign = TextAlign.Center,
-                        modifier =
-                        Modifier
-                            .fillMaxWidth(),
+            },
+            onUse = { result ->
+                onDismiss()
+                viewModel.cancelSearch()
+                database.query {
+                    upsert(
+                        LyricsEntity(
+                            id = searchMediaMetadata.id,
+                            lyrics = result.lyrics,
+                            provider = result.providerName,
+                        ),
                     )
                 }
-            }
-        }
+            },
+        )
     }
 
     val translateLyricsEnabled by rememberPreference(TranslateLyricsKey, false)

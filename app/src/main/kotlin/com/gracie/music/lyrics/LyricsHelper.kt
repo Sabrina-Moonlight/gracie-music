@@ -396,6 +396,13 @@ constructor(
         }
     }
 
+    /** Olvida la búsqueda manual guardada de esta canción y texto, para pedirla otra vez. */
+    fun forgetSearch(mediaId: String, songTitle: String, songArtists: String) {
+        synchronized(searchCache) {
+            searchCache.remove("$mediaId|$songArtists|$songTitle")?.job?.cancel()
+        }
+    }
+
     /**
      * Búsqueda manual. Sigue sola aunque se cierre la ventana o se elija un resultado: al volver
      * a abrirla salen al momento los que ya llegaron y se sigue esperando a los que faltan.

@@ -1488,8 +1488,13 @@ object YouTube {
         return ""
     }
 
-    suspend fun addToPlaylist(playlistId: String, videoId: String) = runCatching {
-        innerTube.addToPlaylist(WEB_REMIX, playlistId, videoId)
+    suspend fun addToPlaylist(playlistId: String, videoId: String): Result<Unit> =
+        addToPlaylist(playlistId, listOf(videoId))
+
+    suspend fun addToPlaylist(playlistId: String, videoIds: List<String>): Result<Unit> = runCatching {
+        val response = innerTube.addToPlaylist(WEB_REMIX, playlistId, videoIds).bodyAsText()
+        // YouTube puede responder "bien" y aun así no haber guardado nada
+        check("STATUS_FAILED" !in response) { "YouTube Music no guardó las canciones" }
     }
 
     suspend fun addPlaylistToPlaylist(playlistId: String, addPlaylistId: String) = runCatching {

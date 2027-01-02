@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="playlist_sync_failed">
+        <item quantity="one">%d song couldn’t be saved to YouTube Music</item>
+        <item quantity="other">%d songs couldn’t be saved to YouTube Music</item>
+    </plurals>
+    <string name="playlist_no_songs_loaded">Couldn’t load the songs. Try again.</string>
+</resources>

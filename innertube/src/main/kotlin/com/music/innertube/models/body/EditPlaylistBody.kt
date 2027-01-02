@@ -19,7 +19,9 @@ sealed class Action {
     @Serializable
     data class AddVideoAction(
         val action: String = "ACTION_ADD_VIDEO",
-        val addedVideoId: String
+        val addedVideoId: String,
+        // Sin esto YouTube Music rechaza el envío entero si alguna canción ya estaba
+        val dedupeOption: String = "DEDUPE_OPTION_SKIP"
     ) : Action()
 
     @Serializable

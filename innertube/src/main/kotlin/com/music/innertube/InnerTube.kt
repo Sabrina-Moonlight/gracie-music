@@ -648,7 +648,7 @@ class InnerTube {
     suspend fun addToPlaylist(
         client: YouTubeClient,
         playlistId: String,
-        videoId: String,
+        videoIds: List<String>,
     ) = withRetry {
         httpClient.post("browse/edit_playlist") {
             ytClient(client, setLogin = true)
@@ -656,9 +656,7 @@ class InnerTube {
                 EditPlaylistBody(
                     context = client.toContext(locale, visitorData, dataSyncId),
                     playlistId = playlistId.removePrefix("VL"),
-                    actions = listOf(
-                        Action.AddVideoAction(addedVideoId = videoId)
-                    )
+                    actions = videoIds.map { Action.AddVideoAction(addedVideoId = it) }
                 )
             )
         }

@@ -20,3 +20,19 @@ fun lyricsPreview(lyrics: String): String =
         .map { it.replace(TIME_TAG, "").replace(WORD_TAG, "").replace(SINGER_TAG, "").trim() }
         .filter { it.isNotEmpty() }
         .joinToString("\n")
+
+enum class LyricsKind { WORD, LINE, PLAIN }
+
+/** Cómo está sincronizada una letra: por palabra, por línea o solo texto. */
+fun lyricsKind(lyrics: String): LyricsKind {
+    var timed = false
+    for (raw in lyrics.lineSequence()) {
+        val line = raw.trim()
+        if (WORD_DATA_LINE.matches(line)) return LyricsKind.WORD
+        if (TIME_TAG.containsMatchIn(line)) {
+            if (WORD_TAG.containsMatchIn(line)) return LyricsKind.WORD
+            timed = true
+        }
+    }
+    return if (timed) LyricsKind.LINE else LyricsKind.PLAIN
+}

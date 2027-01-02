@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_search_kind_word">Por palabra</string>
+    <string name="lyrics_search_kind_line">Por línea</string>
+    <string name="lyrics_search_kind_plain">Solo texto</string>
+    <string name="lyrics_search_use">Usar</string>
+    <string name="lyrics_search_in_use">En uso</string>
+    <string name="lyrics_search_still_searching">Buscando todavía…</string>
+    <string name="lyrics_search_none_of_kind">No hay resultados de este tipo</string>
+    <plurals name="lyrics_search_results">
+        <item quantity="one">%d resultado</item>
+        <item quantity="other">%d resultados</item>
+    </plurals>
+    <plurals name="lyrics_search_lines">
+        <item quantity="one">%d línea</item>
+        <item quantity="other">%d líneas</item>
+    </plurals>
+    <string name="lyrics_search_show_more">Ver más</string>
+    <string name="lyrics_search_show_less">Ver menos</string>
+</resources>

@@ -87,6 +87,20 @@ constructor(
             }
     }
 
+    /** "Volver a buscar" dentro de los resultados: descarta lo guardado y pregunta de nuevo. */
+    fun searchAgain(
+        mediaId: String,
+        title: String,
+        artist: String,
+        duration: Int,
+        album: String? = null,
+    ) {
+        // Sin conexión se conservan los resultados que ya hay
+        if (!isOnlineNow()) return
+        lyricsHelper.forgetSearch(mediaId, title, artist)
+        search(mediaId, title, artist, duration, album)
+    }
+
     fun cancelSearch() {
         job?.cancel()
         job = null

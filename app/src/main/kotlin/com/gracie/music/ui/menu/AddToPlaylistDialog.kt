@@ -5,6 +5,11 @@
 
 package com.gracie.music.ui.menu
 
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
+import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -64,13 +69,24 @@ import kotlinx.coroutines.launch
 
 /**
  * Envía las canciones a la playlist de YouTube en un proceso de la app,
- * para que el envío no se corte si el diálogo se cierra.
+ * para que el envío no se corte si el diálogo se cierra. Avisa si algo no se guardó.
+ * Es el único sitio que envía: los menús solo dicen qué canciones son.
  */
-private fun syncSongsToYouTube(browseId: String, songIds: List<String>) {
+private fun syncSongsToYouTube(context: Context, browseId: String, songIds: List<String>) {
     if (songIds.isEmpty()) return
     App.applicationScope.launch(Dispatchers.IO) {
-        songIds.forEach { songId ->
-            YouTube.addToPlaylist(browseId, songId)
+        var failed = 0
+        songIds.chunked(50).forEach { group ->
+            if (YouTube.addToPlaylist(browseId, group).isFailure) {
+                // Una sola canción mala tumba el grupo: se intenta de una en una
+                failed += group.count { YouTube.addToPlaylist(browseId, it).isFailure }
+            }
+        }
+        if (failed > 0) {
+            withContext(Dispatchers.Main) {
+                val text = context.resources.getQuantityString(R.plurals.playlist_sync_failed, failed, failed)
+                Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            }
         }
     }
 }
@@ -85,6 +101,7 @@ fun AddToPlaylistDialog(
     viewModel: PlaylistsViewModel = hiltViewModel()
 ) {
     val database = LocalDatabase.current
+    val context = LocalContext.current.applicationContext
     val coroutineScope = rememberCoroutineScope()
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         AddToPlaylistSortTypeKey,
@@ -114,6 +131,12 @@ fun AddToPlaylistDialog(
     }
     var duplicates by remember {
         mutableStateOf(emptyList<String>())
+    }
+    // Mientras se cargan las canciones no se acepta otro toque
+    var busy by remember { mutableStateOf(false) }
+    // Cada vez que se abre, se vuelven a pedir: pueden ser de otra canción
+    LaunchedEffect(isVisible) {
+        if (isVisible) songIds = null
     }
     var searchQuery by rememberSaveable {
         mutableStateOf("")
@@ -240,20 +263,28 @@ fun AddToPlaylistDialog(
                     shape = listItemShape(index = index + 1, count = totalItemsCount),
                     modifier = Modifier.clickable {
                         selectedPlaylist = playlist
+                        if (busy) return@clickable
+                        busy = true
                         coroutineScope.launch(Dispatchers.IO) {
-                            if (songIds == null) {
-                                songIds = onGetSong(playlist)
-                            }
-                            duplicates = database.playlistDuplicates(playlist.id, songIds.orEmpty())
-                            if (duplicates.isNotEmpty()) {
-                                showDuplicateDialog = true
-                            } else {
-                                onDismiss()
-                                database.addSongToPlaylist(playlist, songIds.orEmpty())
-
-                                playlist.playlist.browseId?.let { plist ->
-                                    syncSongsToYouTube(plist, songIds.orEmpty())
+                            try {
+                                val ids = songIds ?: onGetSong(playlist)
+                                if (ids.isEmpty()) {
+                                    withContext(Dispatchers.Main) {
+                                        Toast.makeText(context, R.string.playlist_no_songs_loaded, Toast.LENGTH_LONG).show()
+                                    }
+                                    return@launch
                                 }
+                                songIds = ids
+                                duplicates = database.playlistDuplicates(playlist.id, ids)
+                                if (duplicates.isNotEmpty()) {
+                                    showDuplicateDialog = true
+                                } else {
+                                    onDismiss()
+                                    database.addSongToPlaylist(playlist, ids)
+                                    playlist.playlist.browseId?.let { syncSongsToYouTube(context, it, ids) }
+                                }
+                            } finally {
+                                busy = false
                             }
                         }
                     }
@@ -284,7 +315,7 @@ fun AddToPlaylistDialog(
                                 selectedPlaylist?.let { addSongToPlaylist(it, filteredIds) }
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
-                                syncSongsToYouTube(plist, filteredIds)
+                                syncSongsToYouTube(context, plist, filteredIds)
                             }
                         }
                     ) {
@@ -300,7 +331,7 @@ fun AddToPlaylistDialog(
                                 selectedPlaylist?.let { addSongToPlaylist(it, idsToSync) }
                             }
                             selectedPlaylist?.playlist?.browseId?.let { plist ->
-                                syncSongsToYouTube(plist, idsToSync)
+                                syncSongsToYouTube(context, plist, idsToSync)
                             }
                         }
                     ) {

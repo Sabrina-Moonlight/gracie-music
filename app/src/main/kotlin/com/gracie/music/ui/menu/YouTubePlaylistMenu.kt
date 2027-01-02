@@ -118,21 +118,11 @@ fun YouTubePlaylistMenu(
 
     AddToPlaylistDialog(
         isVisible = showChoosePlaylistDialog,
-        onGetSong = { targetPlaylist ->
-            val allSongs = songs
-                .ifEmpty {
-                    YouTube.playlist(targetPlaylist.id).completed().getOrNull()?.songs.orEmpty()
-                }.map {
-                    it.toMediaMetadata()
-                }
-            database.transaction {
-                allSongs.forEach(::insert)
-            }
-            coroutineScope.launch(Dispatchers.IO) {
-                targetPlaylist.playlist.browseId?.let { playlistId ->
-                    YouTube.addPlaylistToPlaylist(playlistId, targetPlaylist.id)
-                }
-            }
+        onGetSong = { _ ->
+            // La playlist entera: la lista de la pantalla puede traer solo la primera parte
+            val allSongs = (YouTube.playlist(playlist.id).completed().getOrNull()?.songs ?: songs)
+                .map { it.toMediaMetadata() }
+            database.withTransaction { allSongs.forEach { insert(it) } }
             allSongs.map { it.id }
         },
         onDismiss = { showChoosePlaylistDialog = false },

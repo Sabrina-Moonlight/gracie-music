@@ -137,11 +137,8 @@ fun OldPlayerMenu(
 
     AddToPlaylistDialog(
         isVisible = showChoosePlaylistDialog,
-        onGetSong = { playlist ->
-            database.transaction { insert(mediaMetadata) }
-            coroutineScope.launch(Dispatchers.IO) {
-                playlist.playlist.browseId?.let { YouTube.addToPlaylist(it, mediaMetadata.id) }
-            }
+        onGetSong = { _ ->
+            database.withTransaction { insert(mediaMetadata) }
             listOf(mediaMetadata.id)
         },
         onDismiss = { showChoosePlaylistDialog = false }
