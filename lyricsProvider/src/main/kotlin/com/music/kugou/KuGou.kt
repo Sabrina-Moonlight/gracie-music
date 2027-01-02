@@ -64,7 +64,7 @@ object KuGou {
         runCatching {
             val keyword = generateKeyword(title, artist, album)
             // Búsqueda automática: solo vale un resultado de esta misma canción y artista
-            val accept = { song: String?, singer: String? -> isWantedSong(title, artist, song, singer) }
+            val accept = { song: String?, singer: String? -> LrcLib.isWantedSong(title, artist, song, singer) }
             val candidate = getLyricsCandidate(keyword, duration, accept)
                 ?: run {
                     // Reintento solo con el artista principal (sin colaboradores)
@@ -139,21 +139,6 @@ object KuGou {
             searchLyricsByKeyword(keyword, duration).candidates.filter { accept(it.song, it.singer) },
         )
     }
-
-    /**
-     * ¿El resultado de KuGou es la canción buscada? Solo se compara cuando ambos textos usan
-     * letras latinas: KuGou suele escribir en chino lo que YouTube trae romanizado (o al revés),
-     * y ahí se acepta como antes. Sin datos del resultado, también se acepta.
-     */
-    internal fun isWantedSong(title: String, artist: String, foundTitle: String?, foundArtist: String?): Boolean {
-        if (foundTitle.isNullOrBlank() || !isLatin(title) || !isLatin(foundTitle)) return true
-        val found = foundArtist.orEmpty()
-        val checkArtist = found.isNotBlank() && isLatin(artist) && isLatin(found)
-        return LrcLib.isSameSong(title, if (checkArtist) artist else "", foundTitle, found)
-    }
-
-    private fun isLatin(text: String): Boolean =
-        text.all { !it.isLetter() || Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
 
     // Prefiere la letra con palabras (krctype > 0); si no hay, la primera
     private fun bestCandidate(list: List<SearchLyricsResponse.Candidate>) =

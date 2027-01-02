@@ -10,6 +10,7 @@ import com.gracie.music.betterlyrics.TTMLParser
 import com.gracie.music.constants.EnableLrcCxKey
 import com.gracie.music.utils.dataStore
 import com.gracie.music.utils.get
+import com.music.lrclib.LrcLib
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -64,10 +65,13 @@ object LrcCxLyricsProvider : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> = runCatching {
-        val hits = searchHits(title, artist, album)
-            .filter { !it.lrc_ttml.isNullOrBlank() || !it.lrc.isNullOrBlank() }
+        // Si con el álbum no sale nada que sirva (single, deluxe...), se busca sin él
+        var hits = usableHits(searchHits(title, artist, album), title, artist, duration)
+        if (hits.isEmpty() && !album.isNullOrBlank()) {
+            hits = usableHits(searchHits(title, artist, null), title, artist, duration)
+        }
 
-        val match = bestHit(hits, duration)
+        val match = bestHit(hits)
             ?: throw IllegalStateException("No lyrics found on api.lrc.cx")
 
         extractLyrics(match)
@@ -126,18 +130,23 @@ object LrcCxLyricsProvider : LyricsProvider {
             if (!album.isNullOrBlank()) parameter("album", album)
         }.body()
 
-    private fun bestHit(hits: List<Hit>, durationSeconds: Int): Hit? {
-        if (hits.isEmpty()) return null
-        val compatible = hits.filter { isDurationCompatible(it.duration, durationSeconds) }
-        val pool = compatible.ifEmpty { hits }
-        // Prefer word-by-word TTML hits when available
-        val wordSynced = pool.firstOrNull { !it.lrc_ttml.isNullOrBlank() }
-        if (wordSynced != null) return wordSynced
-        if (durationSeconds <= 0) return pool.first()
-        val target = durationSeconds.toDouble()
-        return compatible.firstOrNull()
-            ?: hits.minByOrNull { it.duration?.let { d -> abs(d - target) } ?: Double.MAX_VALUE }
+    /**
+     * Búsqueda automática: solo resultados con letra, de esta canción y artista, y que duren lo
+     * mismo (otra versión trae tiempos que no cuadran). Es mejor no traer nada que traer otra.
+     */
+    private fun usableHits(hits: List<Hit>, title: String, artist: String, duration: Int): List<Hit> {
+        val same = hits.filter {
+            (!it.lrc_ttml.isNullOrBlank() || !it.lrc.isNullOrBlank()) &&
+                isDurationCompatible(it.duration, duration) &&
+                LrcLib.isWantedSong(title, artist, it.title, it.artist)
+        }
+        // Los que sí se pudieron comparar van primero: uno en chino no le gana al título correcto
+        return same.filter { LrcLib.canCompareTitle(title, it.title) }.ifEmpty { same }
     }
+
+    // Prefiere palabra por palabra; si no, el primero
+    private fun bestHit(hits: List<Hit>): Hit? =
+        hits.firstOrNull { !it.lrc_ttml.isNullOrBlank() } ?: hits.firstOrNull()
 
     private fun isDurationCompatible(hitDuration: Double?, durationSeconds: Int): Boolean {
         if (durationSeconds <= 0 || hitDuration == null || hitDuration <= 0.0) return true

@@ -9,6 +9,7 @@
 package com.music.paxsenix
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.gracie.music.betterlyrics.TTMLParser
 import com.music.paxsenix.models.AppleMusicSearchResponse
 import com.music.paxsenix.models.LyricText
@@ -33,6 +34,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import com.gracie.music.betterlyrics.TTMLParser.ParsedLine
 import com.gracie.music.betterlyrics.TTMLParser.ParsedWord
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.sync.Mutex
@@ -46,6 +54,7 @@ object Paxsenix {
     @Volatile
     private var client: HttpClient? = null
     private var appVersion: String = "Unknown"
+    private var prefs: SharedPreferences? = null
 
     fun init(context: Context) {
         if (client != null) return // Already initialized
@@ -62,6 +71,7 @@ object Paxsenix {
             }
             
             Timber.d("Initializing Paxsenix with version: $appVersion")
+            prefs = context.getSharedPreferences("paxsenix", Context.MODE_PRIVATE)
             
             client = HttpClient(CIO) {
                 install(HttpTimeout) {
@@ -112,7 +122,7 @@ object Paxsenix {
     private var appleTokenManager: AppleTokenManager? = null
     private val tokenManager: AppleTokenManager
         get() = appleTokenManager ?: synchronized(this) {
-            appleTokenManager ?: AppleTokenManager(httpClient).also { appleTokenManager = it }
+            appleTokenManager ?: AppleTokenManager(httpClient, prefs).also { appleTokenManager = it }
         }
 
     private val mixedRegex = Regex("""\bmixed\b""")
@@ -233,8 +243,11 @@ object Paxsenix {
         }
         suspend fun searchIn(country: String, language: String): List<Pair<SearchResult, Double>> {
             val resultsById = LinkedHashMap<String, Pair<SearchResult, Double>>()
-            for (query in queries) {
-                val found = search(query, country, language)
+            // Todas las consultas a la vez (una tras otra no cabían en el tiempo de la búsqueda)
+            val answers = coroutineScope {
+                queries.map { query -> async { search(query, country, language) } }.awaitAll()
+            }
+            for (found in answers) {
                 for ((result, score) in scoreAndFilterResults(found, title, artist, durationMs, album)) {
                     val existing = resultsById[result.id]
                     if (existing == null || score > existing.second) resultsById[result.id] = result to score
@@ -696,13 +709,29 @@ object Paxsenix {
 
     // ----------------------------------------------------------------- token
 
-    private class AppleTokenManager(private val httpClient: HttpClient) {
-        private var cachedToken: String? = null
+    /**
+     * La clave de Apple cuesta dos descargas grandes. Se guarda en el teléfono y se baja en un
+     * trabajo aparte: si una búsqueda se corta por tiempo, la descarga termina y sirve a la próxima.
+     */
+    private class AppleTokenManager(
+        private val httpClient: HttpClient,
+        private val prefs: SharedPreferences?,
+    ) {
+        @Volatile
+        private var cachedToken: String? = prefs?.getString(TOKEN_KEY, null)
+        private var pending: Deferred<String>? = null
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val mutex = Mutex()
 
-        suspend fun getToken(): String = mutex.withLock {
+        suspend fun getToken(): String {
             cachedToken?.let { return it }
+            val download = mutex.withLock {
+                pending?.takeIf { it.isActive } ?: scope.async { downloadToken() }.also { pending = it }
+            }
+            return download.await()
+        }
 
+        private suspend fun downloadToken(): String {
             try {
                 val mainPageBody = httpClient.get("https://beta.music.apple.com").bodyAsText()
                 if (mainPageBody.length > MAX_LYRICS_RESPONSE_CHARS) throw Exception("Apple Music page is too large")
@@ -718,6 +747,7 @@ object Paxsenix {
 
                 val token = tokenMatch.value
                 cachedToken = token
+                prefs?.edit()?.putString(TOKEN_KEY, token)?.apply()
                 Timber.d("Fetched new Apple Music token")
                 return token
             } catch (e: Exception) {
@@ -728,7 +758,12 @@ object Paxsenix {
 
         fun clearToken() {
             cachedToken = null
+            prefs?.edit()?.remove(TOKEN_KEY)?.apply()
             Timber.d("Cleared cached Apple Music token")
+        }
+
+        private companion object {
+            const val TOKEN_KEY = "apple_token"
         }
     }
 }

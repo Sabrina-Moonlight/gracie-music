@@ -97,6 +97,8 @@ constructor(
         lyricsEntity: LyricsEntity?,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
+            // Sin conexión no se borra nada: se perdería la letra guardada sin poder traer otra
+            if (!isOnlineNow()) return@launch
             lyricsHelper.clearCache(mediaMetadata.id)
             database.query {
                 (lyricsEntity ?: LyricsEntity(mediaMetadata.id, "")).let(::delete)

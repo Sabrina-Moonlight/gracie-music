@@ -138,6 +138,25 @@ object LrcLib {
         }
     }
 
+    /**
+     * Para buscadores que a veces traen otra canción (KuGou, LrcCx): ¿es la buscada? Solo se compara
+     * cuando ambos textos usan letras latinas, porque suelen escribir en chino lo que YouTube trae
+     * romanizado (o al revés), y ahí se acepta. Sin datos del resultado, también se acepta.
+     */
+    fun isWantedSong(title: String, artist: String, foundTitle: String?, foundArtist: String?): Boolean {
+        if (foundTitle.isNullOrBlank() || !isLatin(title) || !isLatin(foundTitle)) return true
+        val found = foundArtist.orEmpty()
+        val checkArtist = found.isNotBlank() && isLatin(artist) && isLatin(found)
+        return isSameSong(title, if (checkArtist) artist else "", foundTitle, found)
+    }
+
+    /** ¿Se pudo comparar el título de verdad? (hay título y ambos usan letras latinas) */
+    fun canCompareTitle(title: String, foundTitle: String?): Boolean =
+        !foundTitle.isNullOrBlank() && isLatin(title) && isLatin(foundTitle)
+
+    private fun isLatin(text: String): Boolean =
+        text.all { !it.isLetter() || Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
+
     private suspend fun queryLyrics(
         artist: String,
         title: String,

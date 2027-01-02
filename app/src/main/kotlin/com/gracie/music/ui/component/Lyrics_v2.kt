@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ import android.text.Layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -74,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.gracie.music.localmedia.isLocalMediaId
 import com.gracie.music.utils.ComposeToImage
 import com.gracie.music.ui.component.LyricsImageCard
 import com.gracie.music.ui.component.LyricsBackgroundStyle
@@ -101,6 +104,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.sp
 import com.gracie.music.ui.utils.fadingEdge
 import com.gracie.music.ui.component.lyrics.IntervalIndicator
@@ -573,6 +577,19 @@ fun LyricsV2(
 
                 val isLyricsProviderShown = currentLyrics?.provider != null && currentLyrics?.provider != "Unknown"
 
+                // Unison pide que su crédito enlace a la página de la canción en su sitio
+                val uriHandler = LocalUriHandler.current
+                val isUnisonLyrics = currentLyrics?.provider == "Unison"
+                val providerCreditLink = if (isUnisonLyrics) {
+                    Modifier.clickable {
+                        val id = mediaMetadata?.id.orEmpty()
+                        val page = if (id.isBlank() || id.isLocalMediaId()) "" else "song/$id"
+                        runCatching { uriHandler.openUri("https://unison.betterlyrics.org/$page") }
+                    }
+                } else {
+                    Modifier
+                }
+
                 // If plain text (not synced), render selectable list
                 if (lines.isNotEmpty() && lines.all { it.time == 0L }) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -593,9 +610,11 @@ fun LyricsV2(
                                         color = adaptivePrimary.copy(alpha = 0.6f),
                                         fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center,
+                                        textDecoration = if (isUnisonLyrics) TextDecoration.Underline else null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(bottom = 12.dp)
+                                            .then(providerCreditLink)
                                     )
                                 }
                             }
@@ -1369,8 +1388,10 @@ fun LyricsV2(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .offset { IntOffset(0, (animatedProviderBase + userManualOffset).roundToInt()) }
-                                    .padding(horizontal = 24.dp, vertical = 4.dp),
-                                textAlign = TextAlign.Center
+                                    .padding(horizontal = 24.dp, vertical = 4.dp)
+                                    .then(providerCreditLink),
+                                textAlign = TextAlign.Center,
+                                textDecoration = if (isUnisonLyrics) TextDecoration.Underline else null
                             )
                         }
 

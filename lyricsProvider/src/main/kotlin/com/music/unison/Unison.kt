@@ -11,6 +11,7 @@ import com.music.unison.models.LyricsData
 import com.music.unison.models.LyricsResponse
 import com.music.unison.models.SearchResponse
 import com.gracie.music.betterlyrics.TTMLParser
+import com.music.lrclib.LrcLib
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -23,6 +24,8 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.currentCoroutineContext
@@ -49,7 +52,7 @@ object Unison {
                 )
             }
             defaultRequest {
-                url("https://unison.boidu.dev")
+                url("https://unison.betterlyrics.org")
             }
             expectSuccess = false
         }
@@ -91,27 +94,25 @@ object Unison {
     // ─── API calls ───────────────────────────────────────────────────────────
 
     private const val MAX_LYRICS_RESPONSE_CHARS = 1024 * 1024
+    private const val DURATION_TOLERANCE = 5.0
     private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
     /**
-     * Pide /lyrics con las mismas reglas que Metrolist: pide JSON, descarta respuestas de más de 1 MB,
+     * Pide una letra (/lyrics o /lyrics/:id): pide JSON, descarta respuestas de más de 1 MB,
      * 404/204 = sin letra y 503 se reintenta un par de veces. Devuelve null si no hay letra usable.
      */
     private suspend fun fetchBest(
         videoId: String? = null,
         song: String? = null,
         artist: String? = null,
-        album: String? = null,
-        duration: Int? = null,
+        id: Long? = null,
     ): LyricsData? = runCatching {
         var body: String? = null
         for (attempt in 0..2) {
-            val response: HttpResponse = client.get("/lyrics") {
+            val response: HttpResponse = client.get(if (id != null) "/lyrics/$id" else "/lyrics") {
                 if (videoId != null) parameter("v", videoId)
                 if (song != null) parameter("song", song)
                 if (!artist.isNullOrBlank()) parameter("artist", artist)
-                if (!album.isNullOrBlank()) parameter("album", album)
-                if (duration != null && duration > 0) parameter("duration", duration)
                 header("Accept", "application/json")
             }
             if (response.status == HttpStatusCode.ServiceUnavailable && attempt < 2) {
@@ -126,18 +127,14 @@ object Unison {
         parsed.takeIf { it.success }?.data?.takeIf { !it.lyrics.isNullOrBlank() }
     }.getOrNull()
 
-    /** Fetch all matching results from /lyrics/search (sorted by score desc). */
-    private suspend fun search(
-        song: String? = null,
-        artist: String? = null,
-        album: String? = null,
-        duration: Int? = null,
-    ): List<LyricsData> = runCatching {
+    /**
+     * Todas las coincidencias de /lyrics/search. Sin álbum ni duración: Unison solo admite ±2 s y
+     * el video de YouTube casi nunca mide lo mismo; la duración se revisa aquí con más margen.
+     */
+    private suspend fun search(song: String, artist: String): List<LyricsData> = runCatching {
         client.get("/lyrics/search") {
-            if (song != null) parameter("song", song)
-            if (artist != null) parameter("artist", artist)
-            if (album != null) parameter("album", album)
-            if (duration != null && duration > 0) parameter("duration", duration)
+            parameter("song", song)
+            if (artist.isNotBlank()) parameter("artist", artist)
         }.body<SearchResponse>().takeIf { it.success }?.data ?: emptyList()
     }.getOrDefault(emptyList())
 
@@ -183,23 +180,47 @@ object Unison {
      * - LRC → limpiado con la lógica de Metrolist
      * - plain → returned as-is
      */
-    private fun convertLyrics(raw: String, format: String?): String {
+    private fun convertLyrics(raw: String, format: String?): String? {
         val isTtml = format?.lowercase() == "ttml" || raw.trimStart().startsWith("<tt", ignoreCase = true)
         return when {
             isTtml -> {
                 val parsed = TTMLParser.parseTTML(raw)
-                if (parsed.isNotEmpty()) TTMLParser.toLRC(parsed) else raw
+                // Si no se puede leer, no se muestra el código XML como si fuera la letra
+                if (parsed.isNotEmpty()) TTMLParser.toLRC(parsed) else null
             }
             format?.lowercase() == "lrc" -> normalizeLrc(raw)
             else -> raw
         }
     }
 
+    /** Letra lista para el reproductor; si el resultado vino sin texto, se pide por su número. */
+    private suspend fun lyricsOf(item: LyricsData): String? {
+        val full = if (item.lyrics.isNullOrBlank() && item.id > 0) fetchBest(id = item.id) ?: return null else item
+        val raw = full.lyrics?.takeIf { it.isNotBlank() } ?: return null
+        return convertLyrics(raw, full.format)
+    }
+
+    private fun fitsDuration(item: LyricsData, duration: Int): Boolean {
+        val found = item.duration ?: return true
+        return duration <= 0 || found <= 0 || abs(found - duration) <= DURATION_TOLERANCE
+    }
+
+    /** Título limpio y sin el "Artista - " que traen muchos videos de YouTube. */
+    private fun songTitle(title: String, artist: String): String {
+        val cleaned = cleanTitle(title)
+        val prefix = "$artist - "
+        return if (artist.isNotBlank() && cleaned.startsWith(prefix, ignoreCase = true)) {
+            cleaned.substring(prefix.length).trim()
+        } else {
+            cleaned
+        }
+    }
+
     // ─── Public API ──────────────────────────────────────────────────────────
 
     /**
-     * Returns the best matching lyrics text, trying several fallback strategies.
-     * Format preference: synced (LRC) > plain text.
+     * Busca a la vez por video y por título+artista (el video manda) y, si no, en la búsqueda
+     * general. Fuera del video exacto, la duración debe parecerse.
      */
     suspend fun getLyrics(
         title: String,
@@ -208,46 +229,32 @@ object Unison {
         album: String? = null,
         videoId: String? = null,
     ): Result<String> = runCatching {
-        val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
-        val effectiveDuration = duration.takeIf { it > 0 }
+        val cleanedTitle = songTitle(title, cleanedArtist)
 
-        // Estrategia de Metrolist 1: por videoId.
-        if (!videoId.isNullOrBlank()) {
-            fetchBest(videoId = videoId)?.let { item ->
-                item.lyrics?.takeIf { it.isNotBlank() }?.let { return@runCatching convertLyrics(it, item.format) }
+        // A la vez, para no gastar el poco tiempo que da la búsqueda automática
+        val direct = coroutineScope {
+            val byName = async {
+                fetchBest(song = cleanedTitle, artist = cleanedArtist)?.takeIf { fitsDuration(it, duration) }
+            }
+            val byVideo = videoId?.takeIf { it.isNotBlank() }?.let { fetchBest(videoId = it) }
+            if (byVideo != null) {
+                byName.cancel()
+                byVideo
+            } else {
+                byName.await()
             }
         }
+        direct?.let { item -> lyricsOf(item)?.let { return@runCatching it } }
 
-        // Estrategia de Metrolist 2: por título/artista/álbum/duración sin limpiar.
-        if (title.isNotBlank()) {
-            fetchBest(song = title, artist = artist, album = album, duration = effectiveDuration)?.let { item ->
-                item.lyrics?.takeIf { it.isNotBlank() }?.let { return@runCatching convertLyrics(it, item.format) }
-            }
+        // Respaldo final: la búsqueda general, solo con resultados de esta canción y artista
+        val results = search(cleanedTitle, cleanedArtist).filter {
+            LrcLib.isWantedSong(cleanedTitle, artist, it.song, it.artist) && fitsDuration(it, duration)
         }
-
-        // Respaldo propio de la app: mismos datos pero con título/artista limpios.
-        fetchBest(
-            song = cleanedTitle,
-            artist = cleanedArtist,
-            album = album,
-            duration = effectiveDuration,
-        )?.let { item ->
-            val raw = item.lyrics
-            if (!raw.isNullOrBlank()) return@runCatching convertLyrics(raw, item.format)
+        for (item in sortResults(results, cleanedTitle, cleanedArtist, duration).take(3)) {
+            lyricsOf(item)?.let { return@runCatching it }
         }
-
-        // Respaldo final: búsqueda con datos limpios
-        val results = search(
-            song = cleanedTitle,
-            artist = cleanedArtist,
-            album = album,
-            duration = effectiveDuration,
-        ).filter { it.lyrics != null }
-
-        val best = pickBest(results, cleanedTitle, cleanedArtist, duration)
-        val bestLyrics = best?.lyrics ?: throw IllegalStateException("Lyrics unavailable")
-        convertLyrics(bestLyrics, best.format)
+        throw IllegalStateException("Lyrics unavailable")
     }
 
     /**
@@ -262,42 +269,24 @@ object Unison {
         videoId: String? = null,
         callback: (String) -> Unit,
     ) {
-        val cleanedTitle = cleanTitle(title)
         val cleanedArtist = cleanArtist(artist)
-        val effectiveDuration = duration.takeIf { it > 0 }
+        val cleanedTitle = songTitle(title, cleanedArtist)
+        val delivered = mutableSetOf<String>()
 
-        // Collect from /lyrics/search
-        val results = search(
-            song = cleanedTitle,
-            artist = cleanedArtist,
-            album = album,
-            duration = effectiveDuration,
-        ).filter { it.lyrics != null }
+        // Primero la del video exacto
+        videoId?.takeIf { it.isNotBlank() }?.let { fetchBest(videoId = it) }?.let { item ->
+            lyricsOf(item)?.let { if (delivered.add(it)) callback(it) }
+        }
 
-        val sorted = sortResults(results, cleanedTitle, cleanedArtist, duration)
-        var count = 0
+        val sorted = sortResults(search(cleanedTitle, cleanedArtist), cleanedTitle, cleanedArtist, duration)
         for (item in sorted) {
             currentCoroutineContext().ensureActive()
-            if (count >= 5) break
-            val raw = item.lyrics ?: continue
-            if (raw.isNotBlank()) {
-                callback(convertLyrics(raw, item.format))
-                count++
-            }
+            if (delivered.size >= 5) break
+            lyricsOf(item)?.let { if (delivered.add(it)) callback(it) }
         }
     }
 
     // ─── Ranking helpers ─────────────────────────────────────────────────────
-
-    private fun pickBest(
-        results: List<LyricsData>,
-        title: String,
-        artist: String,
-        duration: Int,
-    ): LyricsData? {
-        if (results.isEmpty()) return null
-        return sortResults(results, title, artist, duration).firstOrNull()
-    }
 
     private fun sortResults(
         results: List<LyricsData>,

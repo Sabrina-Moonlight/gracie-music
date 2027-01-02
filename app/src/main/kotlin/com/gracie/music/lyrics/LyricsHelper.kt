@@ -74,6 +74,8 @@ constructor(
 
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
+    // Resultados de la búsqueda manual ("artista-título"): aparte, para poder borrarlos al volver a buscar
+    private val searchCache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
     private val helperScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -88,6 +90,7 @@ constructor(
     /** Vacía el caché en memoria y olvida las búsquedas en curso, para que se busque de nuevo. */
     suspend fun clearCache() {
         cache.evictAll()
+        searchCache.evictAll()
         fetchesMutex.withLock { activeFetches.clear() }
         _cacheClearCount.value = _cacheClearCount.value + 1
     }
@@ -95,6 +98,8 @@ constructor(
     /** Borra del caché solo la letra de esta canción y cancela su búsqueda en curso, si la hay. */
     suspend fun clearCache(mediaId: String) {
         cache.remove(mediaId)
+        // La búsqueda manual se guarda por texto, no por id: se borra toda
+        searchCache.evictAll()
         fetchesMutex.withLock { activeFetches.remove(mediaId)?.cancel() }
     }
 
@@ -387,7 +392,7 @@ constructor(
         currentLyricsJob?.cancel()
 
         val cacheKey = "$songArtists-$songTitle".replace(" ", "")
-        cache.get(cacheKey)?.takeIf { it.isNotEmpty() }?.let { results ->
+        searchCache.get(cacheKey)?.takeIf { it.isNotEmpty() }?.let { results ->
             results.forEach {
                 callback(it)
             }
@@ -445,7 +450,7 @@ constructor(
             }
             // Solo se guarda si la búsqueda terminó completa y encontró algo;
             // así una búsqueda cortada o vacía no se queda guardada.
-            if (isActive && allResult.isNotEmpty()) cache.put(cacheKey, allResult)
+            if (isActive && allResult.isNotEmpty()) searchCache.put(cacheKey, allResult)
         }
 
         currentLyricsJob?.join()
