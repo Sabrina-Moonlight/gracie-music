@@ -6,6 +6,7 @@
 package com.gracie.music.ui.menu
 
 import com.gracie.music.lyrics.LyricsTranslationHelper
+import com.gracie.music.lyrics.lyricsPreview
 import com.gracie.music.constants.TranslateLyricsKey
 import android.app.SearchManager
 import android.content.Intent
@@ -269,7 +270,7 @@ fun LyricsMenu(
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
-                            text = result.lyrics,
+                            text = remember(result.lyrics) { lyricsPreview(result.lyrics) },
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = if (index == expandedItemIndex) Int.MAX_VALUE else 2,
                             overflow = TextOverflow.Ellipsis,

@@ -14,6 +14,7 @@ import com.gracie.music.utils.dataStore
 import com.gracie.music.utils.get
 import io.ktor.client.HttpClient
 import com.gracie.music.betterlyrics.TTMLParser
+import com.music.lrclib.LrcLib
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
@@ -225,6 +226,8 @@ object LrcRedLyricsProvider : LyricsProvider {
             val hitDurationS = hit.duration ?: 0.0
             val isDurationMatch = duration <= 0 || hitDurationS <= 0.0 || abs(hitDurationS - duration) <= 3.0
             if (!isDurationMatch) continue
+            // La búsqueda de lrc.red mezcla otras canciones que duran parecido.
+            if (!LrcLib.isWantedSong(title, artist, hit.trackName, hit.artistName)) continue
 
             runCatching {
                 val ttml = fetchTtml(hit) ?: return@runCatching

@@ -26,12 +26,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -74,9 +73,20 @@ constructor(
 
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
-    // Resultados de la búsqueda manual ("artista-título"): aparte, para poder borrarlos al volver a buscar
-    private val searchCache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
-    private var currentLyricsJob: Job? = null
+    // Búsquedas manuales (terminadas o en curso): aparte, para poder borrarlas al volver a buscar
+    private val searchCache = LruCache<String, ManualSearch>(MAX_CACHE_SIZE)
+    private var currentSearch: ManualSearch? = null
+
+    private data class SearchState(val results: List<LyricsResult> = emptyList(), val done: Boolean = false)
+
+    private class ManualSearch {
+        val state = MutableStateFlow(SearchState())
+        lateinit var job: Job
+
+        /** En curso, o terminada con resultados. Una cortada o vacía se repite. */
+        val isReusable: Boolean
+            get() = !job.isCancelled && (!state.value.done || state.value.results.isNotEmpty())
+    }
 
     private val helperScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeFetches = mutableMapOf<String, Deferred<LyricsWithProvider>>()
@@ -90,7 +100,7 @@ constructor(
     /** Vacía el caché en memoria y olvida las búsquedas en curso, para que se busque de nuevo. */
     suspend fun clearCache() {
         cache.evictAll()
-        searchCache.evictAll()
+        clearSearches()
         fetchesMutex.withLock { activeFetches.clear() }
         _cacheClearCount.value = _cacheClearCount.value + 1
     }
@@ -98,9 +108,14 @@ constructor(
     /** Borra del caché solo la letra de esta canción y cancela su búsqueda en curso, si la hay. */
     suspend fun clearCache(mediaId: String) {
         cache.remove(mediaId)
-        // La búsqueda manual se guarda por texto, no por id: se borra toda
-        searchCache.evictAll()
+        clearSearches()
         fetchesMutex.withLock { activeFetches.remove(mediaId)?.cancel() }
+    }
+
+    private fun clearSearches() = synchronized(searchCache) {
+        currentSearch?.job?.cancel()
+        currentSearch = null
+        searchCache.evictAll()
     }
 
     /** Calidad real de una letra, y la letra ya limpia si sus tiempos estaban rotos. */
@@ -210,7 +225,7 @@ constructor(
     }
 
     suspend fun getLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
-        // No cancelamos currentLyricsJob aquí: ese trabajo es la búsqueda manual de letras,
+        // No cancelamos currentSearch aquí: ese trabajo es la búsqueda manual de letras,
         // y la precarga en segundo plano la cortaba a la mitad.
         val cached = cache.get(mediaMetadata.id)?.firstOrNull()
         if (cached != null) {
@@ -381,6 +396,10 @@ constructor(
         }
     }
 
+    /**
+     * Búsqueda manual. Sigue sola aunque se cierre la ventana o se elija un resultado: al volver
+     * a abrirla salen al momento los que ya llegaron y se sigue esperando a los que faltan.
+     */
     suspend fun getAllLyrics(
         mediaId: String,
         songTitle: String,
@@ -389,33 +408,46 @@ constructor(
         album: String? = null,
         callback: (LyricsResult) -> Unit,
     ) {
-        currentLyricsJob?.cancel()
+        val key = "$mediaId|$songArtists|$songTitle"
+        var search = synchronized(searchCache) { searchCache.get(key)?.takeIf { it.isReusable } }
 
-        val cacheKey = "$songArtists-$songTitle".replace(" ", "")
-        searchCache.get(cacheKey)?.takeIf { it.isNotEmpty() }?.let { results ->
-            results.forEach {
-                callback(it)
+        if (search == null) {
+            val isNetworkAvailable = try {
+                networkConnectivity.isCurrentlyConnected()
+            } catch (e: Exception) {
+                // If network check fails, try to proceed anyway
+                true
             }
-            return
+            if (!isNetworkAvailable) return
+
+            val providers = resolveLyricsProviders()
+            search = synchronized(searchCache) {
+                currentSearch?.job?.cancel()
+                startSearch(providers, mediaId, songTitle, songArtists, duration, album).also {
+                    currentSearch = it
+                    searchCache.put(key, it)
+                }
+            }
         }
 
-        // Check network connectivity before making network requests
-        // Use synchronous check as fallback if flow doesn't emit
-        val isNetworkAvailable = try {
-            networkConnectivity.isCurrentlyConnected()
-        } catch (e: Exception) {
-            // If network check fails, try to proceed anyway
-            true
+        var sent = 0
+        search.state.first { state ->
+            state.results.drop(sent).forEach(callback)
+            sent = state.results.size
+            state.done
         }
-        
-        if (!isNetworkAvailable) {
-            // Still try to proceed in case of false negative
-            return
-        }
+    }
 
-        val allResult = mutableListOf<LyricsResult>()
-        val providers = resolveLyricsProviders()
-        currentLyricsJob = CoroutineScope(SupervisorJob()).launch {
+    private fun startSearch(
+        providers: List<LyricsProvider>,
+        mediaId: String,
+        songTitle: String,
+        songArtists: String,
+        duration: Int,
+        album: String?,
+    ): ManualSearch {
+        val search = ManualSearch()
+        search.job = helperScope.launch {
             // Todos los proveedores buscan a la vez, cada uno guarda sus resultados en su propio canal.
             val enabled = providers.filter { it.isEnabled(context) }
             val channels = enabled.map {
@@ -444,16 +476,16 @@ constructor(
             // cuando los de los proveedores de arriba ya terminaron de salir.
             for (channel in channels) {
                 for (result in channel) {
-                    allResult += result
-                    callback(result)
+                    // Un mismo proveedor a veces trae dos veces la misma letra.
+                    search.state.update {
+                        if (result in it.results) it else it.copy(results = it.results + result)
+                    }
                 }
             }
-            // Solo se guarda si la búsqueda terminó completa y encontró algo;
-            // así una búsqueda cortada o vacía no se queda guardada.
-            if (isActive && allResult.isNotEmpty()) searchCache.put(cacheKey, allResult)
         }
-
-        currentLyricsJob?.join()
+        // También si se corta: así quien esté esperando no se queda colgado.
+        search.job.invokeOnCompletion { search.state.update { it.copy(done = true) } }
+        return search
     }
 
     companion object {
